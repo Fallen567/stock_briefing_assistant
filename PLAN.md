@@ -31,6 +31,12 @@ PSX has **no official public developer API**. Its market data is licensed (conta
 | News RSS: Business Recorder, Dawn Business, ProPakistani, Mettis | Market news headlines | Standard RSS | Match headlines to tickers / company names |
 | PSX company announcements (on company page) | Board meetings, results, dividends | ✅ in company page | "Why it moved" evidence + **earnings calendar** (board meeting dates = results dates) |
 
+**Phase 1 findings (2026-11-21, built and tested):**
+- The KSE-100 table has **no sector column**. Each stock's sector comes from its company page (`.quote__sector`), so the weekly job fetches company pages (spaced ≥2 s) and stores the sector in `symbols`. Needed for sector attribution and sector-median P/E.
+- The company page **already includes the daily circuit-breaker range** (`circuit_low`/`circuit_high`), so the `price_limit_hit` rule needs no config value: compare close with those.
+- **Payouts (dividends) are loaded by JavaScript**, so they are not in the page HTML. Dividend yield and `dividend_context` are deferred until we find a plain endpoint (or drop them).
+- psxdata's own warnings listed 10 OHLC violations and 2 duplicate dates for KSE100, but our cleaner found 3 and 0 on the live frame. The library seems to repair some rows itself. The cleaner still runs as the safety net.
+
 **Strategy:** every source sits behind a `PriceProvider` / `FundamentalsProvider` / `NewsProvider` interface. Primary = PSX portal scrape, fallback = EODHD. Swap without touching analytics.
 
 **Politeness and rate limits (the scrape is unofficial):** a backend scheduler fetches data. **User actions never trigger a scrape**, they only read SQLite. Space requests ≥2 s apart, use a descriptive User-Agent, and cache aggressively. This also makes the demo work offline when the portal is down (serve the last cached data with a "data as of" timestamp).
