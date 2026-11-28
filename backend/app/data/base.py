@@ -78,6 +78,72 @@ class IndexConstituent:
     volume: int
     free_float_m: float | None
     market_cap_m: float | None
+    ex_dividend: bool = False  # "XD" badge: new buyers no longer get the upcoming dividend
+
+
+@dataclass
+class IndexSnapshot:
+    """The whole KSE-100 table at one moment, plus the market-level numbers derived from it.
+
+    The portal table has no row for the index itself, so today's change is rebuilt by adding
+    up each stock's "index points" (how many points that stock added to or removed from the
+    index today). `change_pct` then needs yesterday's index close, which comes from history.
+    """
+
+    constituents: list[IndexConstituent]
+
+    @property
+    def points_change(self) -> float:
+        return round(sum(c.index_points for c in self.constituents), 2)
+
+    @property
+    def advancers(self) -> int:  # stocks that rose
+        return sum(1 for c in self.constituents if c.change > 0)
+
+    @property
+    def decliners(self) -> int:  # stocks that fell
+        return sum(1 for c in self.constituents if c.change < 0)
+
+    @property
+    def unchanged(self) -> int:
+        return len(self.constituents) - self.advancers - self.decliners
+
+    @property
+    def breadth_up_pct(self) -> float:
+        """Share of stocks that rose today. >65% = broad gains, <35% = broad losses (PLAN 4b-A)."""
+        return 100 * self.advancers / len(self.constituents) if self.constituents else 0.0
+
+    def change_pct(self, previous_close: float) -> float:
+        """Today's index move in %, given yesterday's index close."""
+        return 100 * self.points_change / previous_close
+
+    def top_movers(self, n: int = 3) -> list[IndexConstituent]:
+        """Stocks that moved the index most today, by absolute points."""
+        return sorted(self.constituents, key=lambda c: abs(c.index_points), reverse=True)[:n]
+
+
+@dataclass(frozen=True)
+class ScreenerRow:
+    """One listing from https://dps.psx.com.pk/screener (every stock on PSX in one page).
+
+    - listed_in: the indices it belongs to, e.g. KSE100, KMI30 (the Shariah-compliant index).
+    - dividend_yield: yearly dividends as a % of the price (0 = pays none).
+    - year_change_pct: price change over 1 year, NOT adjusted for dividends paid out.
+    """
+
+    symbol: str
+    name: str
+    sector: str | None
+    listed_in: tuple[str, ...]
+    price: float
+    change_pct: float | None
+    market_cap: float | None  # PKR
+    year_change_pct: float | None
+    pe_ttm: float | None
+    dividend_yield: float | None
+    free_float_shares: int | None
+    avg_volume_30d: int | None
+    ex_dividend: bool = False
 
 
 class HistoryProvider(Protocol):

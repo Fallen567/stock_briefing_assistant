@@ -1,0 +1,96 @@
+"""FastAPI entry point.
+
+Start with:   cd backend && python -m uvicorn app.main:app --reload
+Docs (auto):  http://localhost:8000/docs
+
+Routes only READ SQLite. The scheduler (started here) is what fetches from PSX.
+"""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .api.holdings import router as holdings_router
+from .data.psx_portal import PsxPortalClient
+from .data.psxdata_provider import PsxdataProvider
+from .db import connect, init_db
+from .deps import get_db
+from .health import build_health
+from .jobs import Jobs
+from .market_hours import MarketCalendar
+from .scheduler import build_scheduler
+from .settings import get_settings, load_market_config
+
+log = logging.getLogger("app")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    db_path = settings.resolved_db_path()
+    conn = connect(db_path)
+    init_db(conn)
+    conn.close()
+
+    market_cfg = load_market_config()
+    calendar = MarketCalendar(market_cfg)
+    app.state.calendar = calendar
+    scheduler = None
+    if settings.run_scheduler:
+        interval = float(market_cfg.get("jobs", {}).get("min_request_interval_seconds", 2))
+        history = PsxdataProvider() if settings.history_source == "psxdata" else None
+        jobs = Jobs(
+            db_path, PsxPortalClient(min_interval=interval), history, calendar,
+            backfill_days=int(market_cfg.get("jobs", {}).get("history_backfill_days", 400)),
+        )
+        scheduler = build_scheduler(jobs, calendar, market_cfg)
+        scheduler.start()
+        # Lets API routes ask for fresh data without ever contacting PSX themselves.
+        app.state.sync_symbols = lambda symbols: scheduler.add_job(
+            jobs.sync_symbols, args=[symbols], misfire_grace_time=600
+        )
+        log.info("scheduler started with %d jobs", len(scheduler.get_jobs()))
+    else:
+        log.info("scheduler disabled (RUN_SCHEDULER=false)")
+    try:
+        yield
+    finally:
+        if scheduler:
+            scheduler.shutdown(wait=False)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="PSX Portfolio Briefing API", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[get_settings().frontend_origin],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(RequestValidationError)
+    async def readable_validation_error(request: Request, exc: RequestValidationError):
+        """Same shape as our own errors: {field: message}. Never echoes the submitted value back
+        (the default handler does, and crashes on NaN/Infinity)."""
+        errors = {str(e["loc"][-1]): e["msg"] for e in exc.errors()}
+        return JSONResponse(
+            status_code=422, content={"detail": {"message": "Some of the information sent isn't valid.", "errors": errors}}
+        )
+
+    @app.get("/health", tags=["system"])
+    def health(conn=Depends(get_db)):
+        """Data freshness: latest quote age, job results, market open/closed."""
+        return build_health(conn, app.state.calendar, history_source=get_settings().history_source)
+
+    app.include_router(holdings_router)
+    return app
+
+
+app = create_app()

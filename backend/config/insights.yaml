@@ -1,0 +1,70 @@
+# Thresholds for the insight engine (PLAN.md section 4b). Change a number here, not in code.
+# Every threshold is quotable in the report. Plain-language meaning is in the comments.
+
+anomaly:
+  window_days: 60          # "typical daily move" = standard deviation of the last 60 daily returns
+  z_threshold:             # z = today's return / typical daily move. |z| >= threshold = unusual
+    low: 2.5               # user setting "Low" sensitivity (fewer alerts)
+    normal: 2.0
+    high: 1.5              # "High" sensitivity (more alerts)
+  min_history_days: 60     # fewer days than this -> skip z-score rules and say so
+
+market:                    # Briefing chunk 1: "The market" (KSE-100)
+  day_move_z:              # |z| of the index's daily return
+    flat_below: 0.5
+    modest_below: 1.5
+    strong_below: 2.5      # at or above this: "sharp, unusual"
+  trend_ma_days: [20, 50]  # moving averages used for "rising / falling / sideways"
+  breadth_broad_gain_pct: 65   # >= 65% of stocks up -> "broad gains"
+  breadth_broad_loss_pct: 35   # <= 35% up -> "broad losses"
+  volatility:
+    recent_days: 20
+    baseline_days: 252     # about one trading year
+    jumpy_ratio: 1.5       # recent / baseline >= 1.5 -> "jumpier than usual"
+    calm_ratio: 0.7
+  below_52w_high_min_pct: 3    # only mention distance from the 52-week high if more than this
+
+holding:                   # per-stock rules (section 4b-B)
+  volume_spike_multiple: 2.0   # volume >= 2x its 20-day average
+  volume_avg_days: 20
+  near_52w_extreme_pct: 2.0
+  streak_days: 5
+  upcoming_event_days: 7
+  upcoming_event_urgent_days: 2
+  valuation:
+    expensive_ratio: 1.5   # P/E >= 1.5x sector median -> "priced high relative to similar companies"
+    cheap_ratio: 0.67      # P/E <= 0.67x sector median -> "priced low relative to similar companies"
+  # price_limit_hit needs no number: it compares the close with the circuit limits on the company page
+
+portfolio:                 # section 4b-C
+  concentration_stock_pct: 25
+  concentration_sector_pct: 40
+  correlation_days: 90
+  correlation_high: 0.6        # average pairwise correlation above this -> "tend to move together"
+  correlation_pair: 0.8
+  beta_days: 120
+  beta_fallback_days: 60
+  beta_high: 1.2
+  beta_low: 0.8
+  vs_market_gap_points: 0.5    # mention "better/worse than the market" only if the gap is this big
+
+ranking:                   # section 4b-D
+  severity_weight: {attention: 3, info: 1}
+  max_attention_items: 3
+  max_per_stock: 1
+
+# Words that must NEVER appear in generated text (a unit test scans every template). Section 4b-E.
+banned_words:
+  - buy
+  - sell
+  - hold
+  - should
+  - recommend
+  - opportunity
+  - undervalued
+  - overvalued
+  - cheap
+  - bargain
+  - time to
+  - act now
+  - guaranteed

@@ -1,0 +1,210 @@
+"""Scheduled jobs: the ONLY code that talks to PSX (CLAUDE.md rule).
+
+API requests never call these; they read what these jobs saved in SQLite.
+
+Every job:
+- opens its own database connection (jobs run in scheduler threads),
+- never raises into the scheduler: a failure is logged and written to `job_runs`
+  (that table is what /health reports as data freshness),
+- is safe to re-run (all writes are upserts).
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+from datetime import timedelta
+from pathlib import Path
+from typing import Callable
+
+from . import storage
+from .data.base import HistoryProvider
+from .data.psx_portal import PsxPortalClient
+from .db import connect, init_db, utc_now
+from .market_hours import MarketCalendar
+
+log = logging.getLogger(__name__)
+
+BENCHMARK = "KSE100"  # the index itself; stored in price_history like any stock
+
+
+class Jobs:
+    def __init__(
+        self,
+        db_path: str | Path,
+        portal: PsxPortalClient,
+        history: HistoryProvider | None,  # None = no price-history source chosen (PLAN section 9)
+        calendar: MarketCalendar,
+        backfill_days: int = 400,
+        profile_batch: int = 25,
+    ):
+        self.db_path = db_path
+        self.portal = portal
+        self.history = history
+        self.calendar = calendar
+        self.backfill_days = backfill_days
+        self.profile_batch = profile_batch
+
+    # ------------------------------------------------------------------ plumbing
+    def _run(self, name: str, work: Callable[[sqlite3.Connection], tuple[bool, str]]) -> bool:
+        """`work` returns (ok, message). ok=False means something failed (e.g. one symbol), even if
+        the rest was saved; /health then shows the job as failed instead of silently green."""
+        started = utc_now()
+        conn = connect(self.db_path)
+        try:
+            init_db(conn)
+            ok, message = work(conn)
+            storage.record_job_run(conn, name, started, ok, message)
+            return ok
+        except Exception as exc:  # a job must never take the scheduler down
+            log.exception("job %s failed", name)
+            try:
+                storage.record_job_run(conn, name, started, False, f"{type(exc).__name__}: {exc}")
+            except Exception:
+                log.exception("could not record failure of job %s", name)
+            return False
+        finally:
+            conn.close()
+
+    def _fetch_history(self, conn: sqlite3.Connection, symbols: list[str], days: int) -> tuple[int, list[str]]:
+        """Fetch and save history for each symbol. Returns (rows saved, symbols that failed)."""
+        start = self.calendar.now().date() - timedelta(days=days)
+        rows, failed = 0, []
+        for s in symbols:
+            try:
+                df = self.history.history(s, start)
+            except Exception as exc:
+                log.warning("history for %s failed: %s", s, exc)
+                failed.append(s)
+                continue
+            if df.empty:
+                failed.append(s)
+            else:
+                rows += storage.save_history(conn, s, df)
+        return rows, failed
+
+    @staticmethod
+    def _result(message: str, failed: list[str]) -> tuple[bool, str]:
+        if failed:
+            return False, f"{message}; FAILED for {', '.join(sorted(set(failed)))}"
+        return True, message
+
+    def _quotes(self, conn: sqlite3.Connection) -> tuple[bool, str]:
+        """KSE-100 table = index points + breadth + precise quotes for ~100 stocks in one request.
+        Stocks outside the index are covered by the screener job."""
+        snap = self.portal.kse100()  # PortalError propagates -> job recorded as failed
+        count = storage.upsert_index_snapshot(conn, snap)
+        return True, (f"{count} index quotes (index {snap.points_change:+.2f} pts, "
+                      f"{snap.advancers} up / {snap.decliners} down)")
+
+    def _screener(self, conn: sqlite3.Connection) -> tuple[bool, str]:
+        rows = self.portal.screener()
+        if not rows:
+            return False, "FAILED: the screener page had no rows"
+        count = storage.upsert_screener(conn, rows)
+        return True, f"{count} listings (symbols, sectors, prices, P/E, dividend yield)"
+
+    def _company_pages(self, conn: sqlite3.Connection, symbols: list[str]) -> list[str]:
+        """Read company pages for the given symbols. Returns the ones that failed."""
+        failed = []
+        for s in symbols:
+            try:
+                storage.upsert_company_page(conn, self.portal.company(s))
+            except Exception as exc:
+                log.warning("company page for %s failed: %s", s, exc)
+                failed.append(s)
+        return failed
+
+    def _profiles(self, conn: sqlite3.Connection, limit: int) -> tuple[bool, str]:
+        """Company pages for HELD stocks only (weekly TTL). Everything else comes from the screener."""
+        todo = storage.symbols_needing_profile(conn, storage.tracked_symbols(conn))
+        batch = todo[:limit]
+        failed = self._company_pages(conn, batch)
+        msg = f"{len(batch) - len(failed)} holding profiles updated, {max(len(todo) - len(batch), 0)} still queued"
+        return self._result(msg, failed)
+
+    # ------------------------------------------------------------------ public jobs
+    def refresh_quotes(self, force: bool = False) -> bool | None:
+        """Every 5 min during market hours. `force` skips the open/closed check (used at startup so
+        the app has the last close to show even at night). Returns None if skipped."""
+        if not force and not self.calendar.is_open():
+            return None
+        return self._run("refresh_quotes", self._quotes)
+
+    def refresh_screener(self, force: bool = False) -> bool | None:
+        """Every 15 min during market hours (and at startup): all listings in one page."""
+        if not force and not self.calendar.is_open():
+            return None
+        return self._run("refresh_screener", self._screener)
+
+    def sync_symbols(self, symbols: list[str]) -> bool:
+        """One-off job after the user changes holdings: company page (quote, circuit limits,
+        announcements) and, if a history source is chosen, price history for new stocks."""
+
+        def work(conn: sqlite3.Connection) -> tuple[bool, str]:
+            failed = self._company_pages(conn, symbols)
+            msg = f"synced {', '.join(symbols)}"
+            if self.history is None:
+                msg += "; price history skipped (no source chosen yet)"
+            else:
+                need = storage.symbols_needing_history(conn, symbols)
+                if need:
+                    rows, bad = self._fetch_history(conn, need, self.backfill_days)
+                    failed += bad
+                    msg += f"; {rows} history rows"
+            return self._result(msg, failed)
+
+        return self._run("sync_symbols", work)
+
+    def refresh_profiles(self) -> bool:
+        """Circuit limits, EPS and announcements for held stocks (weekly TTL)."""
+        return self._run("refresh_profiles", lambda conn: self._profiles(conn, self.profile_batch))
+
+    def backfill_history(self) -> bool:
+        """First start: load ~400 days for the index and every holding that has fewer than 60 days."""
+
+        def work(conn: sqlite3.Connection) -> tuple[bool, str]:
+            if self.history is None:
+                return True, "skipped: price history source not chosen yet (PLAN section 9)"
+            need = storage.symbols_needing_history(conn, [BENCHMARK] + storage.tracked_symbols(conn))
+            if not need:
+                return True, "history already complete"
+            rows, failed = self._fetch_history(conn, need, self.backfill_days)
+            return self._result(f"{rows} rows for {len(need) - len(failed)}/{len(need)} symbols", failed)
+
+        return self._run("backfill_history", work)
+
+    def after_close(self) -> bool:
+        """~30 min after the session ends: save today's closes, refresh holdings' fundamentals,
+        final quote snapshot. Phase 4/6 will add analytics + briefing generation here."""
+
+        def work(conn: sqlite3.Connection) -> tuple[bool, str]:
+            parts, failed = [], []
+            for label, step in (("screener", self._screener), ("quotes", self._quotes)):
+                ok, msg = step(conn)
+                parts.append(msg)
+                if not ok:
+                    failed.append(label)
+            held = storage.tracked_symbols(conn)
+            if self.history is None:
+                parts.append("history skipped (no source chosen yet)")
+            else:
+                rows, bad = self._fetch_history(conn, [BENCHMARK] + held, days=10)  # upsert fills gaps
+                failed += bad
+                parts.append(f"{rows} history rows")
+            failed += self._company_pages(conn, held)
+            parts.append("analytics+briefing: not built yet (Phase 4/6)")
+            return self._result("; ".join(parts), failed)
+
+        return self._run("after_close", work)
+
+    def refresh_news(self) -> bool:
+        """Placeholder until the RSS provider exists (Phase 7). Recorded so /health shows it honestly."""
+        return self._run("refresh_news", lambda conn: (True, "skipped: news provider not built yet (Phase 7)"))
+
+    def startup(self) -> None:
+        """Runs once when the app starts: get something on screen, then fill in history and profiles."""
+        self.refresh_screener(force=True)  # first: symbol list for search + all prices
+        self.refresh_quotes(force=True)
+        self.backfill_history()
+        self.refresh_profiles()

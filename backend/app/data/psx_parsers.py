@@ -14,7 +14,7 @@ from datetime import date, datetime
 
 from bs4 import BeautifulSoup, Tag
 
-from .base import Announcement, CompanyPage, IndexConstituent
+from .base import Announcement, CompanyPage, IndexConstituent, ScreenerRow
 
 BASE_URL = "https://dps.psx.com.pk"
 _NUM = re.compile(r"\(?-?(?:\d[\d,]*(?:\.\d+)?|\.\d+)\)?")
@@ -225,12 +225,17 @@ def parse_kse100_page(html: bytes) -> list[IndexConstituent]:
         c = [td.get_text(" ", strip=True) for td in tr.select("td")]
         if len(c) < 9:
             continue
+        # The symbol cell also holds a separate "XD" badge; read the bare symbol from <strong>/data-order.
+        cell = tr.select("td")[0]
+        strong = cell.select_one("strong")
+        symbol = (strong.get_text(strip=True) if strong else cell.get("data-order") or c[0].split()[0]).upper()
+        ex_dividend = any(t.get_text(strip=True) == "XD" for t in cell.select(".tag"))
         values = [to_number(x) for x in c[2:8]]
         if any(v is None for v in values):
             continue  # e.g. a halted stock with no price today
         out.append(
             IndexConstituent(
-                symbol=c[0],
+                symbol=symbol,
                 name=c[1],
                 ldcp=values[0],
                 price=values[1],
@@ -241,6 +246,73 @@ def parse_kse100_page(html: bytes) -> list[IndexConstituent]:
                 volume=_int(c[8]) or 0,
                 free_float_m=to_number(c[9]) if len(c) > 9 else None,
                 market_cap_m=to_number(c[10]) if len(c) > 10 else None,
+                ex_dividend=ex_dividend,
             )
         )
     return out
+
+
+def _cell_value(td: Tag) -> float | None:
+    """Screener cells carry the exact number in `data-order` ("1333373822568"); the visible
+    text is rounded ("1.3T"), so prefer the attribute."""
+    raw = td.get("data-order")
+    if raw is None:
+        return to_number(td.get_text(" ", strip=True))
+    try:
+        return float(raw)
+    except ValueError:
+        return None
+
+
+def parse_screener_page(html: bytes) -> list[ScreenerRow]:
+    soup = BeautifulSoup(html, "lxml")
+    table = soup.select_one("table")
+    if table is None:
+        raise ParseError("screener page has no table (markup changed?)")
+    headers = [th.get_text(" ", strip=True).upper() for th in table.select("thead th")]
+    want = ["SYMBOL", "SECTOR", "LISTED IN", "MARKET CAP.", "PRICE", "CHANGE (%)"]
+    if headers[: len(want)] != want or len(headers) < 11:
+        raise ParseError(f"screener table columns changed: {headers}")
+
+    # Sector codes -> names come from the sector dropdown ("0807" -> "Commercial Banks").
+    sectors: dict[str, str] = {}
+    for option in soup.select("select option"):
+        code = (option.get("value") or "").strip()
+        if re.fullmatch(r"0\d{3}", code):
+            sectors[code] = option.get_text(" ", strip=True).title()
+    if not sectors:
+        raise ParseError("screener page has no sector list (markup changed?)")
+
+    rows: list[ScreenerRow] = []
+    for tr in table.select("tbody tr"):
+        td = tr.select("td")
+        if len(td) < 11:
+            continue
+        strong = td[0].select_one("strong")
+        link = td[0].select_one("a")
+        symbol = (strong.get_text(strip=True) if strong else td[0].get("data-order", "")).upper()
+        price = _cell_value(td[4])
+        if not symbol or price is None or price <= 0:
+            continue  # suspended listings with no price
+        pe = _cell_value(td[7])
+        cap = _cell_value(td[3])
+        free_float = _cell_value(td[9])
+        volume = _cell_value(td[10])
+        rows.append(
+            ScreenerRow(
+                symbol=symbol,
+                name=(link.get("data-title") if link else None) or symbol,
+                sector=sectors.get(td[1].get_text(strip=True)),
+                listed_in=tuple(x.strip() for x in td[2].get_text(strip=True).split(",") if x.strip()),
+                price=price,
+                change_pct=_cell_value(td[5]),
+                market_cap=cap or None,
+                year_change_pct=_cell_value(td[6]) or None,  # 0.00 means "no figure" here
+                pe_ttm=pe or None,  # 0 = loss-making or not available
+                dividend_yield=_cell_value(td[8]),
+                free_float_shares=int(free_float) if free_float else None,
+                avg_volume_30d=int(volume) if volume else None,
+                ex_dividend=any(t.get_text(strip=True) == "XD" for t in td[0].select(".tag")),
+            )
+        )
+    return rows

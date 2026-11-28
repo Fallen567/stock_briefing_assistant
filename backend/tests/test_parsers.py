@@ -140,3 +140,12 @@ def test_kse100_is_internally_consistent(kse):
 def test_kse100_markup_change_raises():
     with pytest.raises(ParseError):
         parse_kse100_page(b"<html><table><thead><tr><th>FOO</th></tr></thead></table></html>")
+
+
+def test_kse100_symbols_are_clean_and_xd_is_a_flag(kse):
+    # Regression: the "XD" badge text was glued onto the symbol ("OGDC XD"), so holdings never matched.
+    assert all(c.symbol.isalnum() and c.symbol == c.symbol.upper() for c in kse)
+    by_symbol = {c.symbol: c for c in kse}
+    assert by_symbol["OGDC"].ex_dividend and by_symbol["HUBC"].ex_dividend
+    assert not by_symbol["ABL"].ex_dividend
+    assert len(by_symbol) == 100  # no duplicates

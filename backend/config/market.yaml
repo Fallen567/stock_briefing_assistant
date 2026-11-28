@@ -1,0 +1,20 @@
+# PSX trading schedule used by the scheduler (all times Asia/Karachi).
+# VERIFY these on psx.com.pk before the demo. They are the plan's working assumption,
+# kept here so a correction needs no code change. Running a job while the market is closed is harmless.
+timezone: Asia/Karachi
+sessions:
+  mon: ["09:30", "15:30"]
+  tue: ["09:30", "15:30"]
+  wed: ["09:30", "15:30"]
+  thu: ["09:30", "15:30"]
+  fri: ["09:15", "16:30"]
+  # sat / sun: closed
+after_close_delay_minutes: 30   # the after_close job runs this long after the session ends
+holidays: []                    # add "YYYY-MM-DD" strings for PSX holidays (Eid, Independence Day, ...)
+
+jobs:
+  refresh_quotes_every_minutes: 5     # during market hours
+  refresh_screener_every_minutes: 15  # all ~760 listings in one ~700 KB page
+  refresh_news_every_minutes: 30
+  min_request_interval_seconds: 2     # politeness gap between PSX requests
+  history_backfill_days: 400          # on first start: enough for beta (120d), volatility regime (252d)
