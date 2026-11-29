@@ -37,6 +37,10 @@ PSX has **no official public developer API**. Its market data is licensed (conta
 - **Payouts (dividends) are loaded by JavaScript**, so they are not in the page HTML. Dividend yield and `dividend_context` are deferred until we find a plain endpoint (or drop them).
 - psxdata's own warnings listed 10 OHLC violations and 2 duplicate dates for KSE100, but our cleaner found 3 and 0 on the live frame. The library seems to repair some rows itself. The cleaner still runs as the safety net.
 
+**Review findings (2026-11-25), these change the data plan:**
+- ⚠️ **psxdata goes around a PSX access control.** Its own source (`psxdata/scrapers/token.py`) says: *"Since 2026-09-24 PSX rejects data (XHR) requests with 403 unless they carry an `X-Req-Id` header equal to `window.__ps._k`, which PSX embeds in every HTML page. This module obtains that token."* It also sends a Chrome User-Agent. This conflicts with our rule "do not try to bypass blocks". It affects **price history only** (`psxdata.stocks` → `/historical`). **Decision gate before Phase 4** (see §9): (a) EODHD free key (20 calls/day, 1 year of EOD; PSX coverage on the free plan must be tested), or (b) keep psxdata only with written permission from PSX (marketdatarequest@psx.com.pk) and the instructor's OK, disclosed in the report. Until decided: **no new psxdata calls** (not `symbols()`, `screener()`, `quote()`, `sectors()`); the existing history stays behind `HistoryProvider` so it can be swapped.
+- ✅ **`/screener` is a plain HTML page** (HTTP 200 with our honest User-Agent, no token): **all 758 listings** in one table: symbol, company name (`data-title`), sector code, index membership ("LISTED IN": KSE100, KSE30, **KMI30** = Shariah index, ALLSHR...), market cap, price, change %, 1-year change %, P/E (TTM), **dividend yield**, free float, 30-day average volume. Exact numbers sit in `data-order` attributes. A `<select id="sector">` maps sector codes to names (38 sectors). This replaces: the 100-page sector trickle, the missing dividend data, the KSE-100-only symbol list, and quotes for holdings outside the KSE-100. ~700 KB per load, so fetch it every 15 minutes during market hours (the KSE-100 page stays at 5 minutes for index points and breadth).
+
 **Strategy:** every source sits behind a `PriceProvider` / `FundamentalsProvider` / `NewsProvider` interface. Primary = PSX portal scrape, fallback = EODHD. Swap without touching analytics.
 
 **Politeness and rate limits (the scrape is unofficial):** a backend scheduler fetches data. **User actions never trigger a scrape**, they only read SQLite. Space requests ≥2 s apart, use a descriptive User-Agent, and cache aggressively. This also makes the demo work offline when the portal is down (serve the last cached data with a "data as of" timestamp).
@@ -82,7 +86,7 @@ PSX regular session ≈ Mon–Thu 09:30–15:30, Fri 09:15–16:30 with a midday
 ## 3. Getting the user's holdings in
 
 No Pakistani broker (AKD, JS Global, Arif Habib, etc.) or CDC offers a public read API for retail holdings. So:
-1. **Manual entry** (MVP): symbol (autocomplete from KSE-100 + cached symbol list), shares, buy price, buy date.
+1. **Manual entry** (MVP): stock picked by symbol **or company name** from all 758 PSX listings (from the `/screener` page, §1), shares, buy price, buy date.
 2. **CSV import** (MVP+): our own simple template `symbol,shares,buy_price,buy_date`, with a downloadable example. Users can copy holdings from their broker statement or from the **CDC Access** app into it.
 3. Stretch: parse a broker/CDC statement export directly.
 
@@ -195,7 +199,7 @@ Every UI decision below cites a principle from the course notes. Keep this table
 - Light + dark themes (follow `prefers-color-scheme`), neutral slate background, white/near-black cards with soft shadow and 12–16px radius.
 - Font: Inter (or system UI). Tabular numerals (`font-variant-numeric: tabular-nums`) for all figures so columns align.
 - 8px spacing grid. Generous whitespace. Max content width ~1200px.
-- One accent color (blue) for primary actions only. Gain/loss uses a blue/orange diverging scale **plus** sign and ▲/▼.
+- One accent color for primary actions only: **violet** (changed from blue in Phase 2, so the action color can never be mistaken for the blue "gain" color). Gain/loss uses the Okabe-Ito colour-blind-safe blue/orange pair **plus** sign and ▲/▼. Text colors were checked for WCAG AA contrast (≥4.5:1) in light and dark. Errors have their own red, with an icon and a message, so a mistake never reads as a price fall.
 - Motion: 150–250ms ease-out transitions only; none when `prefers-reduced-motion`.
 - Component library: shadcn/ui (Radix primitives, accessible by default) + Tailwind CSS + lucide icons.
 
@@ -243,6 +247,54 @@ Every UI decision below cites a principle from the course notes. Keep this table
 - Metrics: completion rate, time on task, error count, **SUS** after the session. **NASA-TLX** for the voice/audio tasks (multimodal workload). Robustness: repeat task 5 with background noise.
 - Accessibility check: keyboard-only run-through, a screen reader pass (NVDA), axe-core automated audit (0 critical violations).
 
+## 5c. Motion and polish spec (modern, sleek, never distracting)
+
+Library: **`motion`** (`motion/react`, the successor of Framer Motion). Wrap the app in `<MotionConfig reducedMotion="user">` so every animation collapses to an instant change when the OS asks for reduced motion.
+
+| Element | Animation | Why (HCI) |
+|---|---|---|
+| Page change | 200 ms fade + 8 px rise; content cards stagger 40 ms | Continuity: users see where they are (Norman: feedback) |
+| KPI numbers | Count/roll up to the value on first load (600 ms, tabular figures); on change, a 600 ms tint flash in gain/loss colour **plus** the arrow | Draws the eye to what changed (Von Restorff) without colour-only meaning |
+| Skeletons | Same shape and size as the final content, so nothing jumps when data arrives (no layout shift) | Doherty threshold; perceived speed |
+| Charts | Line draws left→right (stroke-dashoffset, 700 ms); treemap tiles scale in from centre; bars grow from zero; hover dims other series to 30% (focus + context) | Shows the data's shape, guides attention |
+| Needs-attention card | Click expands in place (shared layout animation) to show the "why" breakdown | Progressive disclosure without losing context |
+| Buttons | Press scale 0.97, 120 ms; focus ring always visible | Affordance + feedback |
+| Mic (listening) | Pulsing ring driven by the **real input level** (Web Audio analyser) | Honest system status: shows it actually hears you |
+| Briefing (speaking) | Animated bars + karaoke highlight of the sentence being spoken in the transcript | Redundancy across audio and text |
+| Toasts | Slide up 180 ms; action button (e.g. **Undo**) | Peak-end; user control |
+
+Timing tokens: `fast 120ms`, `base 200ms`, `slow 400ms`, `data 600–700ms`; easing `cubic-bezier(0.2, 0, 0, 1)`; springs only for layout moves. **Never** animate for longer than 700 ms, never loop anything except "listening" and "speaking" indicators, never flash red (iHCAI: no urgency pressure).
+
+Visual finish: sticky translucent header (backdrop blur), soft radial-gradient wash behind the Home hero, 1 px hairline borders, generous whitespace, a type scale of 12/14/16/20/24/32/40, numbers in tabular figures, lucide icons at 20 px. Every screen is checked in **4 screenshots** (desktop/mobile × light/dark) before a phase is called done (Playwright, see Phase 3).
+
+## 5d. Multimodality and user options
+
+Every core task can be done in at least two ways, and the user chooses (Gilbert: offer choice; multimodal redundancy).
+
+| Task | Ways to do it |
+|---|---|
+| Get today's summary | Read the Home cards · **Listen** to the briefing · Read the transcript |
+| Ask something | **Speak** (mic) · **Type** in the Ask box · Tap a suggested question chip · `Ctrl+K` command palette |
+| Read a chart | Look · **Data table** toggle · Text summary (screen readers) · **Hear the trend** (sonification) · Arrow keys step through points, values announced |
+| Move around | Touch/mouse · **Keyboard shortcuts** (`B` briefing, `A` ask, `/` search, `?` list, `G H/P/S` go to page) · **Voice** ("open portfolio") |
+| Stay informed | Needs-attention card · "Since your last visit" summary · (stretch) browser notification |
+
+**Settings options** (all remembered locally): theme (light/dark/device) · text size (100/115/130%) · high contrast · motion (follow device/reduced) · briefing voice (list of installed voices; prefer natural en-PK/en-IN/en-GB) · speaking speed 0.75–1.5× · briefing length (**Short ~30 s / Standard ~60–90 s / Detailed**) · needs-attention sensitivity (Low/Normal/High) · chart style (simple line / advanced candlestick) · sonification on/off.
+
+**Audio briefing (TTS) rules:** Web Speech `speechSynthesis`, one utterance per sentence (Chrome cuts long utterances), wait for `voiceschanged` before choosing a voice. Controls: play/pause, previous/next section (Market → Portfolio → Attention), speed, replay, stop. Karaoke highlight from `boundary` events where supported, otherwise per-sentence. Works with the screen off on mobile where the browser allows. Test in **Chrome and Edge** (Edge has natural voices, including Urdu).
+
+**Voice and text questions:** `SpeechRecognition` (Chrome/Edge, needs internet, works on `localhost`). Feature-detect it, and if it's missing, the Ask box stays fully usable by typing and says why the mic is off. The **same** backend `/api/ask` handles spoken and typed text with deterministic intent matching: stock by symbol **or company name** (fuzzy, e.g. "lucky cement" → LUCK, "engro" → ENGROH), portfolio summary, market today, anything unusual, upcoming events, sector exposure, compare with KSE-100, help. Navigation commands are handled in the browser. Always show **"Heard: …"** with an edit option (error recovery) and suggested follow-ups (recognition over recall). Answers are spoken **and** shown as a card with a link to details. Numbers come from computed facts only.
+
+**Sonification:** Web Audio API (no extra library). The last 30 or 90 closes map to pitch (220–880 Hz) over ~3 s, panned left→right in time, with a soft tick at the start and a different timbre for an overall gain vs loss. Played from a "Hear trend" button on charts. Silent unless the user presses it.
+
+## 5e. Demo readiness (convince a sceptical evaluator in 2 minutes)
+
+1. **"Try a sample portfolio"** button (Holdings and first run): 8 real PSX stocks across sectors (e.g. OGDC, HBL, LUCK, ENGROH, SYS, MEBL, HUBC, FFC) with buy prices taken from **real history** on a past date, so all P/L is real-data-derived. (Phase 3: while no history source is enabled, the buy price is worked back from PSX's published 1-year change, `price / (1 + change)`, not adjusted for payouts or stock splits. Each lot records this as `price_basis = year_change` and the UI must say so.) A clear "Sample portfolio" banner offers "Replace with my own". The data is real; only the holdings are hypothetical, as with any user input.
+2. **Works at any hour:** off-hours and weekends show the last close with "Market closed · data as of Fri 16:49 PKT". If PSX is down, cached data is shown with a "Delayed" badge. The demo never shows an empty screen.
+3. **First-run intro** (3 short steps, skippable): what the app does · "information, not advice" · pick theme and voice.
+4. **"Since your last visit"** line on Home (e.g. "Since Tuesday: portfolio +2.1%, OGDC results announced").
+5. **Demo script** in `docs/demo.md` (Phase 9): the 2-minute path: Home → Play briefing → Ask "how's Lucky Cement?" by voice → open the treemap → keyboard and screen-reader moment → hear the trend.
+
 ## 6. Data model (SQLite)
 
 ```
@@ -280,18 +332,28 @@ PLAN.md  CLAUDE.md  README.md
 
 ## 8. Build phases (each ends runnable)
 
-1. **Data spike (do first, ~1 day).** Parse the company page and the KSE-100 page into dicts (save HTML as test fixtures). Test `psxdata` and `POST /historical` for history. Decide the history source. *Gate: 60 days of OGDC + KSE100 closes in SQLite.*
-2. Scaffold backend + frontend, SQLite schema, cache, scheduler skeleton.
-3. Holdings CRUD + CSV import + entry UI.
-4. Analytics module + unit tests on fixtures.
-5. Home dashboard (KPI tiles, needs-attention, treemap).
-6. Briefing generator (templates) + TTS player.
-7. Stock detail page + attribution + news/announcements.
-8. Should-haves: voice queries (small intent grammar: "how's {stock}", "what's my portfolio", "anything unusual"), earnings calendar, correlation heatmap.
-9. Accessibility pass, event logging, study mode.
-10. Stretch: sonification, Three.js "market terrain", Urdu briefing voice, Shariah (KMI-30) badge, US market via Finnhub.
+**Definition of done for every phase:** backend tests pass · `npm run build` and `npm run lint` clean · frontend unit tests pass · Playwright screenshots (desktop 1440 px + mobile 390 px, light + dark) of every changed screen are **looked at** and fixed before stopping · no console errors · reduced-motion checked · a short "how to verify" list for the student.
+
+1. ✅ **Data layer.** PSX parsers, history provider, cleaning (done 2026-11-21).
+2. ✅ **Skeleton.** SQLite, cache, scheduler, `/health`, frontend shell (done 2026-11-23).
+3. ✅ **Holdings + market data API + polish foundation** (done 2026-11-29).
+   - Backend: screener page parser + fixture + tests (full symbol list, sectors, KMI-30 flag, P/E, dividend yield); store it in `symbols`/`quotes`/`fundamentals`. Schedule the screener every 15 min in market hours and at startup. Drop the 100-page sector trickle (company pages only for **held** stocks: announcements, circuit limits, EPS).
+   - REST under `/api`: holdings CRUD (lots), `GET /api/symbols?q=` (search symbol and company name), `GET /api/holdings` (with latest quote, value, day change, unrealized P/L computed in Python), CSV import (`dry_run` preview with per-row errors, then commit), CSV template download, sample portfolio (§5e).
+   - When holdings change, the API **asks the scheduler** to run a one-off `sync_symbols` job now (quote + company page + history backfill for new symbols). The API never fetches from PSX itself.
+   - Frontend: install `motion`; MotionConfig + page transitions + stagger; theme logic moved into AppShell; Holdings page: table with live values and Delta, add/edit dialog (accessible combobox by company name, validation constraints), delete with **Undo** toast, CSV import with preview, sample-portfolio button and banner, polished empty states. Keyboard-shortcut infrastructure + `?` help dialog.
+   - Tooling: Vitest + Testing Library (format utils, Delta, Holdings form), Playwright (screenshots + one end-to-end "add then undo-delete a holding" test).
+4. **Analytics + insight engine (backend only).** §4 and §4b in `services/`: returns, volatility, z-scores, beta, attribution, correlation, concentration, market state, insight rules, ranking, templates. Thresholds from `config/insights.yaml`. **Banned-word test.** Endpoints: `/api/overview`, `/api/insights`, `/api/stock/{symbol}`, `/api/market`. Hand-checked worked examples in tests. *Gate: history-source decision made (§9).*
+5. **Dashboard visuals.** Load the `dataviz` skill first. Home: KPI tiles (count-up, sparkline, vs KSE-100), Needs attention (expandable cards with attribution mini-bar), Upcoming, market strip. Portfolio: D3 sector→stock treemap (keyboard navigable, table toggle, aria summary), holdings table with sparklines and sorting, sector bars, "Since your last visit". Skeletons everywhere.
+6. **Audio briefing.** Briefing generator (facts → template text, 3 chunks, Short/Standard/Detailed), stored daily plus on demand. Player per §5d: sentence chunking, voice picker, speed, section skip, karaoke transcript, speaking animation, settings persisted. First-run intro (§5e).
+7. **Ask + stock detail.** `/api/ask` intents (§5d) with fuzzy company names; Ask sheet with mic (live level ring), typed input, chips, "Heard: …" correction, spoken + visual answer; `Ctrl+K` palette; voice navigation. Stock page: line chart vs KSE-100 (1M/3M/6M/1Y tabs, data table, keyboard point stepping), attribution bar, metrics in plain language with ⓘ explanations, announcements, news via RSS (§1) linked to tickers.
+8. **Deeper analysis + options.** Correlation heatmap, risk/return scatter, earnings/board-meeting calendar, sonification, text size, high contrast, chart-style option, Shariah (KMI-30) badge, PWA install (manifest + icons + offline shell).
+9. **Accessibility + evaluation.** axe-core in Playwright (0 serious/critical), keyboard-only pass, NVDA checklist, Lighthouse (accessibility ≥ 95, performance ≥ 85), study mode with event logging and CSV export, in-app SUS questionnaire, `docs/demo.md` script, `docs/design-rationale.md` (from §5b) for the HCI report.
+10. **Graphics (OpenGL/WebGL) + stretch.** Three.js 3D "market terrain" (sectors as regions, height = market cap, colour = day change, orbit/keyboard controls, a 2D fallback) **if the HCI course requires OpenGL**, with custom shaders to show graphics-course concepts. Then Urdu briefing (Edge natural voice), notifications, US market via Finnhub.
 
 ## 9. Open questions for the student
+- Price history is **off by default** since Phase 3 (`HISTORY_SOURCE=off` in `backend/.env`), so holding changes make no psxdata requests. The stored KSE-100 history is kept but no longer updated.
+- **History source (blocks Phase 4):** EODHD free key (sign up, then test one PSX ticker and the index), or keep psxdata with PSX's written permission + the instructor's OK? See §1 review findings.
+- The HCI course covers OpenGL after mids: confirm whether the project must include a graphics component (decides how much of Phase 10 is required).
 - Deadlines for each course? Solo or team?
 - Is OpenGL/WebGL formally required for HCI? (It decides whether phase 10's 3D view moves up.)
 - Instructor approval for the dual submission.

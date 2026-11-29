@@ -1,0 +1,34 @@
+import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test'
+
+export const API = 'http://localhost:8010'
+
+export async function emptyPortfolio(request: APIRequestContext) {
+  const { holdings } = (await (await request.get(`${API}/api/holdings`)).json()) as { holdings: { id: number }[] }
+  for (const lot of holdings) await request.delete(`${API}/api/holdings/${lot.id}`)
+}
+
+/** Every test starts with no holdings and fails if the browser console shows an error or warning. */
+export const test = base.extend<{ clean: void }>({
+  clean: [
+    async ({ page, request }, use) => {
+      await emptyPortfolio(request)
+      const problems: string[] = []
+      page.on('console', (m) => {
+        // The animation library's development-only notice that reduced motion is on (expected in that test).
+        if (m.text().startsWith('You have Reduced Motion enabled')) return
+        if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text())
+      })
+      page.on('pageerror', (e) => problems.push(e.message))
+      await use()
+      expect(problems, 'console errors or warnings').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export async function expectNoSidewaysScroll(page: Page) {
+  const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(extra, 'page is wider than the screen').toBeLessThanOrEqual(0)
+}
+
+export { expect }

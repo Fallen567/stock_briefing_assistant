@@ -1,0 +1,169 @@
+import { FileUp, ListPlus, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { EmptyState } from '@/components/EmptyState'
+import { HoldingsList } from '@/components/holdings/HoldingsList'
+import { ImportDialog } from '@/components/holdings/ImportDialog'
+import { LotDialog } from '@/components/holdings/LotDialog'
+import { SampleBanner } from '@/components/holdings/SampleBanner'
+import { SampleButton } from '@/components/holdings/SampleButton'
+import { ProfitTile, TodayTile, ValueTile } from '@/components/holdings/SummaryTiles'
+import { PageHeader } from '@/components/PageHeader'
+import { Stagger, StaggerItem } from '@/components/Stagger'
+import { useToast } from '@/components/Toast'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useHoldings } from '@/hooks/useHoldings'
+import { deleteLot, errorMessage, restoreLot, type Lot } from '@/lib/api'
+import { formatShares } from '@/lib/format'
+
+const TILE = 'rounded-card border border-border bg-surface shadow-card'
+
+type Open = { kind: 'add' } | { kind: 'edit'; lot: Lot } | { kind: 'import' } | null
+
+/** Same shapes as the real content, so nothing jumps when it arrives. */
+function Loading() {
+  return (
+    <div role="status" className="grid gap-4">
+      <span className="sr-only">Loading your holdings</span>
+      <div className="grid gap-4 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[108px] rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-72 rounded-card" />
+    </div>
+  )
+}
+
+export default function Holdings() {
+  const { data, error, refresh, hide } = useHoldings()
+  const notify = useToast()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [chosen, setOpen] = useState<Open>(null)
+
+  // Other screens (and the "/" shortcut) can ask for the add dialog when they send the user here.
+  const wantsAdd = (location.state as { add?: boolean } | null)?.add === true
+  const open: Open = chosen ?? (wantsAdd ? { kind: 'add' } : null)
+
+  const remove = (lot: Lot) => {
+    hide(lot.id)
+    deleteLot(lot.id)
+      .then(() =>
+        notify(`Deleted ${formatShares(lot.shares)} ${lot.symbol} shares.`, {
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              restoreLot(lot.id)
+                .then(() => notify(`${lot.symbol} is back.`))
+                .catch((err: unknown) => notify(errorMessage(err)))
+            },
+          },
+          focusAction: true,
+        }),
+      )
+      .catch((err: unknown) => {
+        notify(errorMessage(err))
+        refresh()
+      })
+  }
+
+  const hasAny = (data?.holdings.length ?? 0) > 0
+  const close = () => {
+    setOpen(null)
+    // Forget the request, so the dialog doesn't come back.
+    if (wantsAdd) void navigate(location.pathname, { replace: true, state: null })
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Holdings"
+        actions={
+          hasAny && (
+            <>
+              <Button size="lg" onClick={() => setOpen({ kind: 'import' })}>
+                <FileUp aria-hidden="true" size={20} /> Import CSV
+              </Button>
+              <Button size="lg" onClick={() => setOpen({ kind: 'add' })}>
+                <Plus aria-hidden="true" size={20} /> Add holding
+              </Button>
+            </>
+          )
+        }
+      >
+        The stocks you own. Everything else in the app is built from this list.
+      </PageHeader>
+
+      {error && (
+        <Card role="alert" className="mb-4 border-error">
+          <h2 className="font-semibold">{data ? 'Showing the last holdings we loaded' : 'Your holdings didn’t load'}</h2>
+          <p className="mt-1 text-sm text-muted">{error}</p>
+          <Button className="mt-3" onClick={refresh}>
+            Try again
+          </Button>
+        </Card>
+      )}
+
+      {!data ? (
+        !error && <Loading />
+      ) : !hasAny ? (
+        <Stagger>
+          <StaggerItem>
+            <Card>
+              <EmptyState
+                icon={ListPlus}
+                title="No holdings yet"
+                action={
+                  <div className="mt-1 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
+                    <Button size="lg" onClick={() => setOpen({ kind: 'add' })}>
+                      <Plus aria-hidden="true" size={20} /> Add holding
+                    </Button>
+                    <Button size="lg" onClick={() => setOpen({ kind: 'import' })}>
+                      <FileUp aria-hidden="true" size={20} /> Import CSV
+                    </Button>
+                    <SampleButton variant="ghost" />
+                  </div>
+                }
+              >
+                Add a stock by picking its company name, or import a list copied from your broker statement. Just looking? The sample
+                portfolio uses real companies and prices. Everything is saved only on your own computer.
+              </EmptyState>
+            </Card>
+          </StaggerItem>
+        </Stagger>
+      ) : (
+        <Stagger className="grid gap-4">
+          <StaggerItem>
+            <SampleBanner lots={data.holdings} />
+          </StaggerItem>
+          <StaggerItem className="@container">
+            <dl className="grid gap-4 @2xl:grid-cols-3">
+              <ValueTile totals={data.totals} className={TILE} />
+              <TodayTile totals={data.totals} className={TILE} />
+              <ProfitTile totals={data.totals} className={TILE} />
+            </dl>
+            {data.totals.missing_quotes > 0 && (
+              <p role="status" className="mt-2 text-sm text-muted">
+                Waiting for a price on {data.totals.missing_quotes} holding(s). The totals leave them out until it arrives.
+              </p>
+            )}
+          </StaggerItem>
+          <StaggerItem>
+            <HoldingsList lots={data.holdings} onEdit={(lot) => setOpen({ kind: 'edit', lot })} onDelete={remove} />
+          </StaggerItem>
+        </Stagger>
+      )}
+
+      <LotDialog
+        open={open?.kind === 'add' || open?.kind === 'edit'}
+        onOpenChange={(v) => !v && close()}
+        lot={open?.kind === 'edit' ? open.lot : null}
+        isFirst={data !== null && !hasAny}
+      />
+      <ImportDialog open={open?.kind === 'import'} onOpenChange={(v) => !v && close()} />
+    </>
+  )
+}

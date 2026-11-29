@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Dark mode is a class on <html> (set by useTheme + the inline script in index.html). */
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Design tokens (PLAN.md section 5b).
+  - ONE accent colour (violet), used only for primary actions and focus (Von Restorff: the main
+    button is the only filled one). It is deliberately NOT blue/orange, so "action" never reads as
+    "gain" or "loss".
+  - Gain/loss use the Okabe-Ito colour-blind-safe pair (blue / orange). Colour is NEVER the only
+    signal: every figure also carries a +/- sign and an up/down arrow.
+  - Contrast (WCAG AA >= 4.5:1 for text) was checked for each text colour on its surface.
+*/
+:root {
+  --background: #f5f6f8;
+  --surface: #ffffff;
+  --surface-muted: #eef0f4;
+  --foreground: #0f172a;
+  --muted: #566074;
+  --border: #dde2ea;
+  --accent: #6d28d9;
+  --accent-foreground: #ffffff;
+  --gain: #0072b2;
+  --loss: #b34700;
+  --error: #b42318;
+  --warning-bg: #fff4e0;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 16px rgb(15 23 42 / 0.05);
+}
+
+.dark {
+  --background: #0b1220;
+  --surface: #111a2c;
+  --surface-muted: #18223a;
+  --foreground: #e6ebf4;
+  --muted: #9aa8bd;
+  --border: #243049;
+  --accent: #a78bfa;
+  --accent-foreground: #1e1b4b;
+  --gain: #56b4e9;
+  --loss: #f0a050;
+  --error: #ff9d94;
+  --warning-bg: #3a2a10;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-error: var(--error);
+  --color-warning-bg: var(--warning-bg);
+  --radius-card: 16px;
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    line-height: 1.5;
+  }
+  /* Aligned columns of numbers (PLAN 5b). */
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Always-visible keyboard focus (Nielsen / WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Gilbert's "give control": honour the OS reduced-motion setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Dialogs: a short fade and rise (PLAN 5c). Uses `scale` so it never fights Tailwind's centring. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.dialog-overlay[data-state="open"] {
+  animation: fade-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.dialog-content[data-state="open"] {
+  animation: rise-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Text inputs: 48px tall, 16px text (so iPhones don't zoom), a thick red edge and a message when invalid. */
+@layer components {
+  .field {
+    @apply min-h-12 w-full rounded-xl border border-border bg-background px-3.5 text-base text-foreground placeholder:text-muted aria-invalid:border-2 aria-invalid:border-error;
+  }
+}
