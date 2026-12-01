@@ -207,7 +207,7 @@ def test_after_close_saves_history_and_profiles(db_path, cal):
     assert make_jobs(db_path, cal, portal, hist).after_close() is True
     assert "company:ZZZZ" in portal.calls
     assert {s for s, _ in hist.calls} == {"KSE100", "ZZZZ"}
-    assert "Phase 4/6" in run_info(db_path)["after_close"]["message"]
+    assert "briefing: not built yet (Phase 6)" in run_info(db_path)["after_close"]["message"]
 
 
 def test_scheduler_registers_the_planned_jobs(db_path, cal):

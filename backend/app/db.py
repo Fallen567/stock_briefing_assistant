@@ -192,7 +192,19 @@ _ADDED_COLUMNS = {
         "is_sample": "INTEGER NOT NULL DEFAULT 0",
         "price_basis": "TEXT NOT NULL DEFAULT 'user'",
     },
-    "fundamentals": {"year_change_pct": "REAL"},
+    "fundamentals": {
+        "year_change_pct": "REAL",
+        "avg_volume_30d": "INTEGER",  # PSX's own 30-day average daily volume (screener)
+    },
+    "quotes": {
+        "index_points": "REAL",       # points this stock added to / removed from the KSE-100 today
+        "index_weight_pct": "REAL",   # its share of the KSE-100 (%)
+        "volume_fetched_at": "TEXT",  # when `volume` was read: volume goes stale, price is refreshed more often
+    },
+    # Where a stored close came from: 'history' (a history provider, full OHLC), 'portal' (our own
+    # after-close snapshot of the portal pages: close only), 'derived' / 'estimated' (KSE-100 level
+    # worked out from index points, see storage.save_daily_closes).
+    "price_history": {"source": "TEXT NOT NULL DEFAULT 'history'"},
 }
 
 

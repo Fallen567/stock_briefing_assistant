@@ -6,8 +6,10 @@ from datetime import date
 
 from fastapi import Request
 
+from functools import lru_cache
+
 from .db import connect
-from .settings import get_settings
+from .settings import get_settings, load_insights_config
 
 
 def get_db():
@@ -31,3 +33,19 @@ def request_sync(request: Request, symbols: list[str]) -> bool:
         return False
     sync(sorted(set(symbols)))
     return True
+
+
+@lru_cache
+def _insights_config() -> dict:
+    return load_insights_config()
+
+
+def get_insights_cfg() -> dict:
+    """Thresholds from config/insights.yaml (read once)."""
+    return _insights_config()
+
+
+def session_dates(request: Request) -> tuple[date, date | None]:
+    """(today in Karachi, the trading day whose prices are showing)."""
+    cal = request.app.state.calendar
+    return cal.now().date(), cal.latest_session_date()

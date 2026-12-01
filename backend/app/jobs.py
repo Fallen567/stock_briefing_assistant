@@ -22,6 +22,8 @@ from .data.base import HistoryProvider
 from .data.psx_portal import PsxPortalClient
 from .db import connect, init_db, utc_now
 from .market_hours import MarketCalendar
+from .services import analytics, insights
+from .settings import load_insights_config
 
 log = logging.getLogger(__name__)
 
@@ -174,14 +176,43 @@ class Jobs:
 
         return self._run("backfill_history", work)
 
+    def _save_closes_and_analyse(self, conn: sqlite3.Connection) -> str:
+        """Our own price history: after a real session, keep every stock's close and the KSE-100 level,
+        then store each held stock's "why it moved" split. Called only when today's pages were read OK."""
+        today = self.calendar.now().date()
+        if not self.calendar.has_closed(today):
+            return "closes not saved: today's session has not finished (or is not a trading day)"
+        res = storage.save_daily_closes(conn, today, self.calendar.previous_trading_day(today))
+        if res["skipped"]:
+            return f"closes not saved: {res['skipped']}"
+        idx = f"KSE-100 level {res['index']}" if res["index"] else "no KSE-100 level (move too small to work out)"
+        msg = f"closes saved for {res['saved']} stocks ({idx})"
+        cfg = load_insights_config()
+        report = insights.build_report(conn, cfg, today=today, session=today)
+        atts = {}
+        stocks = analytics.load_stocks(conn)
+        market = report["market"]["state"]
+        for sym in report["holdings"]:
+            peers = analytics.peer_stats(stocks, sym, int(cfg["sector"]["min_peers"]))
+            a = analytics.attribution(stocks[sym]["change_pct"], market.get("change_pct"), peers["avg_change_pct"],
+                                      beta=float(cfg["attribution"]["beta_assumed"])) if sym in stocks else None
+            if a:
+                atts[sym] = a
+        n = analytics.save_analytics_snapshot(conn, today, atts)
+        return f"{msg}; analytics: {len(report['needs_attention']['items'])} needing attention, {n} move splits saved"
+
     def after_close(self) -> bool:
-        """~30 min after the session ends: save today's closes, refresh holdings' fundamentals,
-        final quote snapshot. Phase 4/6 will add analytics + briefing generation here."""
+        """~30 min after the session ends: refresh everything once more, save our own closes, work out
+        the day's insights. Briefing generation arrives in Phase 6."""
 
         def work(conn: sqlite3.Connection) -> tuple[bool, str]:
             parts, failed = [], []
             for label, step in (("screener", self._screener), ("quotes", self._quotes)):
-                ok, msg = step(conn)
+                try:
+                    ok, msg = step(conn)
+                except Exception as exc:  # one failed page must not stop the rest of the evening job
+                    log.warning("after_close %s failed: %s", label, exc)
+                    ok, msg = False, f"{label} failed: {exc}"
                 parts.append(msg)
                 if not ok:
                     failed.append(label)
@@ -193,7 +224,11 @@ class Jobs:
                 failed += bad
                 parts.append(f"{rows} history rows")
             failed += self._company_pages(conn, held)
-            parts.append("analytics+briefing: not built yet (Phase 4/6)")
+            if failed:  # never record a close from data that was not refreshed
+                parts.append("closes not saved: today's prices were not refreshed")
+            else:
+                parts.append(self._save_closes_and_analyse(conn))
+            parts.append("briefing: not built yet (Phase 6)")
             return self._result("; ".join(parts), failed)
 
         return self._run("after_close", work)

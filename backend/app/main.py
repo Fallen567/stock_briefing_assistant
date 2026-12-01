@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .api.analytics import router as analytics_router
 from .api.holdings import router as holdings_router
 from .data.psx_portal import PsxPortalClient
 from .data.psxdata_provider import PsxdataProvider
@@ -90,6 +91,7 @@ def create_app() -> FastAPI:
         return build_health(conn, app.state.calendar, history_source=get_settings().history_source)
 
     app.include_router(holdings_router)
+    app.include_router(analytics_router)
     return app
 
 

@@ -1,0 +1,585 @@
+"""Insight engine (PLAN 4b): rules -> Insight objects -> ranking -> plain-language text.
+
+The app never gives buy / sell / hold advice. It states facts, each backed by a number, a comparison
+and a plain explanation of how we know ("how_we_know").
+
+How a sentence is made: a rule computes FACTS (numbers, names) from analytics.py; a TEMPLATE below only
+slots those facts in. Templates never produce numbers. The formatter adds the unit and sign to every
+number, so "+0.35%" and "−Rs 3,200" always say what they are. A test scans every template and every
+generated sentence for banned words (config/insights.yaml, section 4b-E).
+
+Phase 4a covers the rules that need no price history. Rules that compare today with the past (unusual
+move, streak, trend, volatility, beta, correlation, unusual portfolio day) return an honest
+"insufficient history" note instead of guessing. They arrive in Phase 4b.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import string
+from dataclasses import asdict, dataclass, field
+from datetime import date
+
+from . import analytics
+
+MINUS = "−"  # a real minus sign (easier to see and hear than a hyphen)
+DAY_DECIMALS_FROM = 1000  # Rs amounts of at least this size are shown without decimals
+
+SENSITIVITY_LEVELS = ("low", "normal", "high")
+
+
+# ------------------------------------------------------------------ number formatting
+def _sign(v: float) -> str:
+    return "+" if v > 0 else MINUS if v < 0 else ""
+
+
+def _pct(v: float) -> str:  # signed percent: "+1.80%" / "−0.40%"
+    return "0.00%" if abs(v) < 0.005 else f"{_sign(v)}{abs(v):.2f}%"
+
+
+def _rs(v: float, signed: bool = True) -> str:  # "+Rs 12,400" / "−Rs 3.50" / "Rs 312.55"
+    digits = 0 if abs(v) >= DAY_DECIMALS_FROM else 2
+    body = f"Rs {abs(v):,.{digits}f}"
+    return f"{_sign(v)}{body}" if signed else body
+
+
+def _date(v: date | str) -> str:
+    d = date.fromisoformat(v) if isinstance(v, str) else v
+    return f"{d.day} {d:%b}"
+
+
+def _drivers(items: list[dict]) -> str:
+    parts = [f"{i['symbol']} ({_pts(i['points'])})" for i in items]
+    return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] if parts else ""
+
+
+def _pts(v: float) -> str:
+    return f"{_sign(v)}{abs(v):,.1f} points"
+
+
+FORMATS = {
+    "pct": _pct,
+    "pcta": lambda v: f"{abs(v):.2f}%",  # unsigned: the sentence already says "up" / "down" / "below"
+    "share": lambda v: f"{v:.0f}%",  # share of the portfolio: "38%"
+    "yld": lambda v: f"{v:.2f}%",  # dividend yield
+    "pp": lambda v: f"{abs(v):.1f} percentage points",
+    "rs": _rs,
+    "rsu": lambda v: _rs(v, signed=False),
+    "pts": _pts,
+    "n0": lambda v: f"{v:,.0f}",
+    "n1": lambda v: f"{v:.1f}",
+    "x": lambda v: f"{v:.1f} times",
+    "pe": lambda v: f"{v:.1f}",
+    "date": _date,
+    "drivers": _drivers,
+}
+
+
+class _Formatter(string.Formatter):
+    def format_field(self, value, format_spec):
+        fn = FORMATS.get(format_spec)
+        return fn(value) if fn else super().format_field(value, format_spec)
+
+
+_fmt = _Formatter()
+
+
+# ------------------------------------------------------------------ templates (words only, no numbers)
+TEMPLATES: dict[str, str] = {
+    # market
+    "market_up": "The KSE-100 rose {when}, up {change_pct:pcta} ({points:pts}).",
+    "market_down": "The KSE-100 fell {when}, down {change_pct:pcta} ({points:pts}).",
+    "market_flat": "The KSE-100 was little changed {when}: {change_pct:pct} ({points:pts}).",
+    "market_up_points": "The KSE-100 rose {when} by {points:pts}.",
+    "market_down_points": "The KSE-100 fell {when} by {points:pts}.",
+    "market_flat_points": "The KSE-100 was little changed {when} ({points:pts}).",
+    "breadth_broad_gains": "Gains were broad: {advancers:n0} of {count:n0} KSE-100 stocks rose.",
+    "breadth_broad_losses": "Losses were broad: {decliners:n0} of {count:n0} KSE-100 stocks fell.",
+    "breadth_narrow_up": "The index rose, but only {advancers:n0} of {count:n0} stocks did: the gains came from a few big stocks.",
+    "breadth_narrow_down": "The index fell even though {advancers:n0} of {count:n0} stocks rose: a few big stocks pulled it down.",
+    "breadth_mixed": "{advancers:n0} of {count:n0} KSE-100 stocks rose and {decliners:n0} fell.",
+    "drivers_up": "The biggest contributors to the rise were {drivers:drivers}.",
+    "drivers_down": "The biggest contributors to the fall were {drivers:drivers}.",
+    "drivers_flat": "The stocks that moved the index most were {drivers:drivers}.",
+    # portfolio
+    "portfolio_day_up": "Your portfolio is up {day_abs:rsu} ({day_change_pct:pct}) {when}.",
+    "portfolio_day_down": "Your portfolio is down {day_abs:rsu} ({day_change_pct:pct}) {when}.",
+    "portfolio_day_flat": "Your portfolio is little changed {when}: {day_change:rs} ({day_change_pct:pct}).",
+    "portfolio_vs_market_better": "Your portfolio did better than the KSE-100 by {gap:pp} {when}.",
+    "portfolio_vs_market_worse": "Your portfolio did worse than the KSE-100 by {gap:pp} {when}.",
+    "portfolio_gain_up": "Compared with what you paid, your holdings are up {pl_abs:rsu} ({pl_pct:pct}).",
+    "portfolio_gain_down": "Compared with what you paid, your holdings are down {pl_abs:rsu} ({pl_pct:pct}).",
+    "portfolio_sample_note": "Part of this portfolio is a sample, so its figures are for illustration only.",
+    "concentration_stock": "{symbol} is {weight:share} of your portfolio's value.",
+    "concentration_sector": "{sector} companies make up {weight:share} of your portfolio's value.",
+    "effective_holdings": "Your {count:n0} stocks are weighted like about {effective:n1} equal-sized holdings.",
+    # holdings
+    "limit_upper": "{symbol} reached its daily upper price limit of {limit:rsu} {when}. PSX does not let a stock trade above this level in one day.",
+    "limit_lower": "{symbol} reached its daily lower price limit of {limit:rsu} {when}. PSX does not let a stock trade below this level in one day.",
+    "week52_high_new": "{symbol} is trading at or above its 52-week high of {high:rsu}.",
+    "week52_high_near": "{symbol} is {gap:pcta} below its 52-week high of {high:rsu}.",
+    "week52_low_new": "{symbol} is trading at or below its 52-week low of {low:rsu}.",
+    "week52_low_near": "{symbol} is {gap:pcta} above its 52-week low of {low:rsu}.",
+    "volume_spike": "{symbol} has traded {volume:n0} shares {when}, {ratio:x} PSX's 30-day average of {average:n0} shares a day.",
+    "notice_results": "{symbol} published a financial results announcement on {date:date}.",
+    "notice_board_meeting": "{symbol} published a board meeting notice on {date:date}.",
+    "notice_dividend": "{symbol} published a dividend notice on {date:date}.",
+    "valuation_high": "{symbol} is priced high relative to similar companies: its P/E is {pe:pe}, compared with a median of {median:pe} for {peers:n0} other companies in the {sector} sector.",
+    "valuation_low": "{symbol} is priced low relative to similar companies: its P/E is {pe:pe}, compared with a median of {median:pe} for {peers:n0} other companies in the {sector} sector.",
+    "valuation_inline": "{symbol}'s P/E is {pe:pe}, compared with a median of {median:pe} for {peers:n0} other companies in the {sector} sector: neither high nor low enough to stand out.",
+    "valuation_loss": "{symbol} lost {loss:rsu} per share in its latest full year, so a P/E comparison does not apply.",
+    "valuation_none": "PSX shows no P/E for {symbol} right now (this can happen when earnings were negative), so no comparison is made.",
+    "dividend_high": "{symbol}'s dividend yield of {yield:yld} a year is higher than the {median:yld} median of {peers:n0} other dividend-paying companies in the {sector} sector.",
+    "dividend_low": "{symbol}'s dividend yield of {yield:yld} a year is lower than the {median:yld} median of {peers:n0} other dividend-paying companies in the {sector} sector.",
+    "dividend_inline": "{symbol}'s dividend yield of {yield:yld} a year, against a median of {median:yld} for {peers:n0} other dividend-paying companies in the {sector} sector, is not far enough from it to stand out.",
+    "attribution_sector": "{symbol} moved {stock_pct:pct} {when}. About {market_pct:pct} of that matches the market's move, {sector_pct:pct} comes from its sector ({sector}), and {specific_pct:pct} is specific to the company.",
+    "attribution_market": "{symbol} moved {stock_pct:pct} {when}. About {market_pct:pct} of that matches the market's move and {specific_pct:pct} is specific to the company. There are too few other companies in its sector ({sector}) to estimate a sector effect.",
+    # honest "not yet" notes (checks that compare today with the past)
+    "history_market": "How big today's index move is, its recent trend and how jumpy the market has been all compare today with past days, so they stay switched off. {reason}",
+    "history_portfolio": "Unusual-day checks, how your holdings move together and how strongly your portfolio follows the market all compare today with past days, so they stay switched off. {reason}",
+    "history_holding": "Checks for an unusual move in {symbol}, such as comparing it with its own recent swings, stay switched off. {reason}",
+}
+
+HISTORY_REASONS = {
+    "none": "No prices have been saved yet, and about {needed:n0} trading days are needed.",
+    "few": "Only {days:n0} days of recent prices are saved so far, and about {needed:n0} are needed.",
+    "stale": "The latest saved price is from {last_date:date}, which is too old to compare with.",
+    "not_built": "These checks are not switched on yet.",
+}
+
+# "How we know": the plain explanation shown behind the (i) button.
+HOW: dict[str, str] = {
+    "market": "The portal shows no row for the index itself, so its move is rebuilt from the 100 stocks in it: each stock's price change, weighted by its share of the index. Wording such as strong or sharp needs history to judge, so none is used.",
+    "breadth": "Counted how many of the 100 KSE-100 stocks are above or below yesterday's closing price. At least {up_threshold:n0}% rising is called broad gains, at most {down_threshold:n0}% broad losses.",
+    "drivers": "Each KSE-100 stock adds or removes index points in proportion to its size and its price change. These are the stocks that added or removed the most.",
+    "portfolio_day": "Added up each holding's shares times its price change since the previous close. Only holdings that have a price are counted.",
+    "vs_market": "Compared your portfolio's percentage change with the KSE-100's. Shown only when the gap is at least {min_gap:pp}.",
+    "gain": "Your holdings' current value minus what you paid (shares times your purchase price). It changes as prices change, and it is only a paper figure until the shares are sold.",
+    "concentration_stock": "Each stock's current value divided by the portfolio's total value. Mentioned when one stock is more than {limit:n0}%.",
+    "concentration_sector": "Added up the value of holdings in each sector. Mentioned when one sector is more than {limit:n0}%.",
+    "effective_holdings": "1 divided by the sum of each holding's squared share of the portfolio. Equal-sized holdings give their own count; one dominant holding gives a lower number. Shown when it is under half of your stock count.",
+    "limit": "PSX sets a daily price band around yesterday's close. The stock's price is at the edge of today's band.",
+    "week52": "Compared the latest price with the highest and lowest price of the past 52 weeks, as shown on PSX's company page. Mentioned when within {pct:n1}% of either.",
+    "volume": "Compared the shares traded in the latest session with the average daily volume over the past 30 days, which PSX publishes. Shown when it is at least {multiple:x} the average. While the market is open today's volume is only partial.",
+    "notice": "PSX notices show the day they were published, not the date of the event they announce, so this is a recent notice, not a countdown to an event.",
+    "valuation": "P/E is the price divided by the last 12 months of earnings per share. Compared with the median P/E of the other companies in the same sector. At least {high:x} the median is called priced high, at most {low:x} priced low.",
+    "valuation_loss": "P/E divides the price by earnings. With negative earnings it has no meaning, so it is not compared.",
+    "dividend": "Dividend yield is the yearly dividend as a share of the price. Compared with the median of dividend-paying companies in the same sector.",
+    "attribution_assumed": "The market part assumes this stock moves one-for-one with the KSE-100 (beta = 1), because there is not yet enough saved price history to measure how closely it really follows the market. ",
+    "attribution_sector": "The sector part is the average move of the {peers:n0} other {sector} companies (weighted by size) minus the market's move. What is left is specific to the company.",
+    "attribution_nosector": "There are fewer than {min_peers:n0} other companies in this sector, so no sector effect is estimated and everything beyond the market's move is shown as specific to the company.",
+    "history": "Comparing today with the past needs about {needed:n0} trading days of saved prices. Better to say nothing than to guess.",
+}
+
+
+def render(template_key: str, facts: dict) -> str:
+    return _fmt.format(TEMPLATES[template_key], **facts)
+
+
+def _how(key: str, **values) -> str:
+    return _fmt.format(HOW[key], **values)
+
+
+# ------------------------------------------------------------------ the Insight object
+@dataclass
+class Insight:
+    id: str
+    scope: str  # 'market' | 'portfolio' | 'holding'
+    subject: str | None  # symbol for holdings
+    severity: str  # 'attention' | 'info' | 'context'
+    score: float
+    facts: dict
+    template_key: str
+    how_we_know: str
+    text: str = ""
+    category: str = ""  # the rule name, e.g. 'price_limit_hit'
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _make(cfg: dict, rule: str, scope: str, subject: str | None, severity: str, magnitude: float,
+          weight: float, key: str, facts: dict, how: str) -> Insight:
+    """score = severity weight x magnitude x position weight (PLAN 4b-D). 'context' items never rank."""
+    sev_w = cfg["ranking"]["severity_weight"].get(severity, 0)
+    score = sev_w * magnitude * (cfg["ranking"]["position_floor"] + weight)
+    return Insight(
+        id=f"{key}:{subject or scope}", scope=scope, subject=subject, severity=severity, score=round(score, 3),
+        facts=facts, template_key=key, how_we_know=how, text=render(key, facts), category=rule,
+    )
+
+
+def _when(session: date | None, today: date) -> str:
+    if session is None or session == today:
+        return "today"
+    return f"on {_date(session)}"
+
+
+def _history_reason(h: dict) -> str:
+    return _fmt.format(HISTORY_REASONS[h["reason"]], **h)
+
+
+def _history_insight(cfg: dict, scope: str, subject: str | None, h: dict, extra: dict | None = None) -> Insight:
+    facts = {**h, **(extra or {})}
+    facts["reason"] = _history_reason(h)
+    key = f"history_{scope}"
+    return _make(cfg, "insufficient_history", scope, subject, "context", 0, 0, key, facts, _how("history", needed=h["needed"]))
+
+
+# ------------------------------------------------------------------ market rules
+def market_insights(cfg: dict, market: dict, session: date | None, today: date, hist: dict) -> list[Insight]:
+    if not market.get("available"):
+        return []
+    when = _when(session, today)
+    m = market
+    out: list[Insight] = []
+    suffix = "" if m["change_pct"] is not None else "_points"
+    key = f"market_{m['direction']}{suffix}"
+    out.append(_make(cfg, "market_day", "market", None, "info", 1, 0, key,
+                     {"when": when, "change_pct": m["change_pct"], "points": m["points_change"],
+                      "direction": m["direction"]}, HOW["market"]))
+    if m["breadth"] == "broad_gains":
+        bkey = "breadth_broad_gains"
+    elif m["breadth"] == "broad_losses":
+        bkey = "breadth_broad_losses"
+    else:
+        bkey = "breadth_mixed"
+    if m["narrow"]:
+        bkey = "breadth_narrow_up" if m["direction"] == "up" else "breadth_narrow_down"
+    out.append(_make(cfg, "market_breadth", "market", None, "info", 1, 0, bkey,
+                     {k: m[k] for k in ("advancers", "decliners", "unchanged", "count", "breadth_up_pct")},
+                     _how("breadth", up_threshold=cfg["market"]["breadth_broad_gain_pct"],
+                          down_threshold=cfg["market"]["breadth_broad_loss_pct"])))
+    if m["drivers"]:
+        out.append(_make(cfg, "market_drivers", "market", None, "info", 1, 0, f"drivers_{m['direction']}",
+                         {"drivers": m["drivers"]}, HOW["drivers"]))
+    out.append(_history_insight(cfg, "market", None, hist["KSE100"]))
+    return out
+
+
+# ------------------------------------------------------------------ portfolio rules
+def portfolio_insights(cfg: dict, pf: dict, market: dict, session: date | None, today: date, hist: dict) -> list[Insight]:
+    if not pf.get("available"):
+        return []
+    pcfg = cfg["portfolio"]
+    when = _when(session, today)
+    t = pf["totals"]
+    out: list[Insight] = []
+
+    if t["day_change"] is not None and t["day_change_pct"] is not None:
+        d = t["day_change"]
+        state = "up" if d > 0 and t["day_change_pct"] >= 0.005 else "down" if d < 0 and t["day_change_pct"] <= -0.005 else "flat"
+        out.append(_make(cfg, "portfolio_day", "portfolio", None, "info", 1, 0, f"portfolio_day_{state}",
+                         {"when": when, "day_change": d, "day_abs": abs(d), "day_change_pct": t["day_change_pct"]},
+                         HOW["portfolio_day"]))
+        gap = pf["vs_market_gap_pts"]
+        if gap is not None and abs(gap) >= pcfg["vs_market_gap_points"]:
+            out.append(_make(cfg, "vs_market", "portfolio", None, "info", 1, 0,
+                             "portfolio_vs_market_better" if gap > 0 else "portfolio_vs_market_worse",
+                             {"when": when, "gap": gap}, _how("vs_market", min_gap=pcfg["vs_market_gap_points"])))
+    if t["pl"] is not None and t["pl_pct"] is not None:
+        out.append(_make(cfg, "total_gain", "portfolio", None, "info", 1, 0,
+                         "portfolio_gain_up" if t["pl"] >= 0 else "portfolio_gain_down",
+                         {"pl": t["pl"], "pl_abs": abs(t["pl"]), "pl_pct": t["pl_pct"]}, HOW["gain"]))
+    if pf["has_sample"]:
+        out.append(_make(cfg, "sample_note", "portfolio", None, "context", 0, 0, "portfolio_sample_note", {},
+                         "You added the sample portfolio. Its purchase prices are estimates and its share counts are invented."))
+    if pf["stock_count"] >= 2:
+        big = pf["largest_stock"]
+        if big["weight_pct"] > pcfg["concentration_stock_pct"]:
+            out.append(_make(cfg, "concentration_stock", "portfolio", big["symbol"], "info", 1, 0, "concentration_stock",
+                             {"symbol": big["symbol"], "weight": big["weight_pct"]},
+                             _how("concentration_stock", limit=pcfg["concentration_stock_pct"])))
+        sec = pf["largest_sector"]
+        if sec["weight_pct"] > pcfg["concentration_sector_pct"]:
+            out.append(_make(cfg, "concentration_sector", "portfolio", None, "info", 1, 0, "concentration_sector",
+                             {"sector": sec["sector"], "weight": sec["weight_pct"]},
+                             _how("concentration_sector", limit=pcfg["concentration_sector_pct"])))
+        if pf["effective_holdings"] < pf["stock_count"] / 2:
+            out.append(_make(cfg, "effective_holdings", "portfolio", None, "info", 1, 0, "effective_holdings",
+                             {"count": pf["stock_count"], "effective": pf["effective_holdings"]}, HOW["effective_holdings"]))
+    # Honest note: the history-based portfolio checks. Use the holding with the least saved history.
+    held = [hist[p["symbol"]] for p in pf["positions"] if p["symbol"] in hist]
+    if held:
+        out.append(_history_insight(cfg, "portfolio", None, min(held, key=lambda h: h["days"])))
+    return out
+
+
+# ------------------------------------------------------------------ per-stock rules
+NOTICE_KEYS = {"results": "notice_results", "board_meeting": "notice_board_meeting", "dividend": "notice_dividend"}
+
+
+def notice_label(kind: str, title: str) -> str:
+    """results | board_meeting | dividend | other. A dividend notice can sit under any PSX tab."""
+    if "dividend" in title.lower():
+        return "dividend"
+    return kind if kind in ("results", "board_meeting") else "other"
+
+
+def _recent_notices(conn: sqlite3.Connection, symbol: str, today: date, days: int) -> list[dict]:
+    rows = conn.execute(
+        "SELECT date, title, url, kind FROM announcements WHERE symbol=? AND date>=? ORDER BY date DESC, id DESC",
+        (symbol, date.fromordinal(today.toordinal() - days).isoformat()),
+    ).fetchall()
+    seen, out = set(), []
+    for r in rows:  # newest first; one notice per label
+        label = notice_label(r["kind"], r["title"])
+        if label in NOTICE_KEYS and label not in seen and r["date"] <= today.isoformat():
+            seen.add(label)
+            out.append({"label": label, "date": r["date"], "title": r["title"], "url": r["url"]})
+    return out
+
+
+def limits_current(s: dict) -> bool:
+    """Circuit limits are read from the company page, which may be days old, but the band is re-centred
+    on every day's closing price. The limits are today's only if their midpoint matches today's LDCP."""
+    lo, hi, ldcp = s["circuit_low"], s["circuit_high"], s["ldcp"]
+    return bool(lo and hi and ldcp and abs((lo + hi) / 2 - ldcp) / ldcp < 0.002)
+
+
+def volume_is_current(s: dict, session: date | None) -> bool:
+    from .. import storage  # local import: storage is a sibling layer
+
+    return (s["volume"] is not None and session is not None
+            and storage.pkt_date(s["volume_fetched_at"]) >= session.isoformat())
+
+
+def stock_insights(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbol: str, *, market: dict, session: date | None,
+                   today: date, weight: float, hist: dict) -> list[Insight]:
+    """Every rule that applies to one stock. `weight` = its share of the portfolio (0..1), 0 if not held."""
+    s = stocks.get(symbol)
+    if s is None:
+        return []
+    hcfg = cfg["holding"]
+    rank = cfg["ranking"]["magnitude"]
+    when = _when(session, today)
+    out: list[Insight] = []
+    mk = lambda rule, sev, mag, key, facts, how: out.append(  # noqa: E731
+        _make(cfg, rule, "holding", symbol, sev, mag, weight, key, {"symbol": symbol, **facts}, how))
+
+    # 1. price limit (circuit breaker)
+    if limits_current(s):
+        if s["price"] >= s["circuit_high"] - 0.005:
+            mk("price_limit_hit", "attention", rank["price_limit_hit"], "limit_upper",
+               {"limit": s["circuit_high"], "when": when}, HOW["limit"])
+        elif s["price"] <= s["circuit_low"] + 0.005:
+            mk("price_limit_hit", "attention", rank["price_limit_hit"], "limit_lower",
+               {"limit": s["circuit_low"], "when": when}, HOW["limit"])
+
+    # 2. near a 52-week extreme
+    near = hcfg["near_52w_extreme_pct"]
+    hi, lo = s["wk52_high"], s["wk52_low"]
+    if hi and s["price"] >= hi * (1 - near / 100):
+        new = s["price"] >= hi
+        mk("near_52w_extreme", "info", rank["near_52w_extreme"], "week52_high_new" if new else "week52_high_near",
+           {"high": hi, "price": s["price"], "gap": 100 * (hi - s["price"]) / hi}, _how("week52", pct=near))
+    elif lo and s["price"] <= lo * (1 + near / 100):
+        new = s["price"] <= lo
+        mk("near_52w_extreme", "info", rank["near_52w_extreme"], "week52_low_new" if new else "week52_low_near",
+           {"low": lo, "price": s["price"], "gap": 100 * (s["price"] - lo) / lo}, _how("week52", pct=near))
+
+    # 3. volume spike versus PSX's 30-day average
+    avg = s["avg_volume_30d"]
+    if avg and volume_is_current(s, session):
+        ratio = s["volume"] / avg
+        if ratio >= hcfg["volume_spike_multiple"]:
+            mag = min(ratio / hcfg["volume_spike_multiple"], rank["volume_spike_cap"])
+            mk("volume_spike", "info", mag, "volume_spike",
+               {"volume": s["volume"], "average": avg, "ratio": ratio, "when": when},
+               _how("volume", multiple=hcfg["volume_spike_multiple"]))
+
+    # 4. recent notices (stand-in for 'upcoming event': PSX gives publication dates only)
+    for n in _recent_notices(conn, symbol, today, int(hcfg["recent_notice_days"])):
+        mk("recent_notice", "info", rank["recent_notice"], NOTICE_KEYS[n["label"]],
+           {"date": n["date"], "title": n["title"], "url": n["url"], "label": n["label"]}, HOW["notice"])
+
+    # 5. valuation and dividend compared with the sector
+    peers = analytics.peer_stats(stocks, symbol, int(cfg["sector"]["min_peers"]))
+    vcfg = hcfg["valuation"]
+    if s["eps"] is not None and s["eps"] < 0:
+        mk("valuation_context", "context", 0, "valuation_loss", {"loss": abs(s["eps"])}, HOW["valuation_loss"])
+    elif s["pe"] and s["pe"] > 0:
+        if peers["pe_median"]:
+            ratio = s["pe"] / peers["pe_median"]
+            key = "valuation_high" if ratio >= vcfg["expensive_ratio"] else "valuation_low" if ratio <= vcfg["cheap_ratio"] else "valuation_inline"
+            mk("valuation_context", "context", 0, key,
+               {"pe": s["pe"], "median": peers["pe_median"], "peers": peers["pe_n"], "sector": peers["sector"], "ratio": ratio},
+               _how("valuation", high=vcfg["expensive_ratio"], low=vcfg["cheap_ratio"]))
+    else:
+        mk("valuation_context", "context", 0, "valuation_none", {}, HOW["valuation_loss"])
+    dcfg = hcfg["dividend"]
+    if s["dividend_yield"] and s["dividend_yield"] > 0 and peers["yield_median"]:
+        ratio = s["dividend_yield"] / peers["yield_median"]
+        key = "dividend_high" if ratio >= dcfg["high_ratio"] else "dividend_low" if ratio <= dcfg["low_ratio"] else "dividend_inline"
+        mk("dividend_context", "context", 0, key,
+           {"yield": s["dividend_yield"], "median": peers["yield_median"], "peers": peers["yield_n"],
+            "sector": peers["sector"], "ratio": ratio}, HOW["dividend"])
+
+    # 6. why it moved: market part / sector part / stock-specific part
+    att = analytics.attribution(s["change_pct"], market.get("change_pct"), peers["avg_change_pct"],
+                                beta=float(cfg["attribution"]["beta_assumed"]))
+    if att and abs(att["stock_pct"]) >= 0.005:
+        how = HOW["attribution_assumed"] + (
+            _how("attribution_sector", peers=peers["avg_n"], sector=peers["sector"]) if att["sector_pct"] is not None
+            else _how("attribution_nosector", min_peers=cfg["sector"]["min_peers"]))
+        facts = {**att, "when": when, "sector": peers["sector"] or "its sector"}
+        mk("move_attribution", "info", 0.5, "attribution_market" if att["sector_pct"] is None else "attribution_sector",
+           facts, how)
+
+    # 7. checks that need history: say so honestly
+    if symbol in hist:
+        out.append(_history_insight(cfg, "holding", symbol, hist[symbol], {"symbol": symbol}))
+    return out
+
+
+# ------------------------------------------------------------------ ranking (PLAN 4b-D)
+def rank_attention(cfg: dict, per_stock: dict[str, list[Insight]]) -> list[dict]:
+    """The 'Needs attention' list: at most one line per stock (its best finding, with the other findings
+    for that stock merged underneath it), the top few by score."""
+    rcfg = cfg["ranking"]
+    items = []
+    for symbol, insights in per_stock.items():
+        attention = [i for i in insights if i.severity == "attention"]
+        if not attention:
+            continue
+        best = max(attention, key=lambda i: i.score)
+        also = [{"id": i.id, "category": i.category, "text": i.text}
+                for i in insights if i is not best and i.severity in ("attention", "info")]
+        items.append({**best.to_dict(), "also": also})
+    items.sort(key=lambda d: -d["score"])
+    return items[: int(rcfg["max_attention_items"])]
+
+
+CHECKS_RUN = ["price_limit_hit", "near_52w_extreme", "volume_spike", "recent_notice", "valuation_context",
+              "dividend_context", "move_attribution"]
+CHECKS_WAITING = ["unusual_move", "streak", "trend", "volatility", "beta", "correlation", "unusual_portfolio_day"]
+
+
+def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: date | None, sensitivity: str = "normal") -> dict:
+    """Everything the endpoints need, computed from SQLite on request."""
+    if sensitivity not in SENSITIVITY_LEVELS:
+        raise ValueError(f"sensitivity must be one of {SENSITIVITY_LEVELS}")
+    stocks = analytics.load_stocks(conn)
+    market = analytics.market_state(stocks, cfg, analytics.index_close_on(conn, session))
+    pf = analytics.portfolio_state(conn, market.get("change_pct"))
+    held = [p["symbol"] for p in pf.get("positions", [])]
+    hist = analytics.history_status(conn, ["KSE100", *held], today, cfg)
+
+    market_list = market_insights(cfg, market, session, today, hist)
+    portfolio_list = portfolio_insights(cfg, pf, market, session, today, hist)
+    weights = {p["symbol"]: p["weight_pct"] / 100 for p in pf.get("positions", [])}
+    per_stock = {
+        sym: stock_insights(conn, cfg, stocks, sym, market=market, session=session, today=today,
+                            weight=weights[sym], hist=hist)
+        for sym in held
+    }
+    attention = rank_attention(cfg, per_stock)
+    notices = sorted(
+        ({"symbol": i.subject, "label": i.facts["label"], "date": i.facts["date"], "text": i.text,
+          "title": i.facts["title"], "url": i.facts["url"]}
+         for ins in per_stock.values() for i in ins if i.category == "recent_notice"),
+        key=lambda n: n["date"], reverse=True)
+    return {
+        "today": today.isoformat(),
+        "session_date": session.isoformat() if session else None,
+        "sensitivity": {"level": sensitivity, "z_threshold": cfg["anomaly"]["z_threshold"][sensitivity],
+                        "note": "Applies to the unusual-move check, which arrives with price history (Phase 4b)."},
+        "market": {"state": market, "insights": [i.to_dict() for i in market_list]},
+        "portfolio": {"state": pf, "insights": [i.to_dict() for i in portfolio_list]},
+        "holdings": {sym: [i.to_dict() for i in ins] for sym, ins in per_stock.items()},
+        "needs_attention": {
+            "items": attention,
+            "message": None if attention else "Nothing unusual today.",
+            "coverage": {
+                "checks_run": CHECKS_RUN,
+                "checks_waiting_for_history": CHECKS_WAITING,
+                "note": ("Only checks that need no price history are running. A quiet list does not rule out "
+                         "moves that can only be judged against the past."),
+            },
+        },
+        "upcoming": {
+            "items": notices,
+            "kind": "recent_notices",
+            "note": ("PSX notices show the day they were published, not the date of the event, so this lists "
+                     f"notices from the last {cfg['holding']['recent_notice_days']} days."),
+        },
+        "history": hist,
+    }
+
+
+# ------------------------------------------------------------------ one stock's page
+GLOSSARY = {
+    "pe": ("P/E ratio", "Price divided by the last 12 months of earnings per share. A higher number means investors pay more for each rupee of profit."),
+    "eps": ("Earnings per share", "The company's profit for its latest full year divided by its number of shares."),
+    "market_cap": ("Market value", "Share price times the number of shares: what the whole company is worth on the market."),
+    "free_float_pct": ("Free float", "The share of the company's shares that the public can actually trade."),
+    "wk52": ("52-week range", "The lowest and highest price over the past year."),
+    "dividend_yield": ("Dividend yield", "The yearly dividend as a share of today's price."),
+    "avg_volume_30d": ("Average daily volume", "How many shares trade on a typical day, over the past 30 days."),
+    "year_change_pct": ("1-year change", "How much the price changed over the past year. It does not include dividends paid."),
+}
+
+
+def stock_view(conn: sqlite3.Connection, cfg: dict, symbol: str, *, today: date, session: date | None,
+               sensitivity: str = "normal") -> dict | None:
+    symbol = symbol.upper()
+    stocks = analytics.load_stocks(conn)
+    s = stocks.get(symbol)
+    if s is None:
+        return None
+    market = analytics.market_state(stocks, cfg, analytics.index_close_on(conn, session))
+    pf = analytics.portfolio_state(conn, market.get("change_pct"))
+    position = next((p for p in pf.get("positions", []) if p["symbol"] == symbol), None)
+    weight = position["weight_pct"] / 100 if position else 0.0
+    hist = analytics.history_status(conn, [symbol], today, cfg)
+    insights = stock_insights(conn, cfg, stocks, symbol, market=market, session=session, today=today, weight=weight, hist=hist)
+    peers = analytics.peer_stats(stocks, symbol, int(cfg["sector"]["min_peers"]))
+    att = analytics.attribution(s["change_pct"], market.get("change_pct"), peers["avg_change_pct"],
+                                beta=float(cfg["attribution"]["beta_assumed"]))
+
+    def item(key: str, value, unit: str | None, label_key: str | None = None) -> dict:
+        label, explain = GLOSSARY[label_key or key]
+        return {"key": key, "label": label, "value": value, "unit": unit, "explain": explain}
+
+    fundamentals = [
+        item("pe", s["pe"], "x"),
+        item("eps", s["eps"], "Rs per share"),
+        item("market_cap", s["market_cap"], "Rs"),
+        item("free_float_pct", s["free_float_pct"], "%"),
+        item("wk52_low", s["wk52_low"], "Rs", "wk52"),
+        item("wk52_high", s["wk52_high"], "Rs", "wk52"),
+        item("dividend_yield", s["dividend_yield"], "% a year"),
+        item("avg_volume_30d", s["avg_volume_30d"], "shares a day"),
+        item("year_change_pct", s["year_change_pct"], "%"),
+    ]
+    notes = conn.execute(
+        "SELECT date, title, url, kind FROM announcements WHERE symbol=? ORDER BY date DESC, id DESC LIMIT 10", (symbol,)
+    ).fetchall()
+    return {
+        "symbol": symbol,
+        "name": s["name"],
+        "sector": s["sector"],
+        "shariah_compliant": bool(s["shariah_compliant"]),
+        "in_kse100": bool(s["in_kse100"]),
+        "quote": {k: s[k] for k in ("price", "change", "change_pct", "ldcp", "volume", "circuit_low", "circuit_high",
+                                    "ex_dividend", "fetched_at", "source", "as_of")},
+        "fundamentals": fundamentals,
+        "attribution": None if att is None else {
+            **att, "sector": peers["sector"], "peers_used": peers["avg_n"],
+            "how_we_know": HOW["attribution_assumed"] + (
+                _how("attribution_sector", peers=peers["avg_n"], sector=peers["sector"]) if att["sector_pct"] is not None
+                else _how("attribution_nosector", min_peers=cfg["sector"]["min_peers"])),
+        },
+        "announcements": [{"date": n["date"], "title": n["title"], "url": n["url"],
+                           "label": notice_label(n["kind"], n["title"])} for n in notes],
+        "insights": [i.to_dict() for i in insights],
+        "position": position,
+        "history": hist[symbol],
+        "sensitivity": {"level": sensitivity, "z_threshold": cfg["anomaly"]["z_threshold"][sensitivity]},
+    }
+
+
+def all_template_text() -> list[str]:
+    """Every fixed piece of wording, for the banned-word test."""
+    return [*TEMPLATES.values(), *HISTORY_REASONS.values(), *HOW.values(),
+            *(t for t, _ in GLOSSARY.values()), *(e for _, e in GLOSSARY.values())]

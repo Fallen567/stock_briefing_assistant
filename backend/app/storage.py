@@ -7,10 +7,11 @@ Every writer is an upsert, so re-running a job is always safe.
 from __future__ import annotations
 
 import sqlite3
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from .data.base import Announcement, CompanyPage, IndexSnapshot, ScreenerRow
+from .data.base import Announcement, CompanyPage, IndexSnapshot, ScreenerRow, index_return_pct
 from .db import utc_now
 
 MIN_HISTORY_DAYS = 60  # z-scores need about 60 trading days (PLAN.md section 4)
@@ -29,12 +30,15 @@ def upsert_index_snapshot(conn: sqlite3.Connection, snap: IndexSnapshot) -> int:
         # Don't overwrite a richer 'company' quote (has circuit limits) with a thinner index row's
         # missing fields: keep existing circuit limits via COALESCE.
         conn.execute(
-            "INSERT INTO quotes(symbol, price, change, change_pct, volume, ldcp, ex_dividend, fetched_at, source) "
-            "VALUES (?,?,?,?,?,?,?,?,'index') "
+            "INSERT INTO quotes(symbol, price, change, change_pct, volume, ldcp, ex_dividend, fetched_at, source, "
+            "index_points, index_weight_pct, volume_fetched_at) VALUES (?,?,?,?,?,?,?,?,'index',?,?,?) "
             "ON CONFLICT(symbol) DO UPDATE SET price=excluded.price, change=excluded.change, "
             "change_pct=excluded.change_pct, volume=excluded.volume, ldcp=excluded.ldcp, "
-            "ex_dividend=excluded.ex_dividend, fetched_at=excluded.fetched_at, source='index'",
-            (c.symbol, c.price, c.change, c.change_pct, c.volume, c.ldcp, int(c.ex_dividend), now),
+            "ex_dividend=excluded.ex_dividend, fetched_at=excluded.fetched_at, source='index', "
+            "index_points=excluded.index_points, index_weight_pct=excluded.index_weight_pct, "
+            "volume_fetched_at=excluded.volume_fetched_at",
+            (c.symbol, c.price, c.change, c.change_pct, c.volume, c.ldcp, int(c.ex_dividend), now,
+             c.index_points, c.index_weight_pct, now),
         )
     conn.execute(
         "INSERT OR REPLACE INTO market_snapshot VALUES (?,?,?,?,?,?)",
@@ -74,11 +78,12 @@ def upsert_screener(conn: sqlite3.Connection, rows: list[ScreenerRow]) -> int:
             (r.symbol, r.price, change, r.change_pct, ldcp, int(r.ex_dividend), now, 10 / (24 * 60)),
         )
         conn.execute(
-            "INSERT INTO fundamentals(symbol, pe, market_cap, dividend_yield, year_change_pct, fetched_at) "
-            "VALUES (?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET pe=excluded.pe, market_cap=excluded.market_cap, "
-            "dividend_yield=excluded.dividend_yield, year_change_pct=excluded.year_change_pct, "
+            "INSERT INTO fundamentals(symbol, pe, market_cap, dividend_yield, year_change_pct, avg_volume_30d, "
+            "fetched_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(symbol) DO UPDATE SET pe=excluded.pe, "
+            "market_cap=excluded.market_cap, dividend_yield=excluded.dividend_yield, "
+            "year_change_pct=excluded.year_change_pct, avg_volume_30d=excluded.avg_volume_30d, "
             "fetched_at=excluded.fetched_at",
-            (r.symbol, r.pe_ttm, r.market_cap, r.dividend_yield, r.year_change_pct, now),
+            (r.symbol, r.pe_ttm, r.market_cap, r.dividend_yield, r.year_change_pct, r.avg_volume_30d, now),
         )
     conn.commit()
     return len(rows)
@@ -95,15 +100,17 @@ def upsert_company_page(conn: sqlite3.Connection, page: CompanyPage) -> None:
     )
     conn.execute(
         "INSERT INTO quotes(symbol, price, change, change_pct, volume, ldcp, circuit_low, circuit_high, "
-        "ex_dividend, as_of, fetched_at, source) VALUES (?,?,?,?,?,?,?,?,?,?,?,'company') "
+        "ex_dividend, as_of, fetched_at, source, volume_fetched_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'company',?) "
         "ON CONFLICT(symbol) DO UPDATE SET price=excluded.price, change=excluded.change, "
         "change_pct=excluded.change_pct, volume=excluded.volume, ldcp=excluded.ldcp, "
         "circuit_low=excluded.circuit_low, circuit_high=excluded.circuit_high, "
-        "ex_dividend=excluded.ex_dividend, as_of=excluded.as_of, fetched_at=excluded.fetched_at, source='company'",
+        "ex_dividend=excluded.ex_dividend, as_of=excluded.as_of, fetched_at=excluded.fetched_at, source='company', "
+        "volume_fetched_at=excluded.volume_fetched_at",
         (
             page.symbol, page.price, page.change, page.change_pct, page.volume, page.ldcp,
             page.circuit_low, page.circuit_high, int("XD" in page.tags),
             page.as_of.isoformat(timespec="minutes") if page.as_of else None, now,
+            now if page.volume is not None else None,
         ),
     )
     eps = None
@@ -190,6 +197,90 @@ def tracked_symbols(conn: sqlite3.Connection) -> list[str]:
     """Stocks we must keep fresh: everything the user holds. (KSE100 index is handled separately.)"""
     return [r[0] for r in conn.execute(
         "SELECT DISTINCT symbol FROM holdings WHERE deleted_at IS NULL ORDER BY symbol")]
+
+
+# ---------------------------------------------------------------- our own daily closes
+KARACHI_OFFSET = "+5 hours"  # SQLite modifier: UTC timestamp -> Karachi calendar date
+SAME_PRICE_SHARE = 0.99  # >= 99% of stocks unchanged since the last saved day = the market was closed
+MIN_ESTIMATE_MOVE_PCT = 0.2  # below this the weight method divides by a tiny number: too noisy to trust
+
+
+def pkt_date(utc_ts: str | None) -> str:
+    """"2026-11-27T11:30:00Z" -> "2026-11-27" (the Karachi calendar date; "" if unknown)."""
+    if not utc_ts:
+        return ""
+    return (datetime.strptime(utc_ts, "%Y-%m-%dT%H:%M:%SZ") + timedelta(hours=5)).date().isoformat()
+
+
+def save_daily_closes(conn: sqlite3.Connection, session_date: date, previous_session: date | None) -> dict:
+    """Write today's closing price of every listed stock, plus the KSE-100 level, to `price_history`.
+
+    Why: with no price-history provider, this is how the app builds its own history day by day (the
+    after-close job calls it). Uses only data already read from the portal pages; idempotent (running
+    twice for one day rewrites the same rows). Never overwrites a row that came from a real history
+    provider. Returns {"saved", "volumes", "index": "derived"|"estimated"|None, "skipped": reason|None}.
+
+    The KSE-100 page shows no index level, so it is worked out two ways (finance words: "points" are
+    the units the index is quoted in, e.g. 177,382.57):
+    - derived: yesterday's saved level + today's points (needs yesterday's level on file), or else
+    - estimated: today's points / today's % move (the % move is rebuilt from stock weights, see
+      `index_return_pct`) gives yesterday's level; skipped when the move is too small to divide by.
+    Both are labelled in the `source` column so later analysis can tell them from real closes.
+    """
+    day = session_date.isoformat()
+    quotes = conn.execute(
+        "SELECT symbol, price, volume, volume_fetched_at, index_points, index_weight_pct, change_pct FROM quotes "
+        "WHERE price IS NOT NULL AND date(fetched_at, ?) >= ?", (KARACHI_OFFSET, day),
+    ).fetchall()
+    out: dict = {"saved": 0, "volumes": 0, "index": None, "skipped": None}
+    if not quotes:
+        out["skipped"] = "no prices were read today"
+        return out
+
+    # A holiday that isn't in market.yaml: the pages just repeat the last session. Detect it by every
+    # price being identical to the last day we saved, and don't write a duplicate day.
+    last = conn.execute(
+        "SELECT MAX(date) FROM price_history WHERE symbol != 'KSE100' AND date < ?", (day,)).fetchone()[0]
+    if last:
+        prev = {r[0]: r[1] for r in conn.execute("SELECT symbol, close FROM price_history WHERE date = ?", (last,))}
+        same = sum(1 for q in quotes if prev.get(q["symbol"]) == q["price"])
+        if len(quotes) >= 50 and same >= SAME_PRICE_SHARE * len(quotes):
+            out["skipped"] = f"prices are identical to {last} (market closed?)"
+            return out
+
+    rows = []
+    for q in quotes:
+        fresh_volume = q["volume"] is not None and pkt_date(q["volume_fetched_at"]) >= day
+        out["volumes"] += 1 if fresh_volume else 0
+        rows.append((q["symbol"], day, q["price"], q["volume"] if fresh_volume else None))
+    conn.executemany(
+        "INSERT INTO price_history(symbol, date, close, volume, source) VALUES (?,?,?,?,'portal') "
+        "ON CONFLICT(symbol, date) DO UPDATE SET close=excluded.close, volume=excluded.volume "
+        "WHERE price_history.source = 'portal'", rows)
+    out["saved"] = len(rows)
+
+    # KSE-100 level
+    members = [q for q in quotes if q["index_points"] is not None]
+    if members:
+        points = sum(q["index_points"] for q in members)
+        move = index_return_pct([(q["index_weight_pct"], q["change_pct"]) for q in members
+                                 if q["index_weight_pct"] is not None and q["change_pct"] is not None])
+        prev_level = conn.execute(
+            "SELECT date, close FROM price_history WHERE symbol='KSE100' AND date < ? ORDER BY date DESC LIMIT 1",
+            (day,)).fetchone()
+        level = source = None
+        if prev_level and previous_session and prev_level["date"] == previous_session.isoformat():
+            level, source = prev_level["close"] + points, "derived"
+        elif move is not None and abs(move) >= MIN_ESTIMATE_MOVE_PCT:
+            level, source = points / (move / 100) + points, "estimated"
+        if level is not None:
+            conn.execute(
+                "INSERT INTO price_history(symbol, date, close, source) VALUES ('KSE100',?,?,?) "
+                "ON CONFLICT(symbol, date) DO UPDATE SET close=excluded.close, source=excluded.source "
+                "WHERE price_history.source != 'history'", (day, round(level, 2), source))
+            out["index"] = source
+    conn.commit()
+    return out
 
 
 # ---------------------------------------------------------------- job bookkeeping (/health)

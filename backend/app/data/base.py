@@ -63,6 +63,21 @@ class CompanyPage:
     announcements: list[Announcement] = field(default_factory=list)
 
 
+def index_return_pct(rows: "list[tuple[float, float]]") -> float | None:
+    """Today's KSE-100 move in %, rebuilt from the constituents: [(index weight %, stock change %), ...].
+
+    The KSE-100 page shows no row for the index itself, but the index is just its stocks weighted by
+    size, so its move is the weighted average of their moves. The page shows TODAY's weights, which
+    already include today's moves, so each weight is first undone: weight_before = weight / (1 + move).
+    (Checked on the saved 20 Nov 2026 page: 0.3453% rebuilt vs 0.3453% from the index's own closes.)
+    """
+    before = [(w / (1 + r / 100), r) for w, r in rows if w and r > -100]
+    total = sum(w for w, _ in before)
+    if not before or total <= 0:
+        return None
+    return sum(w * r for w, r in before) / total
+
+
 @dataclass(frozen=True)
 class IndexConstituent:
     """One row of the KSE-100 table: a stock inside the index and how it moved today."""

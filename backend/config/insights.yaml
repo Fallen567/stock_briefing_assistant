@@ -10,6 +10,9 @@ anomaly:
   min_history_days: 60     # fewer days than this -> skip z-score rules and say so
 
 market:                    # Briefing chunk 1: "The market" (KSE-100)
+  flat_move_pct: 0.1       # |index move| below this is called "flat". Phase 4a has no history, so we can't say
+                           # how big a move is compared with normal; this only picks the words up / down / flat
+  drivers: 3               # how many biggest contributors to the day's move are named
   day_move_z:              # |z| of the index's daily return
     flat_below: 0.5
     modest_below: 1.5
@@ -25,12 +28,18 @@ market:                    # Briefing chunk 1: "The market" (KSE-100)
   below_52w_high_min_pct: 3    # only mention distance from the 52-week high if more than this
 
 holding:                   # per-stock rules (section 4b-B)
-  volume_spike_multiple: 2.0   # volume >= 2x its 20-day average
-  volume_avg_days: 20
+  volume_spike_multiple: 2.0   # volume >= 2x the average daily volume. Phase 4a uses PSX's own 30-day average
+                               # (screener column), not a 20-day average of our history. While the market is
+                               # still open, today's volume is partial, so a spike can appear later in the day.
+  volume_avg_days: 20          # (4b) used once we have our own history
   near_52w_extreme_pct: 2.0
   streak_days: 5
-  upcoming_event_days: 7
-  upcoming_event_urgent_days: 2
+  upcoming_event_days: 7        # (4b) NOT USED YET: PSX notices carry their publication date, not the date of the
+  upcoming_event_urgent_days: 2 # event itself, so we cannot count days to a meeting. See recent_notice_days.
+  recent_notice_days: 7         # a results / board-meeting / dividend notice published within this many days is shown
+  dividend:
+    high_ratio: 1.5        # dividend yield >= 1.5x the sector's median payer -> "higher than similar companies"
+    low_ratio: 0.67        # <= 0.67x -> "lower than similar companies"
   valuation:
     expensive_ratio: 1.5   # P/E >= 1.5x sector median -> "priced high relative to similar companies"
     cheap_ratio: 0.67      # P/E <= 0.67x sector median -> "priced low relative to similar companies"
@@ -48,7 +57,24 @@ portfolio:                 # section 4b-C
   beta_low: 0.8
   vs_market_gap_points: 0.5    # mention "better/worse than the market" only if the gap is this big
 
+sector:                    # comparisons with "similar companies" (same sector)
+  min_peers: 4             # fewer OTHER companies than this in the sector -> no sector comparison is made
+
+attribution:               # "why did it move": market part / sector part / stock-specific part
+  beta_assumed: 1.0        # beta = how strongly a stock follows the KSE-100. Measuring it needs ~60 days of
+                           # history, so until then every stock is ASSUMED to move one-for-one (beta = 1)
+  # (the sector average is a size-weighted average of the OTHER companies in the sector)
+
+history:
+  usable_max_gap_days: 5   # saved prices older than this many days (before today) no longer count as "recent"
+
 ranking:                   # section 4b-D
+  magnitude:               # how big each kind of finding is, before severity and position weight multiply it
+    price_limit_hit: 3.0
+    volume_spike_cap: 3.0      # volume spike magnitude = ratio to average / threshold, capped at this
+    near_52w_extreme: 1.0
+    recent_notice: 1.0
+  position_floor: 0.5      # position weight = floor + share of portfolio value (0..1), so big holdings rank higher
   severity_weight: {attention: 3, info: 1}
   max_attention_items: 3
   max_per_stock: 1

@@ -50,6 +50,31 @@ class MarketCalendar:
                     return end
         return None
 
+    def previous_trading_day(self, d: date) -> date | None:
+        """The trading day before `d` (looks back up to 3 weeks)."""
+        for back in range(1, 22):
+            day = d - timedelta(days=back)
+            if self.is_trading_day(day):
+                return day
+        return None
+
+    def has_closed(self, d: date, when: datetime | None = None) -> bool:
+        """True once the session of trading day `d` is over."""
+        local = (when or self.now()).astimezone(self.tz)
+        if not self.is_trading_day(d):
+            return False
+        end = datetime.combine(d, self.sessions[d.weekday()][1], tzinfo=self.tz)
+        return local >= end
+
+    def latest_session_date(self, when: datetime | None = None) -> date | None:
+        """The trading day whose prices the app is showing: today once the session has begun,
+        otherwise the previous trading day (e.g. Saturday and Sunday show Friday)."""
+        local = (when or self.now()).astimezone(self.tz)
+        today = local.date()
+        if self.is_trading_day(today) and local.time() >= self.sessions[today.weekday()][0]:
+            return today
+        return self.previous_trading_day(today)
+
     def after_close_slots(self) -> list[tuple[str, int, int]]:
         """(cron day-of-week list, hour, minute) for the after-close job, grouping days that share
         a time. E.g. [("mon,tue,wed,thu", 16, 0), ("fri", 17, 0)]."""
