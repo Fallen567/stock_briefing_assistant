@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <meta name="theme-color" content="#6d28d9" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="A calm daily briefing for your Pakistan Stock Exchange portfolio. Information only, not investment advice." />
@@ -14,6 +17,14 @@
           var pref = localStorage.getItem('theme') || 'system';
           var dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
           if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+        // Text size, high contrast and motion are applied here too, so a saved choice shows from the first paint.
+        try {
+          var s = JSON.parse(localStorage.getItem('app.settings') || 'null') || {};
+          var d = document.documentElement.dataset;
+          if (s.textSize === 115 || s.textSize === 130) d.text = String(s.textSize);
+          if (s.contrast === true) d.contrast = 'more';
+          if (s.motion === 'reduced') d.motion = 'reduced';
         } catch (e) {}
       })();
     </script>

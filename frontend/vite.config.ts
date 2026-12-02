@@ -1,11 +1,44 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vitest/config'
+import { defineConfig, type Plugin } from 'vitest/config'
+
+/** Files in public/ that the service worker keeps with the app shell. */
+const PUBLIC_SHELL = ['offline.html', 'manifest.webmanifest', 'favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png']
+
+/**
+ * Writes dist/sw.js from sw-template.js: fills in the list of this build's files and a version made from their names
+ * and the contents of the public/ shell files. A new build therefore always gets a new cache name, and the worker
+ * deletes the old ones (see sw-template.js). Dev has no service worker: this runs for `vite build` only.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'psx-service-worker',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map')).map((f) => `/${f}`)
+      const files = [...new Set(['/index.html', ...built, ...PUBLIC_SHELL.map((f) => `/${f}`)])].sort()
+      const hash = createHash('sha1')
+      files.forEach((f) => hash.update(f))
+      PUBLIC_SHELL.forEach((f) => hash.update(readFileSync(fileURLToPath(new URL(`./public/${f}`, import.meta.url)))))
+      // index.html keeps its name between builds, so its contents count too.
+      hash.update(readFileSync(fileURLToPath(new URL('./index.html', import.meta.url))))
+      const version = hash.digest('hex').slice(0, 12)
+      const template = readFileSync(fileURLToPath(new URL('./sw-template.js', import.meta.url)), 'utf8')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: template.replaceAll('__VERSION__', version).replaceAll('__PRECACHE__', JSON.stringify(files)),
+      })
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), serviceWorker()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

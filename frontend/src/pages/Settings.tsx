@@ -1,4 +1,5 @@
-import { Check, CircleAlert, CircleCheck, Keyboard, Monitor, Moon, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
+import { Check, CircleAlert, CircleCheck, Keyboard, Monitor, Moon, RotateCcw, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
+import { useState, useSyncExternalStore } from 'react'
 import { useAppContext } from '@/components/AppShell'
 import { useAsk } from '@/components/ask/AskProvider'
 import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
@@ -6,8 +7,15 @@ import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
+import { Dialog } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
+import { useToast } from '@/components/Toast'
+import { useBriefing } from '@/components/briefing/BriefingProvider'
+import { useAppSettings } from '@/hooks/useAppSettings'
+import { SENSITIVITIES, TEXT_SIZES } from '@/lib/appSettings'
 import type { ThemePref } from '@/hooks/useTheme'
 import { formatUtcAsPkt } from '@/lib/format'
+import { getPwaState, promptInstall, subscribePwa } from '@/lib/pwa'
 import { cn } from '@/lib/utils'
 
 const THEMES: { value: ThemePref; label: string; icon: LucideIcon }[] = [
@@ -55,10 +63,61 @@ function DataStatus() {
   )
 }
 
+function Choice<T extends string | number>({ label, hint, value, options, onChange, id, columns = 'sm:grid-cols-3' }: {
+  label: string
+  hint?: string
+  value: T
+  options: { value: T; label: string; hint?: string }[]
+  onChange: (v: T) => void
+  id: string
+  columns?: string
+}) {
+  return (
+    <div className="mt-5 first:mt-4">
+      <p id={id} className="mb-1.5 text-sm font-semibold">{label}</p>
+      {hint && <p className="mb-2 max-w-prose text-sm text-muted">{hint}</p>}
+      <div role="group" aria-labelledby={id} className={cn('grid gap-2', columns)}>
+        {options.map((o) => (
+          <Button
+            key={String(o.value)}
+            size="lg"
+            aria-pressed={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={cn('h-auto justify-between gap-2 py-2', value === o.value && 'border-accent ring-2 ring-accent')}
+          >
+            <span className="flex flex-col items-start text-left">
+              {o.label}
+              {o.hint && <span className="text-xs font-normal text-muted">{o.hint}</span>}
+            </span>
+            {value === o.value && <Check aria-hidden="true" size={16} className="shrink-0" />}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function Settings() {
   const { theme, shortcuts } = useAppContext()
   const { speakAnswers, setSpeakAnswers } = useAsk()
+  const { player } = useBriefing()
+  const { settings: app, set: setApp, reset: resetApp } = useAppSettings()
+  const notify = useToast()
+  const [confirmReset, setConfirmReset] = useState(false)
+  const pwa = useSyncExternalStore(subscribePwa, getPwaState)
   const { pref, set } = theme
+
+  const resetAll = () => {
+    resetApp()
+    theme.set('system')
+    shortcuts.set(true)
+    setSpeakAnswers(true)
+    player.setRate(1)
+    player.setVoice(null)
+    player.setLength('standard')
+    setConfirmReset(false)
+    notify('Settings are back to their defaults.')
+  }
   return (
     <>
       <PageHeader title="Settings">You are in control of how the app looks, sounds and how much it tells you.</PageHeader>
@@ -84,6 +143,35 @@ export default function Settings() {
                 )
               })}
             </div>
+
+            <Choice
+              id="text-size-label"
+              label="Text size"
+              hint="Makes all text and controls larger. The layout adjusts to fit."
+              value={app.textSize}
+              onChange={(v) => setApp({ textSize: v })}
+              options={TEXT_SIZES.map((v) => ({ value: v, label: `${v}%`, hint: v === 100 ? 'Standard' : v === 115 ? 'Larger' : 'Largest' }))}
+            />
+            <div className="mt-5">
+              <Switch checked={app.contrast} onChange={(on) => setApp({ contrast: on })} data-testid="contrast-switch">
+                <span className="text-left">
+                  High contrast {app.contrast ? 'on' : 'off'}
+                  <span className="block text-xs font-normal text-muted">Stronger text and borders, for bright light</span>
+                </span>
+              </Switch>
+            </div>
+            <Choice
+              id="motion-label"
+              label="Motion"
+              hint="Animations are short and never loop. Choose reduced to remove them completely."
+              value={app.motion}
+              onChange={(v) => setApp({ motion: v })}
+              columns="sm:grid-cols-2"
+              options={[
+                { value: 'device', label: 'Match my device', hint: 'Follows the system setting' },
+                { value: 'reduced', label: 'Reduce motion', hint: 'No animation at all' },
+              ]}
+            />
           </Card>
         </StaggerItem>
 
@@ -133,12 +221,78 @@ export default function Settings() {
         </StaggerItem>
 
         <StaggerItem>
-          <Card aria-labelledby="later-title">
-            <CardTitle id="later-title">Coming later</CardTitle>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
-              <li>How sensitive &ldquo;needs attention&rdquo; is: Low, Normal or High</li>
-              <li>High-contrast mode</li>
-            </ul>
+          <Card aria-labelledby="attention-title">
+            <CardTitle id="attention-title">What needs attention</CardTitle>
+            <p className="mt-2 max-w-prose text-sm text-muted">
+              How easily the app calls a move unusual. A higher sensitivity points out smaller moves. It applies to Home, the briefing and your questions.
+            </p>
+            <Choice
+              id="sens-label"
+              label="Sensitivity"
+              value={app.sensitivity}
+              onChange={(v) => setApp({ sensitivity: v })}
+              options={SENSITIVITIES.map((o) => ({ value: o.value, label: o.label, hint: o.hint }))}
+            />
+            <p className="mt-3 max-w-prose text-xs text-muted" data-testid="sens-note">
+              Honest note: the unusual-move check compares today with about 60 saved days. Until enough days are saved it is switched off, so changing this
+              setting does not change the list yet. Your choice is remembered and is used as soon as the check runs.
+            </p>
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <Card aria-labelledby="charts-title">
+            <CardTitle id="charts-title">Charts and sound</CardTitle>
+            <Choice
+              id="chart-style-label"
+              label="Stock chart style"
+              hint="Candlesticks need saved open, high and low prices. Where those are missing the chart says so and shows a line."
+              value={app.chartStyle}
+              onChange={(v) => setApp({ chartStyle: v })}
+              columns="sm:grid-cols-2"
+              options={[
+                { value: 'line', label: 'Simple line', hint: 'The stock next to the KSE-100' },
+                { value: 'candles', label: 'Candlestick', hint: 'Open, high, low and close of each day' },
+              ]}
+            />
+            <div className="mt-5">
+              <Switch checked={app.sonify} onChange={(on) => setApp({ sonify: on })} data-testid="sonify-switch">
+                <span className="text-left">
+                  Hear trend {app.sonify ? 'on' : 'off'}
+                  <span className="block text-xs font-normal text-muted">A button on stock charts that plays the trend as a tone. It never plays by itself.</span>
+                </span>
+              </Switch>
+            </div>
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <Card aria-labelledby="reset-title">
+            <CardTitle id="reset-title">Reset</CardTitle>
+            <p className="mt-2 max-w-prose text-sm text-muted">Put every setting on this page back to its default. Your holdings are not touched.</p>
+            <Button size="lg" className="mt-4" onClick={() => setConfirmReset(true)} data-testid="reset-settings">
+              <RotateCcw aria-hidden="true" size={20} />
+              Reset settings
+            </Button>
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <Card aria-labelledby="install-title">
+            <CardTitle id="install-title">Install on this device</CardTitle>
+            <p className="mt-2 max-w-prose text-sm text-muted">
+              The app can be installed like any other app and then opens without the browser bars. It still needs a connection for prices: it never shows
+              saved prices as if they were current.
+            </p>
+            {pwa.canInstall ? (
+              <Button size="lg" className="mt-4" onClick={() => void promptInstall()}>
+                Install the app
+              </Button>
+            ) : (
+              <p className="mt-3 text-sm text-muted" data-testid="install-hint">
+                To install, use your browser&rsquo;s menu: &ldquo;Install app&rdquo; in Chrome and Edge, or &ldquo;Add to Home Screen&rdquo; on a phone.
+              </p>
+            )}
           </Card>
         </StaggerItem>
 
@@ -153,6 +307,17 @@ export default function Settings() {
           </Card>
         </StaggerItem>
       </Stagger>
+      <Dialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="Reset all settings?"
+        description="Theme, text size, contrast, motion, voice, sensitivity, chart style and sound go back to their defaults. Your holdings stay as they are."
+      >
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button size="lg" onClick={() => setConfirmReset(false)}>Keep my settings</Button>
+          <Button size="lg" variant="primary" onClick={resetAll} data-testid="confirm-reset">Reset settings</Button>
+        </div>
+      </Dialog>
     </>
   )
 }

@@ -266,7 +266,8 @@ STOCK_ORDER = ("price_limit_hit", "move_attribution", "volume_spike", "near_52w_
 def _stock_reply(conn, cfg, cal, symbol: str, ctx: dict) -> _Reply:
     reply = _Reply("stock")
     reply.symbol = symbol
-    view = engine.stock_view(conn, cfg, symbol, today=ctx["today"], session=ctx["session"])
+    view = engine.stock_view(conn, cfg, symbol, today=ctx["today"], session=ctx["session"],
+                             sensitivity=ctx.get("sensitivity", "normal"))
     row = conn.execute("SELECT symbol, name FROM symbols WHERE symbol=?", (symbol,)).fetchone()
     reply.link = {"to": f"/stock/{symbol}", "label": f"Open {symbol} details"}
     if view is None:
@@ -435,14 +436,15 @@ def _vs_reply(report: dict, ctx: dict) -> _Reply:
 
 # ------------------------------------------------------------------ the matcher
 def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, *, symbol: str | None = None,
-           context_symbol: str | None = None, now: datetime | None = None) -> dict:
+           context_symbol: str | None = None, now: datetime | None = None,
+           sensitivity: str = "normal") -> dict:
     """Answer one question. `symbol` is a company the user already picked from a candidate list (it skips the
     name matching). `context_symbol` is the stock page being looked at, for "tell me about this one"."""
     now = (now or cal.now()).astimezone(cal.tz)
     today, session = now.date(), cal.latest_session_date(now)
     q = normalise(text)[:MAX_QUERY]
     ds = bf.data_state(conn, cfg, cal, now)
-    ctx = {"today": today, "session": session, "ds": ds}
+    ctx = {"today": today, "session": session, "ds": ds, "sensitivity": sensitivity}
 
     def known(sym: str | None) -> str | None:
         if not sym:
@@ -515,7 +517,7 @@ def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, 
         r = _Reply(keyword)
         r.engine_tpl("briefing_no_prices")
         return r.to_dict()
-    report = engine.build_report(conn, cfg, today=today, session=session)
+    report = engine.build_report(conn, cfg, today=today, session=session, sensitivity=sensitivity)
     builders = {
         "portfolio": lambda: _portfolio_reply(report, ctx),
         "market": lambda: _market_reply(report, ctx),

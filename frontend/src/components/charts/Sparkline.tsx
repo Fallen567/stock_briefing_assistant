@@ -1,5 +1,6 @@
 import { line } from 'd3-shape'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useState } from 'react'
 import { useWidth } from '@/hooks/useChartHooks'
 import { formatDay } from '@/lib/format'

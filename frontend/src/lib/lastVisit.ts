@@ -2,6 +2,8 @@
  * "Since your last visit". The browser only REMEMBERS what the backend said on an earlier day; the
  * difference itself is worked out by the backend (/api/overview/since), like every other number.
  */
+import { readStored, writeStored } from '@/lib/briefingSettings'
+
 export interface Visit {
   date: string // calendar day of the visit, "YYYY-MM-DD" (Karachi)
   value: number
@@ -29,7 +31,7 @@ export function baselineFor(store: VisitStore): Visit | null {
 
 export function loadStore(): VisitStore {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as VisitStore
+    const raw = JSON.parse(readStored(KEY) ?? '{}') as VisitStore
     const ok = (v?: Visit) => v && typeof v.date === 'string' && Number.isFinite(v.value) && Number.isFinite(v.cost)
     return { today: ok(raw.today) ? raw.today : undefined, before: ok(raw.before) ? raw.before : undefined }
   } catch {
@@ -38,5 +40,5 @@ export function loadStore(): VisitStore {
 }
 
 export function saveStore(store: VisitStore): void {
-  localStorage.setItem(KEY, JSON.stringify(store))
+  writeStored(KEY, JSON.stringify(store))
 }

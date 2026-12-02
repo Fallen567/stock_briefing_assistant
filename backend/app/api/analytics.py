@@ -11,6 +11,7 @@ from ..deps import get_db, get_insights_cfg, session_dates
 from ..services import portfolio as pf_svc
 from ..services import history as hist
 from ..services import insights as engine
+from ..services import relations as rel
 
 router = APIRouter(prefix="/api", tags=["analytics"])
 
@@ -136,3 +137,19 @@ def since(previous_value: float = Query(..., ge=0, allow_inf_nan=False), previou
         "change": change if comparable else None,
         "change_pct": round(100 * change / previous_value, 2) if comparable else None,
     }
+
+
+@router.get("/analysis/relations")
+def relations(request: Request, conn=Depends(get_db), cfg=Depends(get_insights_cfg)):
+    """Correlation matrix and risk/return points for the holdings, from SAVED closes only. Below the minimum
+    number of paired daily changes (config relations.min_paired_returns) the answer carries no numbers."""
+    today, _ = session_dates(request)
+    return rel.build_relations(conn, cfg, request.app.state.calendar, today)
+
+
+@router.get("/calendar")
+def notices_calendar(request: Request, month: str | None = Query(None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+                     conn=Depends(get_db), cfg=Depends(get_insights_cfg)):
+    """PSX notices (results, board meeting, dividend, other) for held companies in one month, by PUBLICATION date."""
+    today, _ = session_dates(request)
+    return rel.notices_for_month(conn, cfg, month or today.strftime("%Y-%m"))

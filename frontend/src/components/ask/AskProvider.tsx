@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { AnswerSpeaker, type SpeakerState } from '@/lib/answerSpeaker'
 import { loadSpeakAnswers, saveSpeakAnswers } from '@/lib/askSettings'
+import { sonifier } from '@/lib/sonify'
 
 interface AskContextValue {
   open: boolean
@@ -39,6 +40,15 @@ export function AskProvider({ children }: { children: ReactNode }) {
         if ((status === 'starting' || (status === 'playing' && speaking)) && speaker.getState().status !== 'idle') speaker.yieldVoice()
       }),
     [player, speaker],
+  )
+  // A spoken answer takes over from a chart sound (never two sounds at once).
+  useEffect(
+    () =>
+      speaker.subscribe(() => {
+        const { status } = speaker.getState()
+        if (status === 'starting' || status === 'speaking') sonifier.stop()
+      }),
+    [speaker],
   )
   useEffect(() => () => speaker.stop(), [speaker]) // leaving the app never leaves a voice talking
 

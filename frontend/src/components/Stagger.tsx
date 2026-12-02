@@ -1,4 +1,5 @@
-import { motion, useReducedMotion, type Variants } from 'motion/react'
+import { motion, type Variants } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import type { ReactNode } from 'react'
 import { DURATION, EASE, STAGGER } from '@/lib/motion'
 import { cn } from '@/lib/utils'

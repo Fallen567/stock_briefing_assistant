@@ -1,9 +1,13 @@
 import { line } from 'd3-shape'
-import { motion, useReducedMotion } from 'motion/react'
-import { useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { motion } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
+import { useCallback, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { CandleChart } from '@/components/charts/CandleChart'
 import { DataTableToggle } from '@/components/charts/DataTableToggle'
+import { HearTrend } from '@/components/charts/HearTrend'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAppSettings } from '@/hooks/useAppSettings'
 import { useWidth } from '@/hooks/useChartHooks'
 import type { ChartPoint, RangeKey, StockChart as ChartData } from '@/lib/api'
 import { formatDay, formatPercent, formatRs } from '@/lib/format'
@@ -72,6 +76,7 @@ function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
   const x = (i: number) => xAt(i, n, box, width)
   const base = chart.base_date ?? points[0].date
   const summary = summarizeChart(symbol, points, chart.range)
+  const onPosition = useCallback((i: number | null) => setPicked(i), [])
 
   const path = (pick: (p: ChartPoint) => number | null) => {
     const gen = line<ChartPoint>()
@@ -176,6 +181,8 @@ function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
       </p>
       <p aria-live="polite" role="status" className="sr-only">{spoken}</p>
 
+      <HearTrend symbol={symbol} closes={points.map((q) => ({ date: q.date, value: q.close }))} onPosition={onPosition} />
+
       <ul className="num mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Legend">
         <li className="flex items-center gap-2">
           <svg width="28" height="8" aria-hidden="true"><line x1="0" x2="28" y1="4" y2="4" stroke="var(--foreground)" strokeWidth="3" strokeLinecap="round" /></svg>
@@ -206,6 +213,8 @@ export function StockChart({ symbol, chart, range, onRange, error, retry }: Prop
   const stale = chart != null && chart.range !== range
   const notes = chart ? unavailableNotes(chart.ranges).filter((n) => chart.available || n.why !== chart.reason) : [] // the box below already says the selected range's reason
   const noteId = useId()
+  const { settings, set } = useAppSettings()
+  const candles = settings.chartStyle === 'candles'
 
   return (
     <div>
@@ -227,6 +236,15 @@ export function StockChart({ symbol, chart, range, onRange, error, retry }: Prop
             </Button>
           )
         })}
+      </div>
+      <div role="group" aria-label="Chart style" className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted">Style</span>
+        {(['line', 'candles'] as const).map((v) => (
+          <Button key={v} size="md" aria-pressed={settings.chartStyle === v} onClick={() => set({ chartStyle: v })}
+            className={cn(settings.chartStyle === v && 'border-accent ring-2 ring-accent')}>
+            {v === 'line' ? 'Line' : 'Candlestick'}
+          </Button>
+        ))}
       </div>
       {notes.length > 0 && (
         <p id={noteId} className="mt-2 text-sm text-muted" data-testid="range-notes">
@@ -257,8 +275,20 @@ export function StockChart({ symbol, chart, range, onRange, error, retry }: Prop
               market close, so the chart fills in by itself. Nothing is estimated or filled in.
             </p>
           </div>
+        ) : candles && chart.candles_available ? (
+          <CandleChart symbol={symbol} candles={chart.candles} range={chart.range} />
         ) : (
-          <DataTableToggle chart={<Plot key={chart.range} symbol={symbol} chart={chart} />} table={<Table symbol={symbol} points={chart.points} />} noun="chart" />
+          <>
+            {candles && (
+              <div role="status" className="mb-4 rounded-xl border border-dashed border-border p-4" data-testid="candles-unavailable">
+                <p className="font-semibold">Candlestick view is not available for {symbol}</p>
+                <p className="mt-1 max-w-prose text-sm text-muted">
+                  {chart.candles_reason ?? 'Open, high and low prices are not saved for this stock.'} Showing the line chart instead. Nothing is estimated.
+                </p>
+              </div>
+            )}
+            <DataTableToggle chart={<Plot key={chart.range} symbol={symbol} chart={chart} />} table={<Table symbol={symbol} points={chart.points} />} noun="chart" />
+          </>
         )}
       </div>
     </div>

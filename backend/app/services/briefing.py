@@ -28,7 +28,7 @@ from . import insights as engine
 
 LENGTHS = ("short", "standard", "detailed")
 DISCLAIMER = engine.TEMPLATES["disclaimer"]
-BRIEFING_VERSION = 2  # bump when wording or selection rules change, so stored briefings are rebuilt
+BRIEFING_VERSION = 3  # bump when wording or selection rules change, so stored briefings are rebuilt
 
 SECTIONS = (("market", "The market"), ("portfolio", "Your portfolio"), ("attention", "Needs attention"))
 
@@ -188,12 +188,12 @@ def _attention_part(plan: _Plan, report: dict, cfg: dict, length: str, when: str
 
 # ------------------------------------------------------------------ the briefing
 def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, length: str = "standard",
-                   now: datetime | None = None) -> dict:
+                   now: datetime | None = None, sensitivity: str = "normal") -> dict:
     if length not in LENGTHS:
         raise ValueError(f"length must be one of {LENGTHS}")
     now = (now or cal.now()).astimezone(cal.tz)
     today, session = now.date(), cal.latest_session_date(now)
-    report = engine.build_report(conn, cfg, today=today, session=session)
+    report = engine.build_report(conn, cfg, today=today, session=session, sensitivity=sensitivity)
     when = engine._when(session, today)
     ds = data_state(conn, cfg, cal, now)
 
@@ -227,6 +227,7 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
     return {
         "date": today.isoformat(),
         "length": length,
+        "sensitivity": sensitivity,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "session_date": session.isoformat() if session else None,
         "data": {
@@ -239,14 +240,15 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
         "word_count": spoken_words,
         "estimated_seconds": round(spoken_words / float(cfg["briefing"]["words_per_minute"]) * 60),
         "disclaimer": DISCLAIMER,
-        "fingerprint": fingerprint(conn, cal, now, length),
+        "fingerprint": fingerprint(conn, cal, now, length, sensitivity),
     }
 
 
 # ------------------------------------------------------------------ keeping the stored copy fresh
-def fingerprint(conn: sqlite3.Connection, cal: MarketCalendar, now: datetime, length: str) -> str:
+def fingerprint(conn: sqlite3.Connection, cal: MarketCalendar, now: datetime, length: str, sensitivity: str = "normal") -> str:
     """Changes whenever anything the briefing says could change: holdings, prices, market open/closed,
-    the day, or how old the prices are (rounded the way the briefing words it)."""
+    the day, how old the prices are (rounded the way the briefing words it), or the user's
+    needs-attention sensitivity (Low / Normal / High)."""
     q = conn.execute("SELECT COUNT(*), MAX(fetched_at), ROUND(SUM(index_points), 2), ROUND(SUM(price), 4) FROM quotes").fetchone()
     held = conn.execute(
         "SELECT h.id, h.symbol, h.shares, h.buy_price, h.buy_date, h.is_sample, q.price, q.change, q.fetched_at "
@@ -255,7 +257,7 @@ def fingerprint(conn: sqlite3.Connection, cal: MarketCalendar, now: datetime, le
     notes = conn.execute("SELECT COUNT(*), MAX(date) FROM announcements").fetchone()
     newest = _parse_utc(q[1])
     age = None if newest is None else engine._age(max(0, int((now - newest).total_seconds() // 60)))
-    blob = json.dumps([BRIEFING_VERSION, length, now.date().isoformat(), cal.is_open(now), age, list(q), [list(r) for r in held],
+    blob = json.dumps([BRIEFING_VERSION, length, sensitivity, now.date().isoformat(), cal.is_open(now), age, list(q), [list(r) for r in held],
                        list(hist), list(notes), cal.latest_session_date(now) and cal.latest_session_date(now).isoformat()],
                       default=str)
     return hashlib.sha1(blob.encode()).hexdigest()
@@ -287,11 +289,11 @@ def build_and_store(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, no
 
 
 def get_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, length: str = "standard",
-                 now: datetime | None = None) -> tuple[dict, str]:
+                 now: datetime | None = None, sensitivity: str = "normal") -> tuple[dict, str]:
     """(briefing, source). The standard briefing comes from the stored copy when nothing has changed since
     it was built, else it is rebuilt and stored again. Other lengths are built on the spot (cheap, SQLite only)."""
     now = (now or cal.now()).astimezone(cal.tz)
-    if length == "standard":
+    if length == "standard" and sensitivity == "normal":  # the stored copy is the Normal-sensitivity one
         old = stored(conn, now.date().isoformat())
         if old and old.get("fingerprint") == fingerprint(conn, cal, now, "standard"):
             return old, "stored"
@@ -301,4 +303,4 @@ def get_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, lengt
         except sqlite3.Error:  # e.g. database busy: still answer, just don't cache
             pass
         return brief, "built"
-    return build_briefing(conn, cfg, cal, length, now), "built"
+    return build_briefing(conn, cfg, cal, length, now, sensitivity), "built"

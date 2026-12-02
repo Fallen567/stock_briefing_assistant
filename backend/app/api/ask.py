@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
@@ -15,12 +17,14 @@ class AskIn(BaseModel):
     q: str = Field(max_length=intents.MAX_QUERY, description="The question, typed or from speech recognition.")
     symbol: str | None = Field(None, max_length=12, description="A company the user already picked from the candidates.")
     context_symbol: str | None = Field(None, max_length=12, description='The stock page in view, for "tell me about this one".')
+    sensitivity: Literal["low", "normal", "high"] = Field("normal", description="Needs-attention sensitivity from Settings.")
 
 
 def _answer(request: Request, conn, cfg, body: AskIn) -> dict:
     if not body.q.strip():
         raise HTTPException(422, detail="Type or say a question first.")
-    return intents.answer(conn, cfg, request.app.state.calendar, body.q, symbol=body.symbol, context_symbol=body.context_symbol)
+    return intents.answer(conn, cfg, request.app.state.calendar, body.q, symbol=body.symbol, context_symbol=body.context_symbol,
+                           sensitivity=body.sensitivity)
 
 
 @router.post("/ask")
@@ -32,6 +36,6 @@ def ask_post(body: AskIn, request: Request, conn=Depends(get_db), cfg=Depends(ge
 
 @router.get("/ask")
 def ask_get(request: Request, q: str = Query(..., max_length=intents.MAX_QUERY), symbol: str | None = Query(None, max_length=12),
-            conn=Depends(get_db), cfg=Depends(get_insights_cfg)):
+            sensitivity: Literal["low", "normal", "high"] = Query("normal"), conn=Depends(get_db), cfg=Depends(get_insights_cfg)):
     """The same as POST, for quick checks from a browser address bar."""
-    return _answer(request, conn, cfg, AskIn(q=q, symbol=symbol))
+    return _answer(request, conn, cfg, AskIn(q=q, symbol=symbol, sensitivity=sensitivity))

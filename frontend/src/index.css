@@ -47,6 +47,45 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
 }
 
+/*
+  Settings (Phase 8). The app writes data-text / data-contrast / data-motion on <html>.
+  - Text size: every size in the app is in rem, so changing the root size scales the whole interface.
+  - High contrast: black-on-white (white-on-black in dark), solid borders, a darker muted colour, a stronger accent.
+    Gain/loss keep their sign and arrow; only the tones get stronger.
+*/
+html[data-text="115"] { font-size: 115%; }
+html[data-text="130"] { font-size: 130%; }
+
+html[data-contrast="more"] {
+  --foreground: #000000;
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #e9ecf1;
+  --muted: #2b3445;
+  --border: #4b5568;
+  --accent: #4c1d95;
+  --gain: #005a8d;
+  --loss: #8f3a00;
+  --error: #8f1409;
+  --chart-bar: #2b3445;
+  --shadow: none;
+}
+html.dark[data-contrast="more"] {
+  --foreground: #ffffff;
+  --background: #000000;
+  --surface: #000000;
+  --surface-muted: #1b2333;
+  --muted: #d4dbe8;
+  --border: #aab5c9;
+  --accent: #c4b5fd;
+  --accent-foreground: #000000;
+  --gain: #7cc8f5;
+  --loss: #ffb86b;
+  --error: #ffb4ac;
+  --chart-bar: #d4dbe8;
+}
+html[data-contrast="more"] :focus-visible { outline-width: 3px; }
+
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
@@ -107,6 +146,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The same rules when the user picked "Reduce motion" in Settings (the media query above covers the device setting). */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar { animation: none !important; }
+html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-child(1) { height: 55%; }
+html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-child(2) { height: 100%; }
+html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-child(3) { height: 70%; }
+html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-child(4) { height: 40%; }
 
 @keyframes shimmer {
   to {

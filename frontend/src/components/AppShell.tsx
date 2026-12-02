@@ -1,5 +1,6 @@
 import { ChartPie, House, Keyboard, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
-import { motion, MotionConfig, useReducedMotion } from 'motion/react'
+import { motion, MotionConfig } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
@@ -7,10 +8,13 @@ import { AskSheet } from '@/components/ask/AskSheet'
 import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Disclaimer } from '@/components/Disclaimer'
+import { PwaNotices } from '@/components/PwaNotices'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { useAppSettings } from '@/hooks/useAppSettings'
+import { useOnline } from '@/hooks/useOnline'
 import { useDockActions } from '@/hooks/useDockActions'
 import { useHealth, type HealthState } from '@/hooks/useHealth'
 import { useShortcutPref, useShortcuts } from '@/hooks/useShortcuts'
@@ -127,6 +131,8 @@ export function AppShell() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const reduced = useReducedMotion()
+  const { settings } = useAppSettings()
+  const online = useOnline()
 
   const bindings = useMemo(
     () => ({
@@ -162,7 +168,7 @@ export function AppShell() {
   const context: AppContext = { health: state, theme, shortcuts: { enabled, set, showHelp: () => setHelpOpen(true) }, openSearch: () => setPaletteOpen(true) }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={settings.motion === 'reduced' ? 'always' : 'user'}>
       <div className="min-h-dvh md:pl-60">
         <a
           href="#main"
@@ -185,7 +191,9 @@ export function AppShell() {
         </header>
         {/* Bottom padding keeps the last card clear of the dock + tab bar. */}
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pt-6 outline-none md:px-8 pb-[calc(var(--dock-h,5.5rem)+6rem)] md:pb-[calc(var(--dock-h,5.5rem)+3rem)]">
-          <ConnectionNotice state={state} retry={retry} />
+          <PwaNotices />
+          {/* Offline has its own notice (above): "start the data service" would be the wrong advice then. */}
+          {online && <ConnectionNotice state={state} retry={retry} />}
           {/* Page change: 200 ms fade and 8 px rise (Norman: feedback, you can see where you went). */}
           <motion.div
             key={pathname}

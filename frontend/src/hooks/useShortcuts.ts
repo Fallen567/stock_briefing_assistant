@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import { readStored, writeStored } from '@/lib/briefingSettings'
 
 const KEY = 'shortcuts'
 const SEQUENCE_MS = 1500
 
 /** Single-key shortcuts must be possible to switch off (WCAG 2.1.4), e.g. for voice-control users. */
 export function useShortcutPref() {
-  const [enabled, setEnabled] = useState(() => localStorage.getItem(KEY) !== 'off')
+  const [enabled, setEnabled] = useState(() => readStored(KEY) !== 'off')
   const set = useCallback((on: boolean) => {
-    localStorage.setItem(KEY, on ? 'on' : 'off')
+    writeStored(KEY, on ? 'on' : 'off')
     setEnabled(on)
   }, [])
   return { enabled, set }

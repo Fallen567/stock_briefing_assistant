@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, errorMessage, HOLDINGS_CHANGED } from '@/lib/api'
+import { getAppSettings, subscribeAppSettings } from '@/lib/appSettings'
 
 const POLL_MS = 60_000
 
@@ -35,9 +36,19 @@ export function useResource<T>(load: () => Promise<T>) {
       fetchNow()
     }
     window.addEventListener(HOLDINGS_CHANGED, onChange)
+    // The needs-attention sensitivity changes what the backend answers, so every screen asks again (briefing and Ask
+    // read the same setting when they next run).
+    let level = getAppSettings().sensitivity
+    const unsubscribe = subscribeAppSettings(() => {
+      if (getAppSettings().sensitivity !== level) {
+        level = getAppSettings().sensitivity
+        onChange()
+      }
+    })
     const id = window.setInterval(fetchNow, POLL_MS)
     return () => {
       window.removeEventListener(HOLDINGS_CHANGED, onChange)
+      unsubscribe()
       window.clearInterval(id)
     }
   }, [fetchNow])

@@ -1,4 +1,5 @@
-import { animate, useReducedMotion } from 'motion/react'
+import { animate } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'

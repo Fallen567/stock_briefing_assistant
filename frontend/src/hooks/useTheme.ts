@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { readStored, writeStored } from '@/lib/briefingSettings'
 
 export type ThemePref = 'light' | 'dark' | 'system'
 
@@ -12,7 +13,10 @@ function apply(pref: ThemePref) {
 
 /** Light / dark / follow-the-device, remembered between visits (Gilbert: give control, consider situation). */
 export function useTheme() {
-  const [pref, setPref] = useState<ThemePref>(() => (localStorage.getItem(KEY) as ThemePref) || 'system')
+  const [pref, setPref] = useState<ThemePref>(() => {
+    const v = readStored(KEY) // safe when storage is blocked
+    return v === 'light' || v === 'dark' ? v : 'system'
+  })
 
   useEffect(() => {
     apply(pref)
@@ -24,7 +28,7 @@ export function useTheme() {
   }, [pref])
 
   const set = useCallback((next: ThemePref) => {
-    localStorage.setItem(KEY, next)
+    writeStored(KEY, next)
     setPref(next)
   }, [])
 

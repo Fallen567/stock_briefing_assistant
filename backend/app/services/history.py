@@ -64,6 +64,11 @@ def portfolio_history(conn: sqlite3.Connection, days: int, today: date) -> dict:
 
 
 # ------------------------------------------------------------------ one stock against the KSE-100
+def _day(iso: str) -> str:  # "2026-12-02" -> "2 Dec 2026"
+    d = date.fromisoformat(iso)
+    return f"{d.day} {d:%b %Y}"
+
+
 RANGES = {"1M": 30, "3M": 91, "6M": 182, "1Y": 365}  # calendar days
 MIN_POINTS = 5  # fewer saved closes than this is not a line worth drawing
 
@@ -72,6 +77,19 @@ def _closes(conn: sqlite3.Connection, symbol: str, start: str, end: str) -> list
     return [dict(r) for r in conn.execute(
         "SELECT date, close, source FROM price_history WHERE symbol=? AND date>=? AND date<=? ORDER BY date",
         (symbol, start, end))]
+
+
+def _candles(conn: sqlite3.Connection, symbol: str, start: str, end: str) -> tuple[list[dict], int]:
+    """Days with a REAL saved open, high and low (a history provider wrote them). Days missing any of the three,
+    or where high is below or low is above the open/close (a data error), are left out, never repaired or invented."""
+    out, bad = [], 0
+    for r in conn.execute("SELECT date, open, high, low, close FROM price_history WHERE symbol=? AND date>=? AND date<=? "
+                          "AND open IS NOT NULL AND high IS NOT NULL AND low IS NOT NULL ORDER BY date", (symbol, start, end)):
+        if r["high"] < max(r["open"], r["close"]) or r["low"] > min(r["open"], r["close"]) or r["low"] <= 0:
+            bad += 1
+            continue
+        out.append({"date": r["date"], "open": r["open"], "high": r["high"], "low": r["low"], "close": r["close"]})
+    return out, bad
 
 
 def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today: date) -> dict:
@@ -99,7 +117,7 @@ def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today:
                    if n else "No saved closing prices yet for this stock.")
         elif previous_days and earliest and earliest >= window_start(today, previous_days):
             enabled = False
-            why = f"Saved history only goes back to {earliest}, so this range would look the same as the shorter one."
+            why = f"Saved history only goes back to {_day(earliest)}, so this range would look the same as the shorter one."
         ranges[key] = {"days": days, "saved": n, "enabled": enabled, "why": why}
         previous_days = days
     if range_key not in RANGES:
@@ -121,10 +139,18 @@ def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today:
         base_s = stock[0]["close"]
         series = [{"date": r["date"], "close": r["close"], "index_close": None, "stock": round(100 * r["close"] / base_s, 2), "index": None}
                   for r in stock]
+    candles, bad = _candles(conn, symbol, start, end)
     est = sorted({index[d]["source"] for d in index if index[d]["source"] in ("estimated", "derived")})
     return {
         "symbol": symbol, "range": range_key, "ranges": ranges, "points": series, "saved_in_range": info["saved"],
         "available": bool(series) and info["enabled"], "reason": info["why"] if not info["enabled"] else None,
         "index_missing": index_missing, "index_estimated": bool(est), "earliest_saved": earliest, "saved_total": saved_total,
         "needed": MIN_POINTS, "base_date": series[0]["date"] if series else None,
+        "candles": candles if len(candles) >= MIN_POINTS else [],
+        "candles_available": len(candles) >= MIN_POINTS and info["enabled"],
+        "candles_reason": None if len(candles) >= MIN_POINTS else (
+            "Open, high and low prices are not saved for this stock. The app saves only each day's closing price, "
+            "so a candlestick chart would need numbers it does not have." if not candles else
+            f"Only {len(candles)} day{'s' if len(candles) != 1 else ''} with saved open, high and low prices; at least {MIN_POINTS} are needed."),
+        "candles_skipped": bad,
     }

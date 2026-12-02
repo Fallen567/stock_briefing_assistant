@@ -133,13 +133,28 @@ const chart = (over: Partial<ChartData> = {}): ChartData => ({
   saved_total: 12,
   needed: 5,
   base_date: '2026-11-24',
+  candles: [],
+  candles_available: false,
+  candles_reason: 'Open, high and low prices are not saved for this stock.',
+  candles_skipped: 0,
   ...over,
 })
+
+/** The chart's Hear trend button needs the briefing and Ask providers (it pauses them), so tests mount it the way the app does. */
+function Mount({ children }: { children: React.ReactNode }) {
+  return (
+    <MemoryRouter>
+      <BriefingProvider engine={new FakeEngine()} fetchBriefing={() => Promise.resolve(makeBriefing())}>
+        <AskProvider>{children}</AskProvider>
+      </BriefingProvider>
+    </MemoryRouter>
+  )
+}
 
 describe('stock chart states', () => {
   it('says it is collecting data instead of drawing a line from nothing', () => {
     const c = chart({ available: false, points: [], saved_in_range: 3, reason: 'Only 3 saved days so far; at least 5 are needed to draw a line.', ranges: ranges({ '1M': { enabled: false, why: 'Only 3 saved days so far; at least 5 are needed to draw a line.' } }) })
-    render(<StockChart symbol="OGDC" chart={c} range="1M" onRange={() => undefined} error={null} retry={() => undefined} />)
+    render(<Mount><StockChart symbol="OGDC" chart={c} range="1M" onRange={() => undefined} error={null} retry={() => undefined} /></Mount>)
     const box = screen.getByTestId('chart-collecting')
     expect(box).toHaveTextContent('Collecting data: 3 of 5 saved days')
     expect(box).toHaveTextContent('Nothing is estimated or filled in')
@@ -149,7 +164,7 @@ describe('stock chart states', () => {
   it('disables ranges without enough data, keeps them focusable, and says why', async () => {
     const onRange = vi.fn()
     const c = chart({ ranges: ranges({ '3M': { enabled: false, why: 'Saved history only goes back to 2026-11-10, so this range would look the same as the shorter one.' }, '6M': { enabled: false, why: 'Saved history only goes back to 2026-11-10, so this range would look the same as the shorter one.' }, '1Y': { enabled: false, why: 'Saved history only goes back to 2026-11-10, so this range would look the same as the shorter one.' } }) })
-    render(<StockChart symbol="OGDC" chart={c} range="1M" onRange={onRange} error={null} retry={() => undefined} />)
+    render(<Mount><StockChart symbol="OGDC" chart={c} range="1M" onRange={onRange} error={null} retry={() => undefined} /></Mount>)
     const user = userEvent.setup()
     const group = screen.getByRole('group', { name: 'Time range' })
     const three = within(group).getByRole('button', { name: '3M' })
@@ -166,13 +181,13 @@ describe('stock chart states', () => {
 
   it('offers a range that has enough data', async () => {
     const onRange = vi.fn()
-    render(<StockChart symbol="OGDC" chart={chart()} range="1M" onRange={onRange} error={null} retry={() => undefined} />)
+    render(<Mount><StockChart symbol="OGDC" chart={chart()} range="1M" onRange={onRange} error={null} retry={() => undefined} /></Mount>)
     await userEvent.setup().click(screen.getByRole('button', { name: '3M' }))
     expect(onRange).toHaveBeenCalledWith('3M')
   })
 
   it('has a text summary, a data table, and arrow-key stepping that announces each day', async () => {
-    render(<StockChart symbol="OGDC" chart={chart()} range="1M" onRange={() => undefined} error={null} retry={() => undefined} />)
+    render(<Mount><StockChart symbol="OGDC" chart={chart()} range="1M" onRange={() => undefined} error={null} retry={() => undefined} /></Mount>)
     const user = userEvent.setup()
     const plot = screen.getByRole('group', { name: /OGDC against the KSE-100 over 1M: 3 saved days/ })
     expect(plot).toHaveAttribute('aria-roledescription', 'line chart')
@@ -196,15 +211,15 @@ describe('stock chart states', () => {
   })
 
   it('says when the KSE-100 line had to be left out', () => {
-    render(<StockChart symbol="OGDC" chart={chart({ index_missing: true, points: chart().points.map((p) => ({ ...p, index: null, index_close: null })) })} range="1M" onRange={() => undefined} error={null} retry={() => undefined} />)
+    render(<Mount><StockChart symbol="OGDC" chart={chart({ index_missing: true, points: chart().points.map((p) => ({ ...p, index: null, index_close: null })) })} range="1M" onRange={() => undefined} error={null} retry={() => undefined} /></Mount>)
     expect(screen.getByText(/KSE-100 line is left out/)).toBeVisible()
   })
 
   it('shows a loading skeleton, then an error with a retry', async () => {
     const retry = vi.fn()
-    const { rerender } = render(<StockChart symbol="OGDC" chart={null} range="1M" onRange={() => undefined} error={null} retry={retry} />)
+    const { rerender } = render(<Mount><StockChart symbol="OGDC" chart={null} range="1M" onRange={() => undefined} error={null} retry={retry} /></Mount>)
     expect(screen.getByRole('status')).toHaveTextContent('Loading the chart')
-    rerender(<StockChart symbol="OGDC" chart={null} range="1M" onRange={() => undefined} error="Could not reach the data service." retry={retry} />)
+    rerender(<Mount><StockChart symbol="OGDC" chart={null} range="1M" onRange={() => undefined} error="Could not reach the data service." retry={retry} /></Mount>)
     await userEvent.setup().click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try again' }))
     expect(retry).toHaveBeenCalled()
   })

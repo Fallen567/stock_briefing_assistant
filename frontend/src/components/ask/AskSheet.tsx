@@ -12,6 +12,7 @@ import { MAX_QUESTION, SUGGESTED_QUESTIONS } from '@/lib/askSettings'
 import { formatDay } from '@/lib/format'
 import { parseNavigation } from '@/lib/nav'
 import { safeHttpUrl } from '@/lib/url'
+import { sonifier } from '@/lib/sonify'
 import { browserVoiceDeps, VoiceInput, voiceSupported, type VoiceDeps } from '@/lib/voiceInput'
 import { cn } from '@/lib/utils'
 
@@ -218,6 +219,7 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
   const startMic = () => {
     // The microphone would hear the briefing or an answer being read: quiet them first.
     speaker.stop()
+    sonifier.stop() // a chart sound would be picked up by the microphone
     const s = player.getState().status
     if (s === 'playing' || s === 'starting') player.pause()
     else if (s === 'loading') player.stop()

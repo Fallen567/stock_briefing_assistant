@@ -416,4 +416,33 @@ describe('Ask sheet: the microphone', () => {
     expect(screen.getByTestId('briefing')).toHaveTextContent('paused')
     expect(fake.rec.started).toBe(1)
   })
+
+  it('starting the microphone stops a chart sound, and a spoken answer stops one too (one sound at a time)', async () => {
+    ask.mockResolvedValue(reply())
+    const ctx = { currentTime: 0, destination: {}, closed: false, createOscillator: () => ({ type: 'sine', frequency: { setValueAtTime() {} }, connect() {}, disconnect() {}, start() {}, stop() {}, onended: null }), createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {} }), close: async () => { ctx.closed = true } }
+    const { fake } = mount()
+    const { buildTrend, sonifier: sound } = await import('@/lib/sonify')
+    const spec = buildTrend([1, 2, 3])!
+    ;(window as unknown as { AudioContext: unknown }).AudioContext = function () { return ctx }
+    sound.play(spec, 'chart')
+    expect(sound.getState().status).toBe('playing')
+    const { user, dialog } = await openSheet()
+    await dialog()
+    await user.click(screen.getByRole('button', { name: 'Speak a question' }))
+    await act(async () => {})
+    expect(sound.getState().status).toBe('idle')
+    expect(ctx.closed).toBe(true)
+    act(() => fake.rec.begin())
+    // a spoken answer takes the voice: start a sound again, then ask by typing
+    ctx.closed = false
+    sound.play(spec, 'chart')
+    expect(sound.getState().status).toBe('playing')
+    act(() => fake.rec.hear('How is Lucky Cement doing', true))
+    await screen.findByRole('region', { name: 'Answer' })
+    await act(async () => {})
+    expect(sound.getState().status).toBe('idle') // the spoken answer took over
+    expect(ctx.closed).toBe(true)
+    delete (window as unknown as { AudioContext?: unknown }).AudioContext
+    sound.stop()
+  })
 })

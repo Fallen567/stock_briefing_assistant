@@ -1,5 +1,6 @@
 import { ArrowRight, ChevronDown, ShieldCheck } from 'lucide-react'
-import { LayoutGroup, motion, useReducedMotion } from 'motion/react'
+import { LayoutGroup, motion } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AttributionBar } from '@/components/charts/AttributionBar'

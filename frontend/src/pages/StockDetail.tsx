@@ -9,6 +9,7 @@ import { StockChart } from '@/components/charts/StockChart'
 import { Delta } from '@/components/Delta'
 import { EmptyState } from '@/components/EmptyState'
 import { Stagger, StaggerItem } from '@/components/Stagger'
+import { Kmi30Badge } from '@/components/Kmi30Badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -89,17 +90,18 @@ function Header({ stock }: { stock: StockView }) {
   return (
     <Card aria-labelledby="stock-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-2">
             <h1 id="stock-title" className="num text-3xl font-bold tracking-tight sm:text-4xl">{stock.symbol}</h1>
             {stock.sector && <Badge>{stock.sector}</Badge>}
             {stock.in_kse100 && <Badge>KSE-100 member</Badge>}
+            <Kmi30Badge member={stock.shariah_compliant} explain />
           </div>
           {stock.name && <p className="mt-1 text-sm text-muted">{stock.name}</p>}
         </div>
-        <div className="text-left sm:text-right">
+        <div>
           <p className="num text-3xl font-bold tracking-tight" data-testid="stock-price">{formatRs(q.price, { compact: false })}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 sm:justify-end">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3">
             {q.change_pct != null && <Delta value={q.change_pct} />}
             {q.change != null && <Delta kind="rs" value={q.change} />}
             <span className="text-xs text-muted">since the previous close</span>

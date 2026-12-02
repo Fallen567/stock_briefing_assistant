@@ -1,4 +1,5 @@
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { Info } from 'lucide-react'
 import { DataTableToggle } from '@/components/charts/DataTableToggle'
 import { InfoPopover } from '@/components/charts/InfoPopover'

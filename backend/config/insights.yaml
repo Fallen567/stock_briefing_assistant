@@ -89,6 +89,18 @@ briefing:                  # Phase 6: the spoken briefing (PLAN 5d)
   notices_detailed: 3      # recent PSX notices read out in the detailed briefing
   stale_open_minutes: 20   # while the market is open, prices older than this are called out as possibly out of date
 
+relations:                 # Phase 8: correlation heatmap and risk/return scatter, from SAVED closes only
+  min_paired_returns: 60   # a correlation or a volatility is drawn only with at least this many daily changes
+                           # (same figure as anomaly.min_history_days). Below it the screen says "collecting (n of 60)"
+  window_returns: 90       # use the most recent 90 daily changes (portfolio.correlation_days)
+  strength:                # words for |correlation|: moderate >= 0.3, strong >= 0.6, very strong >= 0.8
+    moderate: 0.3
+    strong: 0.6
+    very_strong: 0.8
+
+calendar:                  # Phase 8: notices calendar (PSX gives the PUBLICATION date, not the event date)
+  max_notices: 400         # most notices returned for one month
+
 # Words that must NEVER appear in generated text (a unit test scans every template). Section 4b-E.
 banned_words:
   - buy

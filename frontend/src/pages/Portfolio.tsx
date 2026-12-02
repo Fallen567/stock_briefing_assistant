@@ -1,11 +1,13 @@
 import { LayoutGrid } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useCallback, useMemo } from 'react'
 import { useAppContext } from '@/components/AppShell'
 import { InfoPopover } from '@/components/charts/InfoPopover'
 import { SectorBars } from '@/components/charts/SectorBars'
 import { Treemap } from '@/components/charts/Treemap'
 import { EmptyState } from '@/components/EmptyState'
+import { NoticeCalendar } from '@/components/portfolio/NoticeCalendar'
+import { Relationships } from '@/components/portfolio/Relationships'
 import { StockTable } from '@/components/portfolio/StockTable'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
@@ -31,7 +33,39 @@ function Loading() {
   )
 }
 
+const VIEWS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'relationships', label: 'Relationships' },
+  { id: 'notices', label: 'Notices calendar' },
+] as const
+type ViewId = (typeof VIEWS)[number]['id']
+
+/** Links, not buttons: each view has its own address (?view=relationships), so it can be bookmarked and the back button works. */
+function ViewTabs({ view }: { view: ViewId }) {
+  return (
+    <nav aria-label="Portfolio views" className="-mt-2 mb-5 flex flex-wrap gap-2" data-testid="portfolio-views">
+      {VIEWS.map((v) => (
+        <Link
+          key={v.id}
+          to={v.id === 'overview' ? '/portfolio' : `/portfolio?view=${v.id}`}
+          replace
+          aria-current={view === v.id ? 'page' : undefined}
+          className={cn(
+            'inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold hover:bg-surface-muted',
+            view === v.id && 'border-accent ring-2 ring-accent',
+          )}
+        >
+          {v.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
 export default function Portfolio() {
+  const [params] = useSearchParams()
+  const asked = params.get('view')
+  const view: ViewId = VIEWS.some((v) => v.id === asked) ? (asked as ViewId) : 'overview'
   const { health } = useAppContext()
   const report = useResource(getInsights)
   const positions = useMemo(() => report.data?.portfolio.state.positions ?? [], [report.data])
@@ -60,7 +94,13 @@ export default function Portfolio() {
         The whole picture: what you own, how it is spread out, and why it moved.
       </PageHeader>
 
-      {!report.data ? (
+      <ViewTabs view={view} />
+
+      {view === 'relationships' ? (
+        <Relationships />
+      ) : view === 'notices' ? (
+        <NoticeCalendar />
+      ) : !report.data ? (
         report.error ? (
           <Card role="alert" className="border-error">
             <h2 className="font-semibold">Your portfolio didn&rsquo;t load</h2>

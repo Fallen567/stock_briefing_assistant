@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { getBriefing } from '@/lib/api'
 import { introSeen, loadSettings, markIntroSeen, saveSettings } from '@/lib/briefingSettings'
 import { BriefingPlayer, type PlayerDeps, type PlayerState } from '@/lib/briefingPlayer'
+import { getAppSettings, subscribeAppSettings } from '@/lib/appSettings'
+import { sonifier } from '@/lib/sonify'
 import { createBrowserEngine, type SpeechEngine } from '@/lib/speech'
 
 interface BriefingContextValue {
@@ -29,6 +31,28 @@ export function BriefingProvider({ children, ...overrides }: { children: ReactNo
   const [introOpen, setIntroOpen] = useState(() => !introSeen())
 
   useEffect(() => player.attach(), [player]) // voices arrive late; leaving the page silences the voice
+
+  // The briefing starting takes over from a chart sound: never two sounds at once.
+  useEffect(
+    () =>
+      player.subscribe(() => {
+        const { status, speaking } = player.getState()
+        if (status === 'loading' || status === 'starting' || (status === 'playing' && speaking)) sonifier.stop()
+      }),
+    [player],
+  )
+  // A new needs-attention sensitivity makes any loaded briefing out of date: drop it unless it is sounding
+  // (the next Play fetches one built with the new setting).
+  useEffect(() => {
+    let level = getAppSettings().sensitivity
+    return subscribeAppSettings(() => {
+      const now = getAppSettings().sensitivity
+      if (now === level) return
+      level = now
+      const { status } = player.getState()
+      if (status !== 'playing' && status !== 'starting' && status !== 'loading') player.stop()
+    })
+  }, [player])
 
   const show = useCallback(() => setIntroOpen(true), [])
   const close = useCallback(() => {

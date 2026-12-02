@@ -76,7 +76,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="PSX Portfolio Briefing API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[get_settings().frontend_origin],
+        allow_origins=[o.strip() for o in get_settings().frontend_origin.split(",") if o.strip()],  # one or several, comma-separated
         allow_methods=["*"],
         allow_headers=["*"],
     )

@@ -1,3 +1,5 @@
+import { getAppSettings } from '@/lib/appSettings'
+
 /** Thin client for the backend. The UI only ever talks to our own service; the backend's scheduler does the fetching. */
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
@@ -363,6 +365,88 @@ export interface StockChart {
   saved_total: number
   needed: number
   base_date: string | null
+  /** Days with a REAL saved open, high and low. Empty when the app only has closing prices. */
+  candles: Candle[]
+  candles_available: boolean
+  candles_reason: string | null
+  candles_skipped: number
+}
+export interface Candle {
+  date: string
+  open: number
+  high: number
+  low: number
+  close: number
+}
+
+// ---- Phase 8: relationships between holdings, and the notices calendar
+export interface RelationCell {
+  a: string
+  b: string
+  /** null until at least `min_required` paired daily changes exist: then NO number is shown. */
+  r: number | null
+  n: number | null
+  ready: boolean
+  self: boolean
+  from?: string | null
+  to?: string | null
+  note?: string
+}
+export interface RelationPoint {
+  symbol: string
+  name: string
+  n: number
+  ready: boolean
+  volatility_pct?: number
+  return_pct?: number
+  from?: string
+  to?: string
+  estimated?: boolean
+}
+export interface Relations {
+  asof: string
+  min_required: number
+  window: number
+  heatmap: {
+    state: 'need_two' | 'collecting' | 'partial' | 'ok'
+    labels: string[]
+    matrix: RelationCell[][]
+    min_required: number
+    best_n: number
+    pairs_ready: number
+    pairs_total: number
+    summary: string | null
+    strongest: { a: string; b: string; r: number; words: string } | null
+  }
+  scatter: {
+    state: 'empty' | 'collecting' | 'partial' | 'ok'
+    points: RelationPoint[]
+    pending: RelationPoint[]
+    benchmark: RelationPoint | null
+    min_required: number
+    best_n: number
+    summary: string | null
+  }
+  explain: { correlation: string; volatility: string; period: string }
+}
+export interface CalendarNotice {
+  symbol: string
+  name: string
+  date: string
+  title: string
+  url: string | null
+  label: 'results' | 'board_meeting' | 'dividend' | 'other'
+}
+export interface NoticeCalendar {
+  month: string
+  first: string
+  last: string
+  items: CalendarNotice[]
+  held_count: number
+  saved_total: number
+  earliest: string | null
+  latest: string | null
+  note: string
 }
 
 export class ApiError extends Error {
@@ -411,9 +495,12 @@ async function request<T>(
   return data
 }
 
-export const getOverview = (signal?: AbortSignal) => request<Overview>('/api/overview', { signal })
+/** The needs-attention sensitivity chosen in Settings, sent with every request that depends on it (Home, briefing, Ask). */
+const sens = () => getAppSettings().sensitivity
+
+export const getOverview = (signal?: AbortSignal) => request<Overview>(`/api/overview?sensitivity=${sens()}`, { signal })
 export const getMarket = (signal?: AbortSignal) => request<MarketReport>('/api/market', { signal })
-export const getInsights = (signal?: AbortSignal) => request<InsightsReport>('/api/insights', { signal })
+export const getInsights = (signal?: AbortSignal) => request<InsightsReport>(`/api/insights?sensitivity=${sens()}`, { signal })
 export const getPortfolioHistory = (days = 30, signal?: AbortSignal) =>
   request<PortfolioHistory>(`/api/history/portfolio?days=${days}`, { signal })
 export const getHistory = (symbols: string[], days = 30, signal?: AbortSignal) =>
@@ -422,12 +509,14 @@ export const getHistory = (symbols: string[], days = 30, signal?: AbortSignal) =
 export const getSince = (previousValue: number, previousCost: number, signal?: AbortSignal) =>
   request<Since>(`/api/overview/since?previous_value=${previousValue}&previous_cost=${previousCost}`, { signal })
 export const getBriefing = (length: Briefing['length'], signal?: AbortSignal) =>
-  request<Briefing>(`/api/briefing/today?length=${length}`, { signal })
+  request<Briefing>(`/api/briefing/today?length=${length}&sensitivity=${sens()}`, { signal })
 export const askQuestion = (input: AskInput, signal?: AbortSignal) =>
-  request<AskReply>('/api/ask', { method: 'POST', body: input, signal, changesHoldings: false })
-export const getStock = (symbol: string, signal?: AbortSignal) => request<StockView>(`/api/stock/${encodeURIComponent(symbol)}`, { signal })
+  request<AskReply>('/api/ask', { method: 'POST', body: { ...input, sensitivity: sens() }, signal, changesHoldings: false })
+export const getStock = (symbol: string, signal?: AbortSignal) => request<StockView>(`/api/stock/${encodeURIComponent(symbol)}?sensitivity=${sens()}`, { signal })
 export const getStockChart = (symbol: string, range: RangeKey, signal?: AbortSignal) =>
   request<StockChart>(`/api/stock/${encodeURIComponent(symbol)}/chart?range=${range}`, { signal })
+export const getRelations = (signal?: AbortSignal) => request<Relations>('/api/analysis/relations', { signal })
+export const getCalendar = (month: string, signal?: AbortSignal) => request<NoticeCalendar>(`/api/calendar?month=${month}`, { signal })
 export const getHealth = (signal?: AbortSignal) => request<Health>('/health', { signal })
 export const getHoldings = () => request<Portfolio>('/api/holdings')
 export const searchSymbols = (q: string, signal?: AbortSignal) =>

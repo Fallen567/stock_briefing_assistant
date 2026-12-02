@@ -1,4 +1,5 @@
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useMode } from '@/hooks/useChartHooks'
 import { attributionSegments, PALETTE, type Parts } from '@/lib/chart'
 import { formatPercent } from '@/lib/format'

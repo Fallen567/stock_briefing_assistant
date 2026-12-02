@@ -52,6 +52,11 @@ export function RecentNotices({ overview }: { overview: Overview | null }) {
           </EmptyState>
         )}
         {upcoming && <p className="mt-3 text-xs text-muted">{upcoming.note}</p>}
+        {overview?.has_holdings && (
+          <Link to="/portfolio?view=notices" className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-2">
+            <CalendarClock aria-hidden="true" size={16} /> See all notices in a calendar
+          </Link>
+        )}
       </div>
     </Card>
   )

@@ -38,7 +38,7 @@ export function BriefingSettingsCard() {
         <p id="rate-label" className="mb-1.5 text-sm font-semibold">
           Speaking speed
         </p>
-        <div role="group" aria-labelledby="rate-label" className="grid grid-cols-4 gap-2">
+        <div role="group" aria-labelledby="rate-label" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {RATES.map((r) => (
             <Button key={r} size="lg" aria-pressed={settings.rate === r} onClick={() => player.setRate(r)} className={choice(settings.rate === r)}>
               {r}×{settings.rate === r && <Check aria-hidden="true" size={16} />}
