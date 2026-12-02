@@ -1,7 +1,6 @@
 # PSX Portfolio Briefing
 
 A calm daily briefing for a Pakistan Stock Exchange portfolio. Information only, not investment advice.
-Plan and design rationale: [PLAN.md](PLAN.md). Rules for contributors/AI: [CLAUDE.md](CLAUDE.md).
 
 ## Run it (two terminals)
 
