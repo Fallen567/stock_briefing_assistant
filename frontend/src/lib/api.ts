@@ -98,6 +98,120 @@ export interface ImportResult {
   imported: number
 }
 
+// ---- analytics (Phase 4a endpoints)
+export interface Insight {
+  id: string
+  scope: 'market' | 'portfolio' | 'holding'
+  subject: string | null
+  severity: 'attention' | 'info' | 'context'
+  score: number
+  facts: Record<string, unknown>
+  template_key: string
+  how_we_know: string
+  text: string
+  category: string
+}
+
+export interface AttentionItem extends Insight {
+  also: { id: string; category: string; text: string; how_we_know: string; facts: Record<string, unknown> }[]
+}
+
+export interface Notice {
+  symbol: string
+  label: string
+  date: string
+  text: string
+  title: string
+  url: string | null
+}
+
+export interface Overview {
+  session_date: string | null
+  has_holdings: boolean
+  kpis: {
+    value: number | null
+    cost: number | null
+    day_change: number | null
+    day_change_pct: number | null
+    pl: number | null
+    pl_pct: number | null
+    index_change_pct: number | null
+    vs_market_gap_pts: number | null
+    missing_quotes: number | null
+    has_sample: boolean
+  }
+  portfolio_insights: Insight[]
+  needs_attention: {
+    items: AttentionItem[]
+    message: string | null
+    coverage: { checks_run: string[]; checks_waiting_for_history: string[]; note: string }
+  }
+  upcoming: { items: Notice[]; kind: string; note: string }
+}
+
+export interface MarketState {
+  available: boolean
+  points_change?: number
+  change_pct?: number | null
+  direction?: 'up' | 'down' | 'flat'
+  count?: number
+  advancers?: number
+  decliners?: number
+}
+
+export interface MarketReport {
+  session_date: string | null
+  state: MarketState
+  insights: Insight[]
+}
+
+export interface Position {
+  symbol: string
+  name: string
+  sector: string
+  shares: number
+  cost: number
+  value: number
+  day_change: number | null
+  pl: number
+  pl_pct: number | null
+  price: number
+  change_pct: number | null
+  weight_pct: number
+  is_sample: boolean
+}
+
+export interface InsightsReport {
+  session_date: string | null
+  portfolio: {
+    state: { available: boolean; positions?: Position[]; sectors?: { sector: string; value: number; weight_pct: number }[] }
+    insights: Insight[]
+  }
+  holdings: Record<string, Insight[]>
+}
+
+export interface SeriesPoint {
+  date: string
+  close: number
+  source: string
+}
+
+export interface PortfolioHistory {
+  days: number
+  points: { date: string; value: number }[]
+  stocks: number
+  days_saved: number
+  skipped_days: number
+}
+
+export interface Since {
+  comparable: boolean
+  previous_value: number
+  value: number | null
+  change: number | null
+  change_pct: number | null
+}
+
 export class ApiError extends Error {
   /** Per-field messages from the backend, for showing next to form inputs. */
   fields: Record<string, string>
@@ -138,6 +252,16 @@ async function request<T>(path: string, init: { method?: string; body?: unknown;
   return data
 }
 
+export const getOverview = (signal?: AbortSignal) => request<Overview>('/api/overview', { signal })
+export const getMarket = (signal?: AbortSignal) => request<MarketReport>('/api/market', { signal })
+export const getInsights = (signal?: AbortSignal) => request<InsightsReport>('/api/insights', { signal })
+export const getPortfolioHistory = (days = 30, signal?: AbortSignal) =>
+  request<PortfolioHistory>(`/api/history/portfolio?days=${days}`, { signal })
+export const getHistory = (symbols: string[], days = 30, signal?: AbortSignal) =>
+  request<{ days: number; series: Record<string, SeriesPoint[]> }>(
+    `/api/history?symbols=${encodeURIComponent(symbols.join(','))}&days=${days}`, { signal })
+export const getSince = (previousValue: number, previousCost: number, signal?: AbortSignal) =>
+  request<Since>(`/api/overview/since?previous_value=${previousValue}&previous_cost=${previousCost}`, { signal })
 export const getHealth = (signal?: AbortSignal) => request<Health>('/health', { signal })
 export const getHoldings = () => request<Portfolio>('/api/holdings')
 export const searchSymbols = (q: string, signal?: AbortSignal) =>

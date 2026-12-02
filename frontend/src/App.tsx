@@ -1,12 +1,16 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { ToastProvider } from '@/components/Toast'
+import { Skeleton } from '@/components/ui/skeleton'
 import Holdings from '@/pages/Holdings'
 import Home from '@/pages/Home'
 import NotFound from '@/pages/NotFound'
-import Portfolio from '@/pages/Portfolio'
 import Settings from '@/pages/Settings'
 import StockDetail from '@/pages/StockDetail'
+
+// The treemap's chart library is only needed on this page, so it is fetched when the page is first opened.
+const Portfolio = lazy(() => import('@/pages/Portfolio'))
 
 export default function App() {
   return (
@@ -15,7 +19,14 @@ export default function App() {
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
-            <Route path="portfolio" element={<Portfolio />} />
+            <Route
+              path="portfolio"
+              element={
+                <Suspense fallback={<Skeleton className="h-96 rounded-card" />}>
+                  <Portfolio />
+                </Suspense>
+              }
+            />
             <Route path="stock/:symbol" element={<StockDetail />} />
             <Route path="holdings" element={<Holdings />} />
             <Route path="settings" element={<Settings />} />

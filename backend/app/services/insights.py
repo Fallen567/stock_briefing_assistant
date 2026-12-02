@@ -443,7 +443,7 @@ def rank_attention(cfg: dict, per_stock: dict[str, list[Insight]]) -> list[dict]
         if not attention:
             continue
         best = max(attention, key=lambda i: i.score)
-        also = [{"id": i.id, "category": i.category, "text": i.text}
+        also = [{"id": i.id, "category": i.category, "text": i.text, "facts": i.facts, "how_we_know": i.how_we_know}
                 for i in insights if i is not best and i.severity in ("attention", "info")]
         items.append({**best.to_dict(), "also": also})
     items.sort(key=lambda d: -d["score"])

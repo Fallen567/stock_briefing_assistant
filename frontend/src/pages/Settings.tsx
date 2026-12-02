@@ -18,6 +18,7 @@ const JOB_LABELS: Record<string, string> = {
   refresh_quotes: 'KSE-100 prices',
   refresh_screener: 'All listed companies',
   sync_symbols: 'Your new holdings',
+  catch_up_closes: 'Saving missed closing prices',
   startup: 'Start-up load',
   backfill_history: 'Price history',
   refresh_profiles: 'Company details',

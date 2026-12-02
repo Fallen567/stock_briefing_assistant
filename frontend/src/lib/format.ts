@@ -61,3 +61,16 @@ export function todayPkt(now: Date = new Date()): string {
 }
 
 export const formatShares = (n: number) => n.toLocaleString('en-PK')
+
+/** "+0.31 pts": a gap between two percentages, in percentage points. */
+export function formatPoints(value: number): string {
+  const t = trendOf(value)
+  return `${t === 'up' ? '+' : t === 'down' ? MINUS : ''}${Math.abs(value).toFixed(2)} pts`
+}
+
+/** "Fri 27 Nov" from a calendar date such as a saved-close date. */
+export function formatDay(isoDate: string): string {
+  const d = new Date(`${isoDate}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return isoDate
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d)
+}

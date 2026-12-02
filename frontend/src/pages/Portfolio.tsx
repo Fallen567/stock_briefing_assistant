@@ -1,23 +1,124 @@
 import { LayoutGrid } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useCallback, useMemo } from 'react'
+import { useAppContext } from '@/components/AppShell'
+import { InfoPopover } from '@/components/charts/InfoPopover'
+import { SectorBars } from '@/components/charts/SectorBars'
+import { Treemap } from '@/components/charts/Treemap'
 import { EmptyState } from '@/components/EmptyState'
+import { StockTable } from '@/components/portfolio/StockTable'
 import { PageHeader } from '@/components/PageHeader'
-import { Card } from '@/components/ui/card'
+import { Stagger, StaggerItem } from '@/components/Stagger'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useResource } from '@/hooks/useResource'
+import { getHistory, getInsights, type Insight } from '@/lib/api'
+import type { TreeInput } from '@/lib/chart'
+import { dataStamp } from '@/lib/status'
+import { cn } from '@/lib/utils'
+
+function Loading() {
+  return (
+    <div className="grid gap-4" role="status">
+      <span className="sr-only">Loading your portfolio</span>
+      <Skeleton className="h-28 rounded-card" />
+      <Skeleton className="h-[460px] rounded-card" />
+      <Skeleton className="h-48 rounded-card" />
+      <Skeleton className="h-72 rounded-card" />
+    </div>
+  )
+}
 
 export default function Portfolio() {
+  const { health } = useAppContext()
+  const report = useResource(getInsights)
+  const positions = useMemo(() => report.data?.portfolio.state.positions ?? [], [report.data])
+  const symbols = useMemo(() => positions.map((p) => p.symbol), [positions])
+  const symbolKey = symbols.join(',')
+  const loadSeries = useCallback(() => (symbolKey ? getHistory(symbolKey.split(','), 30) : Promise.resolve({ days: 30, series: {} })), [symbolKey])
+  const history = useResource(loadSeries)
+
+  const stamp = health.phase === 'ready' ? dataStamp(health.health) : null
+  const items: TreeInput[] = positions.map((p) => ({
+    symbol: p.symbol, name: p.name, sector: p.sector, value: p.value, weight_pct: p.weight_pct, change_pct: p.change_pct,
+  }))
+  const sectorNotes = Object.fromEntries(
+    (report.data?.portfolio.insights ?? [])
+      .filter((i) => i.category === 'concentration_sector')
+      .map((i) => [String(i.facts.sector), i] as const),
+  )
+  const portfolioInsights = (report.data?.portfolio.insights ?? []).filter((i) => i.category !== 'concentration_sector')
+
   return (
     <>
-      <PageHeader title="Portfolio">The whole picture: what you own, how it is spread out, and how it moves together.</PageHeader>
-      <Card>
-        <EmptyState icon={LayoutGrid} title="Your portfolio view is coming">
-          <p>This page will show, from overview to detail:</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>A treemap of your sectors and stocks (size = money, colour = today&rsquo;s move)</li>
-            <li>A table of holdings with small trend lines</li>
-            <li>Which of your stocks tend to move together</li>
-          </ul>
-          <p className="mt-2">Every chart will also be available as a plain data table.</p>
-        </EmptyState>
-      </Card>
+      <PageHeader
+        title="Portfolio"
+        actions={stamp && <Badge className="self-start whitespace-nowrap">{stamp}</Badge>}
+      >
+        The whole picture: what you own, how it is spread out, and why it moved.
+      </PageHeader>
+
+      {!report.data ? (
+        report.error ? (
+          <Card role="alert" className="border-error">
+            <h2 className="font-semibold">Your portfolio didn&rsquo;t load</h2>
+            <p className="mt-1 text-sm text-muted">{report.error}</p>
+            <Button className="mt-3" onClick={report.retry}>Try again</Button>
+          </Card>
+        ) : (
+          <Loading />
+        )
+      ) : positions.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={LayoutGrid}
+            title="Nothing to draw yet"
+            action={<Button asChild size="lg"><Link to="/holdings">Go to Holdings</Link></Button>}
+          >
+            Add a few stocks, or try the sample portfolio, and the treemap, sector bars and table appear here.
+          </EmptyState>
+        </Card>
+      ) : (
+        <Stagger className={cn('grid gap-4', report.refreshing && 'opacity-70 transition-opacity')}>
+          {portfolioInsights.length > 0 && (
+            <StaggerItem>
+              <Card aria-labelledby="facts-title">
+                <CardTitle id="facts-title">What stands out</CardTitle>
+                <ul className="mt-3 divide-y divide-border">
+                  {portfolioInsights.map((i: Insight) => (
+                    <li key={i.id} className="flex flex-wrap items-center gap-x-2 py-1.5 first:pt-0 last:pb-0">
+                      <span className={cn('min-w-0 flex-1 basis-64 text-sm', i.severity === 'context' && 'text-muted')}>{i.text}</span>
+                      <InfoPopover>{i.how_we_know}</InfoPopover>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </StaggerItem>
+          )}
+          <StaggerItem>
+            <Card aria-labelledby="treemap-title">
+              <CardTitle id="treemap-title">Where your money is</CardTitle>
+              <div className="mt-4">
+                <Treemap items={items} />
+              </div>
+            </Card>
+          </StaggerItem>
+          <StaggerItem>
+            <Card aria-labelledby="sector-title">
+              <CardTitle id="sector-title">Your sectors</CardTitle>
+              <div className="mt-4">
+                <SectorBars sectors={report.data.portfolio.state.sectors ?? []} notes={sectorNotes} />
+              </div>
+            </Card>
+          </StaggerItem>
+          <StaggerItem>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Your stocks</h2>
+            <StockTable positions={positions} series={history.data?.series ?? null} insights={report.data.holdings} />
+          </StaggerItem>
+        </Stagger>
+      )}
     </>
   )
 }

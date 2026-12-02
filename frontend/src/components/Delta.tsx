@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatPercent, formatRs, trendOf } from '@/lib/format'
+import { formatPercent, formatPoints, formatRs, trendOf } from '@/lib/format'
 
 interface Props {
   value: number
-  kind?: 'percent' | 'rs'
+  kind?: 'percent' | 'rs' | 'pp'
   className?: string
 }
 
@@ -17,8 +17,9 @@ const WORDS = { up: 'up', down: 'down', flat: 'unchanged' } as const
 export function Delta({ value, kind = 'percent', className }: Props) {
   const trend = trendOf(value)
   const Icon = trend === 'up' ? ArrowUp : trend === 'down' ? ArrowDown : Minus
-  const text = kind === 'percent' ? formatPercent(value) : formatRs(value, { signed: true })
-  const spoken = `${WORDS[trend]} ${Math.abs(value).toFixed(2)} ${kind === 'percent' ? 'percent' : 'rupees'}`
+  const text = kind === 'percent' ? formatPercent(value) : kind === 'pp' ? formatPoints(value) : formatRs(value, { signed: true })
+  const unit = kind === 'percent' ? 'percent' : kind === 'pp' ? 'percentage points' : 'rupees'
+  const spoken = `${WORDS[trend]} ${Math.abs(value).toFixed(2)} ${unit}`
   return (
     <span
       className={cn(

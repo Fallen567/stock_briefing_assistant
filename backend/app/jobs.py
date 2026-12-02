@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -176,10 +176,10 @@ class Jobs:
 
         return self._run("backfill_history", work)
 
-    def _save_closes_and_analyse(self, conn: sqlite3.Connection) -> str:
+    def _save_closes_and_analyse(self, conn: sqlite3.Connection, today: date | None = None) -> str:
         """Our own price history: after a real session, keep every stock's close and the KSE-100 level,
         then store each held stock's "why it moved" split. Called only when today's pages were read OK."""
-        today = self.calendar.now().date()
+        today = today or self.calendar.now().date()
         if not self.calendar.has_closed(today):
             return "closes not saved: today's session has not finished (or is not a trading day)"
         res = storage.save_daily_closes(conn, today, self.calendar.previous_trading_day(today))
@@ -237,9 +237,28 @@ class Jobs:
         """Placeholder until the RSS provider exists (Phase 7). Recorded so /health shows it honestly."""
         return self._run("refresh_news", lambda conn: (True, "skipped: news provider not built yet (Phase 7)"))
 
+    def catch_up_closes(self) -> bool | None:
+        """The app was off when the market closed (evening, weekend): until the next open the portal still
+        shows that session's closing prices, so save them now. Returns None if there is nothing to do."""
+        day = self.calendar.latest_session_date()
+        if day is None or not self.calendar.has_closed(day):
+            return None
+        conn = connect(self.db_path)
+        try:
+            init_db(conn)
+            done = conn.execute("SELECT 1 FROM price_history WHERE date=? AND source='portal' LIMIT 1",
+                                (day.isoformat(),)).fetchone()
+        finally:
+            conn.close()
+        if done:
+            return None
+        return self._run("catch_up_closes", lambda c: (True, self._save_closes_and_analyse(c, day)))
+
     def startup(self) -> None:
         """Runs once when the app starts: get something on screen, then fill in history and profiles."""
-        self.refresh_screener(force=True)  # first: symbol list for search + all prices
-        self.refresh_quotes(force=True)
+        screener_ok = self.refresh_screener(force=True)  # first: symbol list for search + all prices
+        quotes_ok = self.refresh_quotes(force=True)
+        if screener_ok and quotes_ok:
+            self.catch_up_closes()
         self.backfill_history()
         self.refresh_profiles()

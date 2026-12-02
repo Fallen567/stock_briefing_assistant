@@ -6,7 +6,10 @@ touch your own data/app.db.   Run from backend/:  python -m tests.e2e_seed
 
 from __future__ import annotations
 
+import math
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from app import storage
 from app.data.base import IndexSnapshot
@@ -15,6 +18,36 @@ from app.db import connect, init_db, utc_now
 from app.settings import get_settings
 
 FIXTURES = Path(__file__).parent / "fixtures"
+SAMPLE_SYMBOLS = ("OGDC", "HBL", "LUCK", "ENGROH", "SYS", "MEBL", "HUBC", "FFC")
+
+
+def seed_demo_data(conn) -> None:
+    """TEST DATA ONLY, so the browser tests can draw trends, a limit-up alert and a notice.
+
+    The app itself never invents data: it builds this history from the pages it reads after each close.
+    Here we fake 12 saved days for the sample stocks (a gentle wiggle around today's price), put BAFL at its
+    daily upper limit, and add a board-meeting notice dated yesterday for HBL.
+    """
+    today = datetime.now(ZoneInfo("Asia/Karachi")).date()
+    days = []
+    d = today
+    while len(days) < 12:
+        d -= timedelta(days=1)
+        if d.weekday() < 5:
+            days.append(d)
+    for i, sym in enumerate(SAMPLE_SYMBOLS):
+        price = conn.execute("SELECT price FROM quotes WHERE symbol=?", (sym,)).fetchone()[0]
+        for k, day in enumerate(reversed(days)):
+            close = round(price * (1 + 0.012 * math.sin(k / 2 + i) + 0.002 * (k - 6)), 2)
+            conn.execute("INSERT OR REPLACE INTO price_history(symbol, date, close, volume, source) VALUES (?,?,?,?,'portal')",
+                         (sym, day.isoformat(), close, 100000 + 1000 * k))
+    ldcp = 60.0  # BAFL: yesterday's close 60.00, band +/-7.5%, trading at the upper limit
+    conn.execute("UPDATE quotes SET ldcp=?, price=?, change=?, change_pct=7.5, circuit_low=?, circuit_high=? WHERE symbol='BAFL'",
+                 (ldcp, 64.5, 4.5, 55.5, 64.5))
+    conn.execute("INSERT OR IGNORE INTO announcements(symbol, date, title, url, kind) VALUES ('HBL', ?, "
+                 "'Board Meeting Other Than Financial Results', 'https://dps.psx.com.pk/download/document/0.pdf', 'board_meeting')",
+                 ((today - timedelta(days=1)).isoformat(),))
+    conn.commit()
 
 
 def main() -> None:
@@ -34,6 +67,7 @@ def main() -> None:
     for symbol in ("OGDC", "HBL"):
         page = parse_company_page((FIXTURES / f"company_{symbol}.html").read_bytes(), symbol)
         storage.upsert_company_page(conn, page)
+    seed_demo_data(conn)
     storage.record_job_run(conn, "refresh_screener", utc_now(), True, f"{screener} listings (saved test pages)")
     storage.record_job_run(conn, "refresh_quotes", utc_now(), True, f"{index} index stocks (saved test pages)")
     conn.close()

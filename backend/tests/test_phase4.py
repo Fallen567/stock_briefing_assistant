@@ -579,3 +579,33 @@ def test_after_close_does_nothing_on_a_non_trading_day(tmp_path, snapshot, scree
     ok, c, message = run_after_close(tmp_path, snapshot, screener_rows, calendar=Saturday())
     assert "closes not saved" in message
     assert c.execute("SELECT COUNT(*) FROM price_history").fetchone()[0] == 0
+
+
+class ClockCalendar(FixedCalendar):
+    """The latest finished session, seen `hours` after 18:00 that day."""
+
+    def __init__(self, hours):
+        super().__init__()
+        self.hours = hours
+
+    def now(self):
+        base = super().now()
+        return base if self.day is None else base + timedelta(hours=getattr(self, "hours", 0))
+
+
+def test_startup_saves_the_last_close_if_the_app_was_off(tmp_path, snapshot, screener_rows):
+    db = tmp_path / "cu.db"
+    cal = ClockCalendar(9)  # 03:00 the next morning: the portal still shows that session's closing prices
+    jobs = Jobs(db, FakePortal(snapshot, screener_rows), None, cal)
+    jobs.startup()
+    c = connect(db)
+    days = c.execute("SELECT date, COUNT(*) FROM price_history WHERE symbol!='KSE100' GROUP BY date").fetchall()
+    assert [d[0] for d in days] == [cal.day.isoformat()] and days[0][1] > 700
+    assert jobs.catch_up_closes() is None  # already saved
+
+
+def test_startup_does_not_save_mid_session_or_after_a_failed_read(tmp_path, snapshot, screener_rows):
+    for name, cal, fail in (("mid", ClockCalendar(-7), False), ("bad", ClockCalendar(9), True)):  # 11:00 / failed page
+        db = tmp_path / f"{name}.db"
+        Jobs(db, FakePortal(snapshot, screener_rows, fail), None, cal).startup()
+        assert connect(db).execute("SELECT COUNT(*) FROM price_history").fetchone()[0] == 0
