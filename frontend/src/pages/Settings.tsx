@@ -1,5 +1,6 @@
-import { Check, CircleAlert, CircleCheck, Keyboard, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { Check, CircleAlert, CircleCheck, Keyboard, Monitor, Moon, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import { useAppContext } from '@/components/AppShell'
+import { useAsk } from '@/components/ask/AskProvider'
 import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
@@ -56,6 +57,7 @@ function DataStatus() {
 
 export default function Settings() {
   const { theme, shortcuts } = useAppContext()
+  const { speakAnswers, setSpeakAnswers } = useAsk()
   const { pref, set } = theme
   return (
     <>
@@ -87,6 +89,25 @@ export default function Settings() {
 
         <StaggerItem>
           <BriefingSettingsCard />
+        </StaggerItem>
+
+        <StaggerItem>
+          <Card aria-labelledby="ask-title">
+            <CardTitle id="ask-title">Questions and answers</CardTitle>
+            <p className="mt-2 text-sm text-muted">
+              Answers to your questions are always shown as text. Switch the voice off if you only want to read them. It uses the same voice and
+              speed as the briefing.
+            </p>
+            <div className="mt-4">
+              <Button size="lg" role="switch" aria-checked={speakAnswers} onClick={() => setSpeakAnswers(!speakAnswers)} className="justify-between gap-4">
+                {speakAnswers ? <Volume2 aria-hidden="true" size={20} /> : <VolumeX aria-hidden="true" size={20} />}
+                Spoken answers {speakAnswers ? 'on' : 'off'}
+                <span aria-hidden="true" className={cn('flex h-6 w-11 items-center rounded-full p-0.5 transition-colors', speakAnswers ? 'bg-accent' : 'bg-muted')}>
+                  <span className={cn('size-5 rounded-full bg-surface shadow transition-transform', speakAnswers && 'translate-x-5')} />
+                </span>
+              </Button>
+            </div>
+          </Card>
         </StaggerItem>
 
         <StaggerItem>

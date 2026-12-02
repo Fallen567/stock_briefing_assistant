@@ -2,7 +2,8 @@ import { Dialog } from '@/components/ui/dialog'
 
 const SHORTCUTS: { keys: string[]; does: string }[] = [
   { keys: ['B'], does: 'Play or pause the briefing' },
-  { keys: ['A'], does: 'Ask a question' },
+  { keys: ['A'], does: 'Ask a question (type, speak or tap a suggestion)' },
+  { keys: ['Ctrl', 'K'], does: 'Search pages, actions and stocks' },
   { keys: ['/'], does: 'Search for a company to add' },
   { keys: ['G', 'H'], does: 'Go to Home' },
   { keys: ['G', 'P'], does: 'Go to Portfolio' },

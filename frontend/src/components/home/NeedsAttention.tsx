@@ -79,10 +79,18 @@ function AttentionCard({ item }: { item: AttentionItem }) {
               ))}
             </ul>
           )}
-          <InfoPopover className="-ml-2.5">
-            <p>{item.how_we_know}</p>
-            {move && <p>{move.how_we_know}</p>}
-          </InfoPopover>
+          <div className="-ml-2.5 flex flex-wrap items-center gap-x-1">
+            <InfoPopover>
+              <p>{item.how_we_know}</p>
+              {move && <p>{move.how_we_know}</p>}
+            </InfoPopover>
+            <Link
+              to={`/stock/${item.subject}`}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-foreground underline-offset-2 hover:bg-surface hover:underline"
+            >
+              Open {item.subject} details <ArrowRight aria-hidden="true" size={16} />
+            </Link>
+          </div>
         </motion.div>
       )}
     </motion.li>

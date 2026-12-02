@@ -54,9 +54,9 @@ def _drivers(items: list[dict]) -> str:
 
 
 def _age(minutes: float) -> str:  # "1 minute", "12 minutes", "3 hours", "2 days"
-    m = int(minutes)
+    m = max(int(minutes), 1)
     if m < 60:
-        return f"{max(m, 1)} minute{'s' if m != 1 else ''}"
+        return f"{m} minute{'s' if m != 1 else ''}"
     if m < 48 * 60:
         h = round(m / 60)
         return f"{h} hour{'s' if h != 1 else ''}"
@@ -206,6 +206,11 @@ HOW: dict[str, str] = {
 
 def render(template_key: str, facts: dict) -> str:
     return _fmt.format(TEMPLATES[template_key], **facts)
+
+
+def render_text(template: str, facts: dict) -> str:
+    """Fill any template string with the same number formats (used by the Ask answers)."""
+    return _fmt.format(template, **facts)
 
 
 def _how(key: str, **values) -> str:

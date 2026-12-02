@@ -61,3 +61,70 @@ def portfolio_history(conn: sqlite3.Connection, days: int, today: date) -> dict:
             continue
         out["points"].append({"date": day, "value": round(sum(l["shares"] * closes[l["symbol"]][day] for l in held), 2)})
     return out
+
+
+# ------------------------------------------------------------------ one stock against the KSE-100
+RANGES = {"1M": 30, "3M": 91, "6M": 182, "1Y": 365}  # calendar days
+MIN_POINTS = 5  # fewer saved closes than this is not a line worth drawing
+
+
+def _closes(conn: sqlite3.Connection, symbol: str, start: str, end: str) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        "SELECT date, close, source FROM price_history WHERE symbol=? AND date>=? AND date<=? ORDER BY date",
+        (symbol, start, end))]
+
+
+def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today: date) -> dict:
+    """The stock's saved closes next to the KSE-100's, both rebased to 100 on the first day they share, so the
+    two lines start together and the gap between them is the difference in % change since then.
+
+    Only SAVED closes are used (this app saves one per stock after each market close). Nothing is filled in.
+    Each range says whether it can be drawn: it needs at least MIN_POINTS saved days, and a longer range is
+    only offered when the saved history reaches back before the start of the shorter one (otherwise it would
+    show exactly the same picture under a different label).
+    """
+    symbol = symbol.upper()
+    end = today.isoformat()
+    first_row = conn.execute("SELECT MIN(date), COUNT(*) FROM price_history WHERE symbol=? AND date<=?", (symbol, end)).fetchone()
+    earliest, saved_total = first_row[0], first_row[1]
+    ranges: dict[str, dict] = {}
+    previous_days = 0
+    for key, days in RANGES.items():
+        start = window_start(today, days)
+        n = conn.execute("SELECT COUNT(*) FROM price_history WHERE symbol=? AND date>=? AND date<=?", (symbol, start, end)).fetchone()[0]
+        enabled, why = True, None
+        if n < MIN_POINTS:
+            enabled = False
+            why = (f"Only {n} saved day{'s' if n != 1 else ''} so far; at least {MIN_POINTS} are needed to draw a line."
+                   if n else "No saved closing prices yet for this stock.")
+        elif previous_days and earliest and earliest >= window_start(today, previous_days):
+            enabled = False
+            why = f"Saved history only goes back to {earliest}, so this range would look the same as the shorter one."
+        ranges[key] = {"days": days, "saved": n, "enabled": enabled, "why": why}
+        previous_days = days
+    if range_key not in RANGES:
+        range_key = "1M"
+    info = ranges[range_key]
+    start = window_start(today, RANGES[range_key])
+    stock = _closes(conn, symbol, start, end)
+    index = {r["date"]: r for r in _closes(conn, "KSE100", start, end)}
+    shared = [r for r in stock if r["date"] in index]
+    series: list[dict] = []
+    index_missing = False
+    if len(shared) >= MIN_POINTS:
+        base_s, base_i = shared[0]["close"], index[shared[0]["date"]]["close"]
+        series = [{"date": r["date"], "close": r["close"], "index_close": index[r["date"]]["close"],
+                   "stock": round(100 * r["close"] / base_s, 2), "index": round(100 * index[r["date"]]["close"] / base_i, 2)}
+                  for r in shared]
+    elif len(stock) >= MIN_POINTS:  # the stock alone is still worth showing; say the index is missing
+        index_missing = True
+        base_s = stock[0]["close"]
+        series = [{"date": r["date"], "close": r["close"], "index_close": None, "stock": round(100 * r["close"] / base_s, 2), "index": None}
+                  for r in stock]
+    est = sorted({index[d]["source"] for d in index if index[d]["source"] in ("estimated", "derived")})
+    return {
+        "symbol": symbol, "range": range_key, "ranges": ranges, "points": series, "saved_in_range": info["saved"],
+        "available": bool(series) and info["enabled"], "reason": info["why"] if not info["enabled"] else None,
+        "index_missing": index_missing, "index_estimated": bool(est), "earliest_saved": earliest, "saved_total": saved_total,
+        "needed": MIN_POINTS, "base_date": series[0]["date"] if series else None,
+    }

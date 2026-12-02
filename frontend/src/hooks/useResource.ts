@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage, HOLDINGS_CHANGED } from '@/lib/api'
+import { ApiError, errorMessage, HOLDINGS_CHANGED } from '@/lib/api'
 
 const POLL_MS = 60_000
 
@@ -10,7 +10,7 @@ const POLL_MS = 60_000
  * `load` must keep the same identity between renders (a module-level function or useCallback).
  */
 export function useResource<T>(load: () => Promise<T>) {
-  const [state, setState] = useState<{ data: T | null; error: string | null; refreshing: boolean }>({
+  const [state, setState] = useState<{ data: T | null; error: string | null; errorCode?: string; refreshing: boolean }>({
     data: null,
     error: null,
     refreshing: false,
@@ -24,7 +24,7 @@ export function useResource<T>(load: () => Promise<T>) {
         if (mine === latest.current) setState({ data, error: null, refreshing: false })
       })
       .catch((err: unknown) => {
-        if (mine === latest.current) setState((s) => ({ data: s.data, error: errorMessage(err), refreshing: false }))
+        if (mine === latest.current) setState((s) => ({ data: s.data, error: errorMessage(err), errorCode: err instanceof ApiError ? err.code : undefined, refreshing: false }))
       })
   }, [load])
 

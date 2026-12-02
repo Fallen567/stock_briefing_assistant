@@ -1,9 +1,11 @@
-import { ChartPie, House, Keyboard, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { ChartPie, House, Keyboard, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
+import { AskSheet } from '@/components/ask/AskSheet'
 import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
+import { CommandPalette } from '@/components/CommandPalette'
 import { Disclaimer } from '@/components/Disclaimer'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { StatusBar } from '@/components/StatusBar'
@@ -28,6 +30,8 @@ export interface AppContext {
   health: HealthState
   theme: ReturnType<typeof useTheme>
   shortcuts: ReturnType<typeof useShortcutPref> & { showHelp: () => void }
+  /** Opens the Ctrl+K search (pages, actions and stocks). */
+  openSearch: () => void
 }
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAppContext = () => useOutletContext<AppContext>()
@@ -118,6 +122,7 @@ export function AppShell() {
   const theme = useTheme() // lives here so "match device" follows the device on every page
   const { enabled, set } = useShortcutPref()
   const [helpOpen, setHelpOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const { play, ask } = useDockActions()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -137,11 +142,24 @@ export function AppShell() {
     [play, ask, navigate],
   )
   useShortcuts(bindings, enabled)
+  // Ctrl+K (Cmd+K on a Mac) opens the command palette. It follows the same on/off setting as the single-key
+  // shortcuts; the Search button in the header always works.
+  useEffect(() => {
+    if (!enabled) return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enabled])
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
 
-  const context: AppContext = { health: state, theme, shortcuts: { enabled, set, showHelp: () => setHelpOpen(true) } }
+  const context: AppContext = { health: state, theme, shortcuts: { enabled, set, showHelp: () => setHelpOpen(true) }, openSearch: () => setPaletteOpen(true) }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -153,9 +171,17 @@ export function AppShell() {
           Skip to main content
         </a>
         <SideNav showHelp={() => setHelpOpen(true)} />
-        <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-border bg-background/85 px-4 py-2 backdrop-blur md:justify-end md:px-8">
+        <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-background/85 px-4 py-2 backdrop-blur md:justify-end md:px-8">
           <span className="text-base font-bold tracking-tight md:hidden">PSX Briefing</span>
-          <StatusBar state={state} />
+          {/* On a phone the status drops to its own line, so Search sits beside the title instead of under it. */}
+          <div className="order-last w-full md:order-none md:w-auto">
+            <StatusBar state={state} />
+          </div>
+          <Button size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
+            <Search aria-hidden="true" size={18} />
+            Search
+            {enabled && <kbd aria-hidden="true" className="hidden rounded-md border border-border px-1.5 text-xs text-muted sm:inline">Ctrl K</kbd>}
+          </Button>
         </header>
         {/* Bottom padding keeps the last card clear of the dock + tab bar. */}
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pt-6 outline-none md:px-8 pb-[calc(var(--dock-h,5.5rem)+6rem)] md:pb-[calc(var(--dock-h,5.5rem)+3rem)]">
@@ -173,6 +199,8 @@ export function AppShell() {
         </main>
         <ActionDock />
         <TabBar />
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onPlay={play} onShowShortcuts={() => setHelpOpen(true)} />
+        <AskSheet />
         <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} enabled={enabled} />
         <FirstRunIntro theme={theme} />
       </div>

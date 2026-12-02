@@ -7,7 +7,7 @@ Every writer is an upsert, so re-running a job is always safe.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 
@@ -306,4 +306,53 @@ def last_job_runs(conn: sqlite3.Connection) -> dict[str, dict]:
             "last_started": r["started_at"], "last_finished": r["finished_at"], "last_ok": bool(r["ok"]),
             "message": r["message"], "last_success": ok_row[0],
         }
+    return out
+
+
+# ---------------------------------------------------------------- news headlines (phase 7)
+def save_news(conn: sqlite3.Connection, items, matcher) -> tuple[int, int]:
+    """Store headlines (source, date, title, link only) with the companies they were linked to.
+    Returns (new headlines, headlines linked to at least one company). Re-running is harmless."""
+    new = linked = 0
+    for it in items:
+        symbols = matcher.match(it.title)
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO news(symbol, published_at, title, source, url) VALUES (?,?,?,?,?)",
+            (symbols[0] if symbols else None, it.published_at, it.title, it.source, it.url),
+        )
+        new += cur.rowcount
+        row = conn.execute("SELECT id FROM news WHERE url=?", (it.url,)).fetchone()
+        conn.execute("DELETE FROM news_tickers WHERE news_id=?", (row["id"],))  # the matching rules may have changed
+        conn.executemany("INSERT OR IGNORE INTO news_tickers(news_id, symbol) VALUES (?,?)",
+                         [(row["id"], s) for s in symbols])
+        linked += bool(symbols)
+    conn.commit()
+    return new, linked
+
+
+def prune_news(conn: sqlite3.Connection, keep_days: int) -> int:
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=keep_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn.execute("DELETE FROM news_tickers WHERE news_id IN (SELECT id FROM news WHERE published_at < ?)", (cutoff,))
+    n = conn.execute("DELETE FROM news WHERE published_at < ?", (cutoff,)).rowcount
+    conn.commit()
+    return n
+
+
+def news_for_symbols(conn: sqlite3.Connection, symbols: list[str], limit: int = 5) -> list[dict]:
+    """Newest headlines linked to any of these companies: {symbol, source, date, title, url}."""
+    if not symbols:
+        return []
+    marks = ",".join("?" * len(symbols))
+    rows = conn.execute(
+        f"SELECT t.symbol, n.source, n.published_at, n.title, n.url FROM news n JOIN news_tickers t ON t.news_id = n.id "
+        f"WHERE t.symbol IN ({marks}) ORDER BY n.published_at DESC, n.id DESC", symbols).fetchall()
+    out, seen = [], set()
+    for r in rows:
+        if r["url"] in seen:
+            continue
+        seen.add(r["url"])
+        out.append({"symbol": r["symbol"], "source": r["source"], "date": pkt_date(r["published_at"]),
+                    "published_at": r["published_at"], "title": r["title"], "url": r["url"]})
+        if len(out) >= limit:
+            break
     return out

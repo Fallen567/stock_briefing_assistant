@@ -103,6 +103,14 @@ CREATE TABLE IF NOT EXISTS news (
     url           TEXT NOT NULL UNIQUE
 );
 
+-- Which companies a headline was linked to (one headline can name several). news.symbol keeps the first one.
+CREATE TABLE IF NOT EXISTS news_tickers (
+    news_id  INTEGER NOT NULL REFERENCES news(id) ON DELETE CASCADE,
+    symbol   TEXT NOT NULL,
+    PRIMARY KEY (news_id, symbol)
+);
+CREATE INDEX IF NOT EXISTS idx_news_tickers_symbol ON news_tickers(symbol);
+
 -- One analytics row per stock per day (filled by the analytics module in Phase 4).
 CREATE TABLE IF NOT EXISTS analytics_snapshot (
     date           TEXT NOT NULL,

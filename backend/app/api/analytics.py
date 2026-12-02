@@ -6,6 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
+from .. import storage
 from ..deps import get_db, get_insights_cfg, session_dates
 from ..services import portfolio as pf_svc
 from ..services import history as hist
@@ -67,14 +68,34 @@ def insights(request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Dep
 @router.get("/stock/{symbol}")
 def stock(symbol: str, request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Depends(get_db),
           cfg=Depends(get_insights_cfg)):
-    """One stock: quote, fundamentals explained in plain words, why it moved, notices, insights."""
-    if not symbol.isalnum() or len(symbol) > 12:
-        raise HTTPException(404, detail="That isn't a PSX symbol.")
+    """One stock: quote, fundamentals explained in plain words, why it moved, notices, linked news, insights."""
+    symbol = _symbol_or_404(symbol)
     today, session = session_dates(request)
     view = engine.stock_view(conn, cfg, symbol, today=today, session=session, sensitivity=sensitivity)
     if view is None:
-        raise HTTPException(404, detail=f"No price is stored for '{symbol.upper()}'. Pick a company from the search list.")
+        listed = conn.execute("SELECT name FROM symbols WHERE symbol=?", (symbol,)).fetchone()
+        if listed:
+            raise HTTPException(404, detail={"message": f"{symbol} is a listed company, but no price is saved for it yet.",
+                                             "code": "no_price", "name": listed["name"], "symbol": symbol})
+        raise HTTPException(404, detail={"message": f"'{symbol}' is not a symbol on the PSX list this app has. Search by company name instead.",
+                                         "code": "unknown_symbol", "symbol": symbol})
+    view["news"] = storage.news_for_symbols(conn, [symbol], 6)
     return view
+
+
+def _symbol_or_404(symbol: str) -> str:
+    if not symbol.isalnum() or len(symbol) > 12:
+        raise HTTPException(404, detail={"message": "That isn't a PSX symbol.", "code": "unknown_symbol", "symbol": symbol[:12]})
+    return symbol.upper()
+
+
+@router.get("/stock/{symbol}/chart")
+def stock_chart(symbol: str, request: Request, range: Literal["1M", "3M", "6M", "1Y"] = Query("1M"),
+                conn=Depends(get_db)):
+    """The stock against the KSE-100, both rebased to 100, from SAVED closes only, with which ranges can be drawn."""
+    symbol = _symbol_or_404(symbol)
+    today, _ = session_dates(request)
+    return hist.stock_vs_index(conn, symbol, range, today)
 
 
 @router.get("/history")

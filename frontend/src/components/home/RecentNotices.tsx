@@ -1,4 +1,5 @@
 import { CalendarClock, ExternalLink } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardTitle } from '@/components/ui/card'
@@ -26,7 +27,9 @@ export function RecentNotices({ overview }: { overview: Overview | null }) {
           <ul className="divide-y divide-border">
             {upcoming.items.map((n) => (
               <li key={`${n.symbol}-${n.label}-${n.date}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 first:pt-0">
-                <Badge className="shrink-0 font-bold">{n.symbol}</Badge>
+                <Link to={`/stock/${n.symbol}`} aria-label={`Open ${n.symbol} details`} className="shrink-0 rounded-full">
+                  <Badge className="min-h-11 shrink-0 cursor-pointer px-3.5 font-bold hover:bg-surface">{n.symbol}</Badge>
+                </Link>
                 <span className="min-w-0 flex-1 basis-56 text-sm">{n.text}</span>
                 <span className="num text-xs text-muted">{formatDay(n.date)}</span>
                 {n.url && (

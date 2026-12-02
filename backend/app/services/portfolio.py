@@ -154,8 +154,14 @@ def portfolio_view(conn: sqlite3.Connection) -> dict:
 
 
 # ------------------------------------------------------------------ symbol search
-def search_symbols(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[dict]:
-    """Find a company by symbol OR name: "ogdc", "lucky cem", "meezan". Best matches first."""
+def ranked_symbols(conn: sqlite3.Connection, query: str) -> list[tuple[int, dict]]:
+    """Every listing that matches `query`, as (rank, row), best first.
+
+    rank 0 = the symbol is exactly the query, 1 = the symbol starts with it, 2 = the company name starts with
+    it, 3 = every word typed starts some word of the name, 4 = the query appears somewhere inside the name.
+    Within a rank the biggest companies (market value) come first. The Ask feature uses the rank to tell a
+    clear match from a close call; search boxes just take the order.
+    """
     q = " ".join(query.lower().split())
     if not q:
         return []
@@ -180,12 +186,16 @@ def search_symbols(conn: sqlite3.Connection, query: str, limit: int = 10) -> lis
             rank = 4
         else:
             continue
-        # Within a rank, the biggest companies (market value) come first.
         scored.append((rank, -(r["market_cap"] or 0), symbol, {
             "symbol": r["symbol"], "name": r["name"], "sector": r["sector"],
             "shariah_compliant": bool(r["shariah_compliant"]), "price": r["price"], "change_pct": r["change_pct"],
         }))
-    return [item[-1] for item in sorted(scored, key=lambda x: x[:3])[:limit]]
+    return [(item[0], item[-1]) for item in sorted(scored, key=lambda x: x[:3])]
+
+
+def search_symbols(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[dict]:
+    """Find a company by symbol OR name: "ogdc", "lucky cem", "meezan". Best matches first."""
+    return [row for _, row in ranked_symbols(conn, query)[:limit]]
 
 
 # ------------------------------------------------------------------ CSV import

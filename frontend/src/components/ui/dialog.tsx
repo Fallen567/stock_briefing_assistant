@@ -1,6 +1,6 @@
 import * as Radix from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -11,13 +11,15 @@ interface Props {
   children: ReactNode
   className?: string
   onEscapeKeyDown?: (e: KeyboardEvent) => void
+  /** Focus this element when the dialog opens, instead of the first control. */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 /**
  * A bottom sheet on phones (thumb reach), a centred window on larger screens. Radix traps focus,
  * closes on Esc, and we return focus to whatever opened it (Nielsen: user control and freedom).
  */
-export function Dialog({ open, onOpenChange, title, description, children, className, onEscapeKeyDown }: Props) {
+export function Dialog({ open, onOpenChange, title, description, children, className, onEscapeKeyDown, initialFocus }: Props) {
   const opener = useRef<HTMLElement | null>(null)
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
@@ -25,8 +27,12 @@ export function Dialog({ open, onOpenChange, title, description, children, class
         <Radix.Overlay className="dialog-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px]" />
         <Radix.Content
           onEscapeKeyDown={onEscapeKeyDown}
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(e) => {
             opener.current = document.activeElement as HTMLElement | null
+            if (initialFocus?.current) {
+              e.preventDefault()
+              initialFocus.current.focus()
+            }
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()

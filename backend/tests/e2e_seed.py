@@ -41,6 +41,22 @@ def seed_demo_data(conn) -> None:
             close = round(price * (1 + 0.012 * math.sin(k / 2 + i) + 0.002 * (k - 6)), 2)
             conn.execute("INSERT OR REPLACE INTO price_history(symbol, date, close, volume, source) VALUES (?,?,?,?,'portal')",
                          (sym, day.isoformat(), close, 100000 + 1000 * k))
+    # The KSE-100 level for the same 12 days (so the stock page can draw both lines).
+    for k, day in enumerate(reversed(days)):
+        level = round(150000 * (1 + 0.006 * math.sin(k / 2.5) + 0.0015 * (k - 6)), 2)
+        conn.execute("INSERT OR REPLACE INTO price_history(symbol, date, close, source) VALUES ('KSE100', ?, ?, 'derived')", (day.isoformat(), level))
+    # Headlines linked to companies (what the news job would save from the RSS feeds).
+    stamp = datetime.now(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for symbol, source, title, slug in (
+        ("HBL", "Business Recorder", "Habib Bank Limited announces board meeting to consider annual results", "hbl-board-meeting"),
+        ("HBL", "Dawn Business", "HBL widens its branch network across Punjab", "hbl-branches"),
+        ("OGDC", "ProPakistani", "OGDC discovers new gas reserves in Sindh", "ogdc-gas-find"),
+    ):
+        cur = conn.execute("INSERT OR IGNORE INTO news(symbol, published_at, title, source, url) VALUES (?,?,?,?,?)",
+                           (symbol, stamp, title, source, f"https://news.example.test/{slug}"))
+        conn.execute("INSERT OR IGNORE INTO news_tickers(news_id, symbol) VALUES (?,?)", (cur.lastrowid, symbol))
+    # A listed company with no saved price (to see the "no price yet" page).
+    conn.execute("INSERT OR IGNORE INTO symbols(symbol, name, sector) VALUES ('NOPRICE', 'No Price Test Limited', 'Cement')")
     ldcp = 60.0  # BAFL: yesterday's close 60.00, band +/-7.5%, trading at the upper limit
     conn.execute("UPDATE quotes SET ldcp=?, price=?, change=?, change_pct=7.5, circuit_low=?, circuit_high=? WHERE symbol='BAFL'",
                  (ldcp, 64.5, 4.5, 55.5, 64.5))

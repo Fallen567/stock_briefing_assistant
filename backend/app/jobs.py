@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
 from . import storage
+from .cache import TtlCache
 from .data.base import HistoryProvider
+from .data.news_rss import FeedError, NewsClient, TickerMatcher, parse_feed
 from .data.psx_portal import PsxPortalClient
 from .db import connect, init_db, utc_now
 from .market_hours import MarketCalendar
@@ -39,6 +41,8 @@ class Jobs:
         calendar: MarketCalendar,
         backfill_days: int = 400,
         profile_batch: int = 25,
+        news: NewsClient | None = None,  # None = no news feeds (tests, or all feeds switched off)
+        news_cfg: dict | None = None,
     ):
         self.db_path = db_path
         self.portal = portal
@@ -46,6 +50,8 @@ class Jobs:
         self.calendar = calendar
         self.backfill_days = backfill_days
         self.profile_batch = profile_batch
+        self.news = news
+        self.news_cfg = news_cfg or {}
 
     # ------------------------------------------------------------------ plumbing
     def _run(self, name: str, work: Callable[[sqlite3.Connection], tuple[bool, str]]) -> bool:
@@ -245,8 +251,57 @@ class Jobs:
         return self._run("after_close", work)
 
     def refresh_news(self) -> bool:
-        """Placeholder until the RSS provider exists (Phase 7). Recorded so /health shows it honestly."""
-        return self._run("refresh_news", lambda conn: (True, "skipped: news provider not built yet (Phase 7)"))
+        """Every 30 min: headlines from the RSS feeds in market.yaml, linked to companies. A feed that refuses
+        us (or is down) is left out and named in the job message; a saved copy younger than `cache_minutes` is
+        reused, so a restart never means a second request. Never raises."""
+        return self._run("refresh_news", self._news)
+
+    def _news(self, conn: sqlite3.Connection) -> tuple[bool, str]:
+        cfg, feeds = self.news_cfg, self.news_cfg.get("feeds") or []
+        if self.news is None or not feeds:
+            return True, "skipped: no news feeds configured"
+        listings = {r["symbol"]: r["name"] for r in conn.execute("SELECT symbol, name FROM symbols")}
+        matcher = TickerMatcher(listings)
+        cache = TtlCache(conn)
+        ttl = int(cfg.get("cache_minutes", 25)) * 60
+        now = datetime.now(timezone.utc)
+        parts, failed, saved = [], [], 0
+        for feed in feeds:
+            name = feed["name"]
+            try:
+                if cache.get(f"news-refused:{feed['url']}"):  # refused recently: leave it alone, don't knock again
+                    raise FeedError("the site refused us earlier, so it is not asked again for a few hours")
+                why: list[FeedError] = []
+                body = cache.get_or_fetch(f"news:{feed['url']}", ttl, lambda: self._download(feed["url"], cache, why))
+                if body is None:
+                    raise why[0] if why else FeedError("no saved copy and the download failed")
+                items = parse_feed(body.body.encode("utf-8"), name, now, int(cfg.get("max_age_days", 14)),
+                                   int(cfg.get("max_items_per_feed", 40)))
+                new, linked = storage.save_news(conn, items, matcher)
+                saved += new
+                parts.append(f"{name}: {len(items)} headlines ({new} new, {linked} linked to companies)"
+                             + (" [saved copy]" if body.stale else ""))
+            except FeedError as exc:
+                failed.append(name)
+                parts.append(f"{name}: left out, {exc}")
+        removed = storage.prune_news(conn, int(cfg.get("keep_days", 45)))
+        if removed:
+            parts.append(f"{removed} old headlines removed")
+        return len(failed) < len(feeds), "; ".join(parts)
+
+    def _download(self, url: str, cache: TtlCache, why: list) -> str:
+        """The network step, separate so the cache can fall back to an old copy when it raises."""
+        try:
+            return self.news.fetch(url).decode("utf-8", errors="replace")
+        except FeedError as exc:
+            why.append(exc)
+            if "HTTP 4" in str(exc):  # 403, 404, 429...: a refusal is final for now (no workaround, no retry loop)
+                cache.set(f"news-refused:{url}", "refused", 6 * 3600)
+            raise
+        except Exception as exc:  # defensive: anything unexpected becomes an explained failure
+            err = FeedError(f"unexpected error ({type(exc).__name__})")
+            why.append(err)
+            raise err from exc
 
     def catch_up_closes(self) -> bool | None:
         """The app was off when the market closed (evening, weekend): until the next open the portal still
@@ -277,3 +332,4 @@ class Jobs:
             self.catch_up_closes()
         self.backfill_history()
         self.refresh_profiles()
+        self.refresh_news()

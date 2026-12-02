@@ -243,20 +243,148 @@ export interface Briefing {
   source: 'stored' | 'built'
 }
 
+// ---- Ask (phase 7)
+export interface AskSentence {
+  id: string
+  text: string
+  /** Read aloud: same numbers as `text`, spelled out. */
+  speech: string
+  key: string
+}
+export interface AskCandidate {
+  symbol: string
+  name: string
+  sector: string | null
+}
+export interface AskItem {
+  kind: 'news' | 'notice'
+  symbol?: string
+  source?: string
+  date: string
+  title: string
+  url: string | null
+}
+export interface AskReply {
+  intent: string
+  sentences: AskSentence[]
+  link: { to: string; label: string } | null
+  follow_ups: { label: string; q: string; symbol?: string }[]
+  symbol: string | null
+  candidates: AskCandidate[]
+  items: AskItem[]
+  data: { state?: string; stale?: boolean; market_open?: boolean; as_of_pkt?: string | null; total_candidates?: number } | null
+  disclaimer: string
+}
+export interface AskInput {
+  q: string
+  /** A company the user already picked from the candidates. */
+  symbol?: string
+  /** The stock page in view, for "tell me about this one". */
+  context_symbol?: string
+}
+
+// ---- Stock page (phase 7)
+export interface NewsItem {
+  symbol: string
+  source: string
+  date: string
+  published_at: string
+  title: string
+  url: string
+}
+export interface Fundamental {
+  key: string
+  label: string
+  value: number | null
+  unit: string | null
+  explain: string
+}
+export interface StockView {
+  symbol: string
+  name: string | null
+  sector: string | null
+  shariah_compliant: boolean
+  in_kse100: boolean
+  quote: {
+    price: number
+    change: number | null
+    change_pct: number | null
+    ldcp: number | null
+    volume: number | null
+    circuit_low: number | null
+    circuit_high: number | null
+    ex_dividend: number
+    fetched_at: string
+    source: string
+    as_of: string | null
+  }
+  fundamentals: Fundamental[]
+  attribution: {
+    stock_pct: number
+    market_pct: number
+    sector_pct: number | null
+    specific_pct: number
+    sector: string | null
+    peers_used: number
+    how_we_know: string
+  } | null
+  announcements: { date: string; title: string; url: string | null; label: string }[]
+  insights: Insight[]
+  position: Position | null
+  history: { days: number; last_date: string | null; needed: number; usable: boolean; reason: string }
+  news: NewsItem[]
+}
+export interface RangeInfo {
+  days: number
+  saved: number
+  enabled: boolean
+  why: string | null
+}
+export type RangeKey = '1M' | '3M' | '6M' | '1Y'
+export interface ChartPoint {
+  date: string
+  close: number
+  index_close: number | null
+  /** The stock and the KSE-100 rebased to 100 on the first shared day. */
+  stock: number
+  index: number | null
+}
+export interface StockChart {
+  symbol: string
+  range: RangeKey
+  ranges: Record<RangeKey, RangeInfo>
+  points: ChartPoint[]
+  saved_in_range: number
+  available: boolean
+  reason: string | null
+  index_missing: boolean
+  index_estimated: boolean
+  earliest_saved: string | null
+  saved_total: number
+  needed: number
+  base_date: string | null
+}
+
 export class ApiError extends Error {
   /** Per-field messages from the backend, for showing next to form inputs. */
   fields: Record<string, string>
-  constructor(message: string, fields: Record<string, string> = {}) {
+  /** A machine-readable reason when the backend gives one: "unknown_symbol", "no_price". */
+  code?: string
+  constructor(message: string, fields: Record<string, string> = {}, code?: string) {
     super(message)
     this.fields = fields
+    this.code = code
   }
 }
 
 /** Fired after anything that changes holdings, so every screen showing them reloads. */
 export const HOLDINGS_CHANGED = 'holdings-changed'
 
-async function request<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const { method = 'GET', body, signal } = init
+async function request<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal; changesHoldings?: boolean } = {},
+): Promise<T> {
+  const { method = 'GET', body, signal, changesHoldings = method !== 'GET' } = init
   let res: Response
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -273,13 +401,13 @@ async function request<T>(path: string, init: { method?: string; body?: unknown;
     const detail = ((await res.json().catch(() => null)) as { detail?: unknown } | null)?.detail
     if (typeof detail === 'string') throw new ApiError(detail)
     if (detail && typeof detail === 'object' && 'message' in detail) {
-      const d = detail as { message: string; errors?: Record<string, string> }
-      throw new ApiError(d.message, d.errors)
+      const d = detail as { message: string; errors?: Record<string, string>; code?: string }
+      throw new ApiError(d.message, d.errors, d.code)
     }
     throw new ApiError(`The data service answered with an error (HTTP ${res.status}).`)
   }
   const data = (await res.json()) as T
-  if (method !== 'GET') window.dispatchEvent(new Event(HOLDINGS_CHANGED))
+  if (changesHoldings) window.dispatchEvent(new Event(HOLDINGS_CHANGED))
   return data
 }
 
@@ -295,6 +423,11 @@ export const getSince = (previousValue: number, previousCost: number, signal?: A
   request<Since>(`/api/overview/since?previous_value=${previousValue}&previous_cost=${previousCost}`, { signal })
 export const getBriefing = (length: Briefing['length'], signal?: AbortSignal) =>
   request<Briefing>(`/api/briefing/today?length=${length}`, { signal })
+export const askQuestion = (input: AskInput, signal?: AbortSignal) =>
+  request<AskReply>('/api/ask', { method: 'POST', body: input, signal, changesHoldings: false })
+export const getStock = (symbol: string, signal?: AbortSignal) => request<StockView>(`/api/stock/${encodeURIComponent(symbol)}`, { signal })
+export const getStockChart = (symbol: string, range: RangeKey, signal?: AbortSignal) =>
+  request<StockChart>(`/api/stock/${encodeURIComponent(symbol)}/chart?range=${range}`, { signal })
 export const getHealth = (signal?: AbortSignal) => request<Health>('/health', { signal })
 export const getHoldings = () => request<Portfolio>('/api/holdings')
 export const searchSymbols = (q: string, signal?: AbortSignal) =>

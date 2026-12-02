@@ -8,10 +8,22 @@ import { cn } from '@/lib/utils'
  * opens on hover alone (Midas touch: no action without a deliberate press). The trigger has a visible
  * word, not just an icon (Norman: signifiers), and a 44px-tall hit area (Fitts).
  */
-export function InfoPopover({ label = 'How we know', children, className }: { label?: string; children: ReactNode; className?: string }) {
+export function InfoPopover({
+  label = 'How we know',
+  ariaLabel,
+  children,
+  className,
+}: {
+  label?: string
+  /** A fuller name for screen readers when several of these sit on one page ("About P/E ratio"). */
+  ariaLabel?: string
+  children: ReactNode
+  className?: string
+}) {
   return (
     <Popover.Root>
       <Popover.Trigger
+        aria-label={ariaLabel}
         className={cn(
           'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground',
           className,

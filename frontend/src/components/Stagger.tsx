@@ -1,6 +1,7 @@
 import { motion, useReducedMotion, type Variants } from 'motion/react'
 import type { ReactNode } from 'react'
 import { DURATION, EASE, STAGGER } from '@/lib/motion'
+import { cn } from '@/lib/utils'
 
 const list: Variants = { hidden: {}, shown: { transition: { staggerChildren: STAGGER } } }
 const item: Variants = {
@@ -20,7 +21,7 @@ export function Stagger({ children, className }: { children: ReactNode; classNam
 
 export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <motion.div className={className} variants={item}>
+    <motion.div className={cn("min-w-0", className)} variants={item}>
       {children}
     </motion.div>
   )

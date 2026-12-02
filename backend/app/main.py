@@ -17,8 +17,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api.analytics import router as analytics_router
+from .api.ask import router as ask_router
 from .api.briefing import router as briefing_router
 from .api.holdings import router as holdings_router
+from .data.news_rss import NewsClient
 from .data.psx_portal import PsxPortalClient
 from .data.psxdata_provider import PsxdataProvider
 from .db import connect, init_db
@@ -47,10 +49,12 @@ async def lifespan(app: FastAPI):
     scheduler = None
     if settings.run_scheduler:
         interval = float(market_cfg.get("jobs", {}).get("min_request_interval_seconds", 2))
+        news_cfg = market_cfg.get("news", {})
         history = PsxdataProvider() if settings.history_source == "psxdata" else None
         jobs = Jobs(
             db_path, PsxPortalClient(min_interval=interval), history, calendar,
             backfill_days=int(market_cfg.get("jobs", {}).get("history_backfill_days", 400)),
+            news=NewsClient(min_interval=interval, max_bytes=int(news_cfg.get("max_bytes", 2_000_000))), news_cfg=news_cfg,
         )
         scheduler = build_scheduler(jobs, calendar, market_cfg)
         scheduler.start()
@@ -94,6 +98,7 @@ def create_app() -> FastAPI:
     app.include_router(holdings_router)
     app.include_router(analytics_router)
     app.include_router(briefing_router)
+    app.include_router(ask_router)
     return app
 
 

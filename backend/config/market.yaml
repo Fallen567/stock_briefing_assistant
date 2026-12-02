@@ -18,3 +18,17 @@ jobs:
   refresh_news_every_minutes: 30
   min_request_interval_seconds: 2     # politeness gap between PSX requests
   history_backfill_days: 400          # on first start: enough for beta (120d), volatility regime (252d)
+
+# News headlines (PLAN 1, phase 7). Fetched only by the refresh_news job, never by a page request.
+# A feed that refuses automated access is left out, not worked around. Mettis Global was tried once at
+# https://mettisglobal.news/feed/ (2026-12-03) and answered 404, so it is not listed.
+news:
+  cache_minutes: 25        # a saved copy of a feed younger than this is reused instead of fetching again
+  max_age_days: 14         # older headlines are ignored
+  keep_days: 45            # saved headlines older than this are deleted
+  max_items_per_feed: 40
+  max_bytes: 2000000
+  feeds:
+    - {name: "Business Recorder", url: "https://www.brecorder.com/feeds/latest-news"}
+    - {name: "Dawn Business", url: "https://www.dawn.com/feeds/business"}
+    - {name: "ProPakistani", url: "https://propakistani.pk/feed/"}

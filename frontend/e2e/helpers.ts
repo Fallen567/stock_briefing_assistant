@@ -12,10 +12,18 @@ export async function emptyPortfolio(request: APIRequestContext) {
  * The first-run intro (a dialog) would block every other test, so it counts as already seen unless a
  * test sets `introSeen: false` with test.use().
  */
-export const test = base.extend<{ clean: void; introSeen: boolean }>({
+export const test = base.extend<{ clean: void; introSeen: boolean; allowConsole: RegExp[] }>({
   introSeen: [true, { option: true }],
+  /** Console messages a test causes ON PURPOSE (a deliberate 500, an unknown symbol's 404). Push to it inside the test. */
+  allowConsole: [
+    async ({ page }, use) => {
+      void page
+      await use([])
+    },
+    { scope: 'test' },
+  ],
   clean: [
-    async ({ page, request, introSeen }, use) => {
+    async ({ page, request, introSeen, allowConsole }, use) => {
       await emptyPortfolio(request)
       if (introSeen) {
         await page.addInitScript(() => {
@@ -30,7 +38,7 @@ export const test = base.extend<{ clean: void; introSeen: boolean }>({
       page.on('console', (m) => {
         // The animation library's development-only notice that reduced motion is on (expected in that test).
         if (m.text().startsWith('You have Reduced Motion enabled')) return
-        if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text())
+        if ((m.type() === 'error' || m.type() === 'warning') && !allowConsole.some((re) => re.test(m.text()))) problems.push(m.text())
       })
       page.on('pageerror', (e) => problems.push(e.message))
       await use()

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { AskProvider } from '@/components/ask/AskProvider'
 import { BriefingProvider } from '@/components/briefing/BriefingProvider'
 import { ToastProvider } from '@/components/Toast'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -8,16 +9,17 @@ import Holdings from '@/pages/Holdings'
 import Home from '@/pages/Home'
 import NotFound from '@/pages/NotFound'
 import Settings from '@/pages/Settings'
-import StockDetail from '@/pages/StockDetail'
 
 // The treemap's chart library is only needed on this page, so it is fetched when the page is first opened.
 const Portfolio = lazy(() => import('@/pages/Portfolio'))
+const StockDetail = lazy(() => import('@/pages/StockDetail'))
 
 export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
         <BriefingProvider>
+        <AskProvider>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
@@ -29,12 +31,20 @@ export default function App() {
                 </Suspense>
               }
             />
-            <Route path="stock/:symbol" element={<StockDetail />} />
+            <Route
+              path="stock/:symbol"
+              element={
+                <Suspense fallback={<Skeleton className="h-96 rounded-card" />}>
+                  <StockDetail />
+                </Suspense>
+              }
+            />
             <Route path="holdings" element={<Holdings />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
+        </AskProvider>
         </BriefingProvider>
       </ToastProvider>
     </BrowserRouter>
