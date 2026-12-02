@@ -69,7 +69,7 @@
   html {
     /* A focused item that scrolls into view stays clear of the sticky header and the bottom Play / Ask bar. */
     scroll-padding-top: 4.5rem;
-    scroll-padding-bottom: 9rem;
+    scroll-padding-bottom: calc(var(--dock-h, 5.5rem) + 4.5rem);
     font-family: var(--font-sans);
     background: var(--background);
     color: var(--foreground);
@@ -154,4 +154,31 @@
 }
 .tile:focus-visible .tile-ring {
   opacity: 1;
+}
+
+/* Briefing player: the speaking bars move ONLY while the voice is really speaking (data-speaking). */
+.speak-bar {
+  height: 25%;
+  transform-origin: bottom;
+}
+.speak-bars[data-speaking="true"] .speak-bar {
+  animation: speak 900ms ease-in-out infinite alternate;
+}
+@keyframes speak {
+  from {
+    height: 20%;
+  }
+  to {
+    height: 100%;
+  }
+}
+/* Reduced motion: no movement at all. A speaking voice still shows taller, varied bars (a still picture). */
+@media (prefers-reduced-motion: reduce) {
+  .speak-bars[data-speaking="true"] .speak-bar {
+    animation: none !important;
+  }
+  .speak-bars[data-speaking="true"] .speak-bar:nth-child(1) { height: 55%; }
+  .speak-bars[data-speaking="true"] .speak-bar:nth-child(2) { height: 100%; }
+  .speak-bars[data-speaking="true"] .speak-bar:nth-child(3) { height: 70%; }
+  .speak-bars[data-speaking="true"] .speak-bar:nth-child(4) { height: 40%; }
 }

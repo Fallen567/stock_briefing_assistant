@@ -1,5 +1,6 @@
 import { Check, CircleAlert, CircleCheck, Keyboard, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
 import { useAppContext } from '@/components/AppShell'
+import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
 import { Button } from '@/components/ui/button'
@@ -74,7 +75,7 @@ export default function Settings() {
                     onClick={() => set(value)}
                     className={cn('justify-start', selected && 'border-accent ring-2 ring-accent')}
                   >
-                    <Icon aria-hidden="true" size={20} />
+                    <Icon aria-hidden="true" size={20} className="shrink-0" />
                     {label}
                     {selected && <Check aria-hidden="true" size={18} className="ml-auto" />}
                   </Button>
@@ -82,6 +83,10 @@ export default function Settings() {
               })}
             </div>
           </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <BriefingSettingsCard />
         </StaggerItem>
 
         <StaggerItem>
@@ -110,7 +115,6 @@ export default function Settings() {
           <Card aria-labelledby="later-title">
             <CardTitle id="later-title">Coming later</CardTitle>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
-              <li>Briefing voice and speaking speed</li>
               <li>How sensitive &ldquo;needs attention&rdquo; is: Low, Normal or High</li>
               <li>High-contrast mode</li>
             </ul>

@@ -79,6 +79,16 @@ ranking:                   # section 4b-D
   max_attention_items: 3
   max_per_stock: 1
 
+briefing:                  # Phase 6: the spoken briefing (PLAN 5d)
+  words_per_minute: 150    # speaking speed used for the "about N seconds" estimate
+  word_budget:             # most words each length may use. Lower-priority sentences are left out, never padded
+    short: 85              # about 30 seconds
+    standard: 225          # about 90 seconds (60-90 s when there is plenty to say)
+    detailed: 450
+  attention_items: {short: 1, standard: 2, detailed: 3}   # how many "needs attention" lines are read out
+  notices_detailed: 3      # recent PSX notices read out in the detailed briefing
+  stale_open_minutes: 20   # while the market is open, prices older than this are called out as possibly out of date
+
 # Words that must NEVER appear in generated text (a unit test scans every template). Section 4b-E.
 banned_words:
   - buy

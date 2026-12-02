@@ -53,6 +53,17 @@ def _drivers(items: list[dict]) -> str:
     return ", ".join(parts[:-1]) + (" and " if len(parts) > 1 else "") + parts[-1] if parts else ""
 
 
+def _age(minutes: float) -> str:  # "1 minute", "12 minutes", "3 hours", "2 days"
+    m = int(minutes)
+    if m < 60:
+        return f"{max(m, 1)} minute{'s' if m != 1 else ''}"
+    if m < 48 * 60:
+        h = round(m / 60)
+        return f"{h} hour{'s' if h != 1 else ''}"
+    d = round(m / 1440)
+    return f"{d} days"
+
+
 def _pts(v: float) -> str:
     return f"{_sign(v)}{abs(v):,.1f} points"
 
@@ -72,6 +83,8 @@ FORMATS = {
     "pe": lambda v: f"{v:.1f}",
     "date": _date,
     "drivers": _drivers,
+    "age": lambda m: _age(m),
+    "time": lambda v: str(v),
 }
 
 
@@ -134,6 +147,25 @@ TEMPLATES: dict[str, str] = {
     "dividend_inline": "{symbol}'s dividend yield of {yield:yld} a year, against a median of {median:yld} for {peers:n0} other dividend-paying companies in the {sector} sector, is not far enough from it to stand out.",
     "attribution_sector": "{symbol} moved {stock_pct:pct} {when}. About {market_pct:pct} of that matches the market's move, {sector_pct:pct} comes from its sector ({sector}), and {specific_pct:pct} is specific to the company.",
     "attribution_market": "{symbol} moved {stock_pct:pct} {when}. About {market_pct:pct} of that matches the market's move and {specific_pct:pct} is specific to the company. There are too few other companies in its sector ({sector}) to estimate a sector effect.",
+    # briefing (Phase 6): data age, honest "not available" lines, closing
+    "briefing_open": "The market is open. Prices were last updated {age:age} ago, at {time:time} PKT.",
+    "briefing_closed": "The market is closed. Prices were last checked at {time:time} PKT on {saved:date}.",
+    "briefing_stale_open": "These prices are older than expected while the market is open, so they may have changed since.",
+    "briefing_stale_close": "These prices were saved before the last close, so they may differ from the final closing prices.",
+    "briefing_no_prices": "No prices have been saved yet, so there is little to report.",
+    "briefing_market_none": "No KSE-100 prices are saved yet, so there is no market summary.",
+    "briefing_no_holdings": "You have not added any holdings yet, so there is no portfolio to report. You can add some on the Holdings page.",
+    "briefing_holdings_unpriced": "None of your holdings has a saved price yet, so there are no portfolio figures.",
+    "briefing_missing_prices": "{count:n0} of your {total:n0} holding entries have no saved price yet, and are left out of these figures.",
+    "holding_top_gainer": "{symbol} was the biggest riser among your stocks {when}: {change_pct:pct}.",
+    "holding_top_loser": "{symbol} was the biggest faller among your stocks {when}: {change_pct:pct}.",
+    "attention_none": "The checks that are running found nothing unusual in your holdings {when}.",
+    "attention_more_one": "One more item is listed on the Home screen.",
+    "attention_more_many": "{count:n0} more items are listed on the Home screen.",
+    "checks_off_note": "Some checks that compare today with past days are switched off, so a quiet day here does not rule those out.",
+    "closing_line": "That is everything in this briefing. The details are on the Portfolio page whenever you want them.",
+    "closing_short": "That is everything in this briefing.",
+    "disclaimer": "Information only, not investment advice.",
     # honest "not yet" notes (checks that compare today with the past)
     "history_market": "How big today's index move is, its recent trend and how jumpy the market has been all compare today with past days, so they stay switched off. {reason}",
     "history_portfolio": "Unusual-day checks, how your holdings move together and how strongly your portfolio follows the market all compare today with past days, so they stay switched off. {reason}",

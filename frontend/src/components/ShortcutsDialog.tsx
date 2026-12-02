@@ -1,7 +1,7 @@
 import { Dialog } from '@/components/ui/dialog'
 
 const SHORTCUTS: { keys: string[]; does: string }[] = [
-  { keys: ['B'], does: 'Play the briefing' },
+  { keys: ['B'], does: 'Play or pause the briefing' },
   { keys: ['A'], does: 'Ask a question' },
   { keys: ['/'], does: 'Search for a company to add' },
   { keys: ['G', 'H'], does: 'Go to Home' },
@@ -9,7 +9,7 @@ const SHORTCUTS: { keys: string[]; does: string }[] = [
   { keys: ['G', 'O'], does: 'Go to Holdings' },
   { keys: ['G', 'S'], does: 'Go to Settings' },
   { keys: ['?'], does: 'Show this list' },
-  { keys: ['Esc'], does: 'Close a window' },
+  { keys: ['Esc'], does: 'Close a window, or stop the briefing from its player' },
 ]
 
 export function ShortcutsDialog({ open, onOpenChange, enabled }: { open: boolean; onOpenChange: (open: boolean) => void; enabled: boolean }) {

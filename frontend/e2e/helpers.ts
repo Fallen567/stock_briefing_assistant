@@ -7,11 +7,25 @@ export async function emptyPortfolio(request: APIRequestContext) {
   for (const lot of holdings) await request.delete(`${API}/api/holdings/${lot.id}`)
 }
 
-/** Every test starts with no holdings and fails if the browser console shows an error or warning. */
-export const test = base.extend<{ clean: void }>({
+/**
+ * Every test starts with no holdings and fails if the browser console shows an error or warning.
+ * The first-run intro (a dialog) would block every other test, so it counts as already seen unless a
+ * test sets `introSeen: false` with test.use().
+ */
+export const test = base.extend<{ clean: void; introSeen: boolean }>({
+  introSeen: [true, { option: true }],
   clean: [
-    async ({ page, request }, use) => {
+    async ({ page, request, introSeen }, use) => {
       await emptyPortfolio(request)
+      if (introSeen) {
+        await page.addInitScript(() => {
+          try {
+            localStorage.setItem('intro.done', '1')
+          } catch {
+            /* storage blocked: the intro then shows, which is the app's own fallback */
+          }
+        })
+      }
       const problems: string[] = []
       page.on('console', (m) => {
         // The animation library's development-only notice that reduced motion is on (expected in that test).

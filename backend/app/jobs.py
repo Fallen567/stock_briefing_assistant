@@ -22,7 +22,7 @@ from .data.base import HistoryProvider
 from .data.psx_portal import PsxPortalClient
 from .db import connect, init_db, utc_now
 from .market_hours import MarketCalendar
-from .services import analytics, insights
+from .services import analytics, briefing as briefing_svc, insights
 from .settings import load_insights_config
 
 log = logging.getLogger(__name__)
@@ -201,9 +201,18 @@ class Jobs:
         n = analytics.save_analytics_snapshot(conn, today, atts)
         return f"{msg}; analytics: {len(report['needs_attention']['items'])} needing attention, {n} move splits saved"
 
+    def _store_briefing(self, conn: sqlite3.Connection) -> str:
+        """Build today's standard briefing from what is saved and keep it (table `briefing`)."""
+        try:
+            brief = briefing_svc.build_and_store(conn, load_insights_config(), self.calendar)
+        except Exception as exc:  # a briefing problem must not hide that prices were saved
+            log.exception("briefing failed")
+            return f"briefing FAILED: {exc}"
+        return f"briefing stored ({len(brief['sentences'])} sentences, about {brief['estimated_seconds']} s)"
+
     def after_close(self) -> bool:
         """~30 min after the session ends: refresh everything once more, save our own closes, work out
-        the day's insights. Briefing generation arrives in Phase 6."""
+        the day's insights, then store the standard briefing."""
 
         def work(conn: sqlite3.Connection) -> tuple[bool, str]:
             parts, failed = [], []
@@ -228,7 +237,9 @@ class Jobs:
                 parts.append("closes not saved: today's prices were not refreshed")
             else:
                 parts.append(self._save_closes_and_analyse(conn))
-            parts.append("briefing: not built yet (Phase 6)")
+            parts.append(self._store_briefing(conn))
+            if parts[-1].startswith("briefing FAILED"):
+                failed.append("briefing")
             return self._result("; ".join(parts), failed)
 
         return self._run("after_close", work)
@@ -252,7 +263,11 @@ class Jobs:
             conn.close()
         if done:
             return None
-        return self._run("catch_up_closes", lambda c: (True, self._save_closes_and_analyse(c, day)))
+        def work(c: sqlite3.Connection) -> tuple[bool, str]:
+            msg = self._save_closes_and_analyse(c, day)
+            return True, f"{msg}; {self._store_briefing(c)}"
+
+        return self._run("catch_up_closes", work)
 
     def startup(self) -> None:
         """Runs once when the app starts: get something on screen, then fill in history and profiles."""

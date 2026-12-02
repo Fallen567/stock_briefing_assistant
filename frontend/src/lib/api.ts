@@ -212,6 +212,37 @@ export interface Since {
   change_pct: number | null
 }
 
+export interface BriefingSentence {
+  id: string
+  section: 'market' | 'portfolio' | 'attention'
+  /** Shown on screen. */
+  text: string
+  /** Read aloud: same numbers, spelled out ("up 0.35 percent", "K S E 100"). */
+  speech: string
+  key: string
+}
+export interface BriefingSection {
+  id: BriefingSentence['section']
+  title: string
+  /** Index of the section's first sentence, and how many it has. */
+  first: number
+  count: number
+}
+export interface Briefing {
+  date: string
+  length: 'short' | 'standard' | 'detailed'
+  generated_at: string
+  session_date: string | null
+  data: { state: 'none' | 'live' | 'closed'; as_of: string | null; as_of_pkt: string | null; age_minutes: number | null; market_open: boolean; stale: boolean }
+  checks_off: boolean
+  sections: BriefingSection[]
+  sentences: BriefingSentence[]
+  word_count: number
+  estimated_seconds: number
+  disclaimer: string
+  source: 'stored' | 'built'
+}
+
 export class ApiError extends Error {
   /** Per-field messages from the backend, for showing next to form inputs. */
   fields: Record<string, string>
@@ -262,6 +293,8 @@ export const getHistory = (symbols: string[], days = 30, signal?: AbortSignal) =
     `/api/history?symbols=${encodeURIComponent(symbols.join(','))}&days=${days}`, { signal })
 export const getSince = (previousValue: number, previousCost: number, signal?: AbortSignal) =>
   request<Since>(`/api/overview/since?previous_value=${previousValue}&previous_cost=${previousCost}`, { signal })
+export const getBriefing = (length: Briefing['length'], signal?: AbortSignal) =>
+  request<Briefing>(`/api/briefing/today?length=${length}`, { signal })
 export const getHealth = (signal?: AbortSignal) => request<Health>('/health', { signal })
 export const getHoldings = () => request<Portfolio>('/api/holdings')
 export const searchSymbols = (q: string, signal?: AbortSignal) =>

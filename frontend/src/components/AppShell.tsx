@@ -3,6 +3,7 @@ import { motion, MotionConfig, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
+import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { Disclaimer } from '@/components/Disclaimer'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { StatusBar } from '@/components/StatusBar'
@@ -157,7 +158,7 @@ export function AppShell() {
           <StatusBar state={state} />
         </header>
         {/* Bottom padding keeps the last card clear of the dock + tab bar. */}
-        <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-48 pt-6 outline-none md:px-8 md:pb-40">
+        <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pt-6 outline-none md:px-8 pb-[calc(var(--dock-h,5.5rem)+6rem)] md:pb-[calc(var(--dock-h,5.5rem)+3rem)]">
           <ConnectionNotice state={state} retry={retry} />
           {/* Page change: 200 ms fade and 8 px rise (Norman: feedback, you can see where you went). */}
           <motion.div
@@ -173,6 +174,7 @@ export function AppShell() {
         <ActionDock />
         <TabBar />
         <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} enabled={enabled} />
+        <FirstRunIntro theme={theme} />
       </div>
     </MotionConfig>
   )

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { BriefingProvider } from '@/components/briefing/BriefingProvider'
 import { ToastProvider } from '@/components/Toast'
 import { Skeleton } from '@/components/ui/skeleton'
 import Holdings from '@/pages/Holdings'
@@ -16,6 +17,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <BriefingProvider>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
@@ -33,6 +35,7 @@ export default function App() {
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
+        </BriefingProvider>
       </ToastProvider>
     </BrowserRouter>
   )
