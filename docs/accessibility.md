@@ -11,7 +11,6 @@ Commands (from `frontend/`):
 | `npm run e2e:a11y` | axe-core on every screen and state, plus the keyboard-only tests. Starts its own servers on a throw-away database. |
 | `npx playwright test e2e/reflow.spec.ts` | Reflow at 320 px and 200% zoom, clipped text at 130% on a phone, 44 px targets. |
 | `npm run lighthouse` | Lighthouse on a production build (own ports 8020 and 5190, own database), 5 runs per page, medians. `-- --runs 3`, `-- --pages home`, `-- --form mobile`, `-- --first-run` change it. |
-| `node e2e/a11y-report/summarize.mjs` | Prints the axe results saved by the last run (`e2e/a11y-report/axe-*.json`). |
 
 ## 1. Automated: axe-core (`e2e/a11y.spec.ts`, `e2e/a11y.long.spec.ts`)
 
