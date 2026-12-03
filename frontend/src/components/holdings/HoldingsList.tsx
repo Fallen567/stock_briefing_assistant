@@ -26,7 +26,7 @@ function Company({ lot }: { lot: Lot }) {
           {lot.symbol}
           {lot.is_sample && <Badge className="px-2 py-0">Sample</Badge>}
         </span>
-        <span className="block truncate text-xs text-muted">{lot.name}</span>
+        <span className="block break-words text-xs text-muted sm:truncate">{lot.name}</span>
       </span>
       <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
     </Link>

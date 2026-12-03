@@ -479,6 +479,10 @@ async function request<T>(
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
+    // A device with no connection is a different problem from a stopped service: say which one it is.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ApiError('Could not reach the data service because this device is offline. Connect to the internet, then try again.')
+    }
     throw new ApiError('Could not reach the data service. Check that it is running, then try again.')
   }
   if (!res.ok) {

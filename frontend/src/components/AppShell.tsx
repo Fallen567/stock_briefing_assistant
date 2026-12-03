@@ -1,7 +1,7 @@
 import { ChartPie, House, Keyboard, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
 import { AskSheet } from '@/components/ask/AskSheet'
@@ -9,6 +9,9 @@ import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Disclaimer } from '@/components/Disclaimer'
 import { PwaNotices } from '@/components/PwaNotices'
+import { RouteAnnouncer } from '@/components/RouteAnnouncer'
+import { StudyBar } from '@/components/study/StudyBar'
+import { StudyLogger } from '@/components/study/StudyLogger'
 import { ShortcutsDialog } from '@/components/ShortcutsDialog'
 import { StatusBar } from '@/components/StatusBar'
 import { Button } from '@/components/ui/button'
@@ -133,6 +136,23 @@ export function AppShell() {
   const reduced = useReducedMotion()
   const { settings } = useAppSettings()
   const online = useOnline()
+  const header = useRef<HTMLElement>(null)
+
+  // Publish the sticky header's real height so a focused item that scrolls into view is never hidden under it
+  // (WCAG 2.4.11 Focus Not Obscured); the study bar can make the header taller.
+  useEffect(() => {
+    const el = header.current
+    if (!el) return
+    const root = document.documentElement
+    const publish = () => root.style.setProperty('--header-h', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    publish()
+    const ro = new ResizeObserver(publish)
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.style.removeProperty('--header-h')
+    }
+  }, [])
 
   const bindings = useMemo(
     () => ({
@@ -177,7 +197,8 @@ export function AppShell() {
           Skip to main content
         </a>
         <SideNav showHelp={() => setHelpOpen(true)} />
-        <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-background/85 px-4 py-2 backdrop-blur md:justify-end md:px-8">
+        <header ref={header} className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
+          <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 md:justify-end md:px-8">
           <span className="text-base font-bold tracking-tight md:hidden">PSX Briefing</span>
           {/* On a phone the status drops to its own line, so Search sits beside the title instead of under it. */}
           <div className="order-last w-full md:order-none md:w-auto">
@@ -188,6 +209,8 @@ export function AppShell() {
             Search
             {enabled && <kbd aria-hidden="true" className="hidden rounded-md border border-border px-1.5 text-xs text-muted sm:inline">Ctrl K</kbd>}
           </Button>
+          </div>
+          <StudyBar />
         </header>
         {/* Bottom padding keeps the last card clear of the dock + tab bar. */}
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pt-6 outline-none md:px-8 pb-[calc(var(--dock-h,5.5rem)+6rem)] md:pb-[calc(var(--dock-h,5.5rem)+3rem)]">
@@ -195,7 +218,10 @@ export function AppShell() {
           {/* Offline has its own notice (above): "start the data service" would be the wrong advice then. */}
           {online && <ConnectionNotice state={state} retry={retry} />}
           {/* Page change: 200 ms fade and 8 px rise (Norman: feedback, you can see where you went). */}
+          {/* min-h-dvh: the page area is always at least one screen tall, so the disclaimer below it starts off screen. When a lazy page or
+              its data arrives and the content grows, nothing visible gets pushed (no layout shift), and short pages still end at the fold. */}
           <motion.div
+            className="min-h-dvh"
             key={pathname}
             initial={reduced ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -207,6 +233,8 @@ export function AppShell() {
         </main>
         <ActionDock />
         <TabBar />
+        <RouteAnnouncer />
+        <StudyLogger />
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onPlay={play} onShowShortcuts={() => setHelpOpen(true)} />
         <AskSheet />
         <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} enabled={enabled} />

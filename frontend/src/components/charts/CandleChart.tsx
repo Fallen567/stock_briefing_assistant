@@ -11,7 +11,7 @@ import { niceTicks, nearestIndex, stepIndex, xAt, type Box, type StepKey } from 
 const STEP_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'])
 function Table({ symbol, candles }: { symbol: string; candles: Candle[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${symbol} daily prices table`}>
       <table className="num w-full text-xs sm:text-sm">
         <caption className="sr-only">{symbol} daily open, high, low and close prices saved by the app</caption>
         <thead>

@@ -13,7 +13,7 @@ const pct = (v: number, signed = false) => (signed && Math.abs(v) >= 0.005 ? `${
 function Table({ s }: { s: Scatter }) {
   const rows = [...s.points, ...(s.benchmark ? [s.benchmark] : [])]
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={"Swing and change table"}>
       <table className="num w-full text-sm">
         <caption className="sr-only">Typical daily swing and change over the period for each holding</caption>
         <thead>

@@ -409,7 +409,7 @@ describe('KMI-30 badge', () => {
     render(<Kmi30Badge member explain />)
     expect(screen.getByTestId('kmi30-badge')).toHaveTextContent('KMI-30 index member')
     expect(screen.queryByText(/Shariah.compliant|halal/i)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'What KMI-30 index member means' }))
+    await userEvent.click(screen.getByRole('button', { name: 'What this means: What KMI-30 index member means' }))
     const pop = await screen.findByText(/not a religious ruling/)
     expect(pop).toHaveTextContent('listed as a member of that index')
     expect(pop).toHaveTextContent('nothing is claimed about it either way')

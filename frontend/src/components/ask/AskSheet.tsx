@@ -13,6 +13,7 @@ import { formatDay } from '@/lib/format'
 import { parseNavigation } from '@/lib/nav'
 import { safeHttpUrl } from '@/lib/url'
 import { sonifier } from '@/lib/sonify'
+import { logStudyEvent } from '@/lib/study'
 import { browserVoiceDeps, VoiceInput, voiceSupported, type VoiceDeps } from '@/lib/voiceInput'
 import { cn } from '@/lib/utils'
 
@@ -162,6 +163,8 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
     (raw: string, source: Source, symbol?: string) => {
       const q = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_QUESTION)
       if (!q) return
+      // Study mode (only while a session runs): that a question was asked and how. Never its text.
+      if (source !== 'chip') logStudyEvent('ask_submit', source === 'voice' ? 'ask-voice' : 'ask-typed', source === 'voice' ? 'voice' : 'keyboard')
       speaker.stop()
       controller.current?.abort()
       const mine = ++request.current

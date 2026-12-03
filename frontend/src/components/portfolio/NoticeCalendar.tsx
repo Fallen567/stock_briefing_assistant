@@ -18,7 +18,7 @@ function NoticeLine({ n }: { n: CalendarNotice }) {
     <li className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 basis-64">
         <p className="text-sm">
-          <Link to={`/stock/${n.symbol}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-2">{n.symbol}</Link>{' '}
+          <Link to={`/stock/${n.symbol}`} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold underline underline-offset-2">{n.symbol}</Link>{' '}
           <span className="rounded-md border border-border px-1.5 py-0.5 text-xs font-medium">{NOTICE_LABELS[n.label]}</span>
         </p>
         <p className="mt-1 text-sm text-muted">{n.title}</p>
@@ -81,7 +81,9 @@ function Grid({ month, items, onPick, picked }: { month: string; items: Calendar
           <div key={week[0].date} role="row" className="contents">
             {week.map((c) => {
               const count = c.notices.length
-              const label = `${formatDay(c.date)}: ${count === 0 ? 'no notices published' : `${count} notice${count === 1 ? '' : 's'} published: ${c.notices.map((n) => n.symbol).join(', ')}`}`
+              // WCAG 2.5.3: the name starts with the words drawn in the cell (day number, count, symbols), then the full sentence.
+              const shown = count > 0 ? `${c.day} ${count} notice${count === 1 ? '' : 's'} ${c.notices.slice(0, 2).map((n) => n.symbol).join(' ')}, ` : `${c.day}, `
+              const label = `${shown}${formatDay(c.date)}: ${count === 0 ? 'no notices published' : `${count} notice${count === 1 ? '' : 's'} published: ${c.notices.map((n) => n.symbol).join(', ')}`}`
               return (
                 <div key={c.date} role="gridcell" aria-selected={picked === c.date || undefined}>
                   {c.inMonth ? (
@@ -107,10 +109,10 @@ function Grid({ month, items, onPick, picked }: { month: string; items: Calendar
                         picked === c.date && 'border-accent ring-2 ring-accent',
                       )}
                     >
-                      <span className="num text-xs font-semibold">{c.day}</span>
+                      <span className="num text-xs font-semibold">{c.day}</span>{' '}
                       {count > 0 && (
                         <span className="mt-auto text-[11px] font-semibold leading-tight">
-                          {count} notice{count === 1 ? '' : 's'}
+                          {count} notice{count === 1 ? '' : 's'}{' '}
                           <span className="block truncate font-medium text-muted">{c.notices.slice(0, 2).map((n) => n.symbol).join(' ')}</span>
                         </span>
                       )}
@@ -151,9 +153,9 @@ export function NoticeCalendar() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle id="cal-title">Notices from PSX</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
             <Button size="icon" aria-label="Previous month" onClick={() => { setMonth(shiftMonth(month, -1)); setPicked(null) }}><ChevronLeft aria-hidden="true" size={20} /></Button>
-            <h2 className="min-w-28 text-center text-base font-semibold" aria-live="polite" data-testid="cal-month">{monthTitle(month)}</h2>
+            <h2 className="min-w-0 text-center text-base font-semibold sm:min-w-28" aria-live="polite" data-testid="cal-month">{monthTitle(month)}</h2>
             <Button size="icon" aria-label="Next month" onClick={() => { setMonth(shiftMonth(month, 1)); setPicked(null) }}><ChevronRight aria-hidden="true" size={20} /></Button>
             </div>
             <Button size="md" onClick={() => { setMonth(currentMonth()); setPicked(null) }}>This month</Button>

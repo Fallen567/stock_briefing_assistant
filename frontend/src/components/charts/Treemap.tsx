@@ -113,7 +113,8 @@ function Chart({ items }: { items: TreeInput[] }) {
                     className="tile cursor-pointer"
                     role="link"
                     tabIndex={t.symbol === stop ? 0 : -1}
-                    aria-label={`${t.symbol}, ${t.name}`}
+                    // WCAG 2.5.3: the name starts with exactly the words drawn on the tile (symbol, then the move), then the company name.
+                    aria-label={`${plan.pct ? `${t.symbol} ${dayLabel(t.change_pct)}` : t.symbol}, ${t.name}`}
                     aria-describedby={active === t.symbol ? tipId : undefined}
                     data-tile=""
                     data-symbol={t.symbol}
@@ -158,7 +159,7 @@ function Chart({ items }: { items: TreeInput[] }) {
             }}
           >
             <p className="num text-base font-bold">{activeTile.symbol}</p>
-            <p className="truncate text-xs text-muted">{activeTile.name}</p>
+            <p className="break-words text-xs text-muted sm:truncate">{activeTile.name}</p>
             <dl className="num mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
               <dt className="text-muted">Value</dt>
               <dd className="text-right font-semibold">{formatRs(activeTile.value, { compact: false })}</dd>
@@ -182,7 +183,7 @@ function Chart({ items }: { items: TreeInput[] }) {
 /** Sector -> stock treemap with a table twin. Keyboard: Tab enters, arrows move, Enter opens the stock. */
 export function Treemap({ items }: { items: TreeInput[] }) {
   const table = (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={"Your stocks by sector table"}>
       <table className="num w-full text-sm" data-testid="treemap-table">
         <caption className="sr-only">Your stocks by sector, with value, share of portfolio and today&rsquo;s move</caption>
         <thead>

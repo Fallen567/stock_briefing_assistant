@@ -92,7 +92,7 @@ function Header({ stock }: { stock: StockView }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-full">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 id="stock-title" className="num text-3xl font-bold tracking-tight sm:text-4xl">{stock.symbol}</h1>
+            <h1 id="stock-title" tabIndex={-1} className="num outline-none text-3xl font-bold tracking-tight sm:text-4xl">{stock.symbol}</h1>
             {stock.sector && <Badge>{stock.sector}</Badge>}
             {stock.in_kse100 && <Badge>KSE-100 member</Badge>}
             <Kmi30Badge member={stock.shariah_compliant} explain />
@@ -153,6 +153,8 @@ export default function StockDetail() {
     return (
       <>
         {back}
+        {/* Every final state has a page heading (screen reader headings list, route focus); the loading state is brief and has none. */}
+        {stock.error && <h1 tabIndex={-1} className="sr-only">{`Stock ${sym.slice(0, 12)}`}</h1>}
         {!stock.error ? (
           <Loading />
         ) : code === 'unknown_symbol' ? (
@@ -272,7 +274,7 @@ export default function StockDetail() {
                 {notes.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-x-2 gap-y-0 py-2 first:pt-0">
                     <span className="min-w-0 flex-1 basis-64 text-sm">{i.text}</span>
-                    <InfoPopover ariaLabel={`How we know: ${i.category.replace(/_/g, ' ')}`}>
+                    <InfoPopover ariaLabel={i.category.replace(/_/g, ' ')}>
                       <p>{i.how_we_know}</p>
                     </InfoPopover>
                   </li>

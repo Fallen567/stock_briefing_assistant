@@ -34,6 +34,16 @@ cd frontend && npm run e2e
 own servers (ports 8010 and 5183) on a throw-away database built from saved PSX pages, so it never
 contacts PSX or touches your data. First time on a new computer: `npx playwright install chromium`.
 
+### Accessibility and evaluation (Phase 9)
+```
+cd frontend
+npm run e2e:a11y        # axe-core on every screen and state, keyboard-only, reflow, target-size and study-mode tests (starts its own servers)
+npm run lighthouse      # Lighthouse on a production build (own ports 8020/5190 and database), 5 runs, medians; add -- --runs 3
+```
+`npm run lighthouse` never touches your data or PSX. Results are written to `frontend/lighthouse-report/` and
+`frontend/e2e/a11y-report/` (not committed). Study mode (a usability-study tool) is opened from Settings; see `docs/accessibility.md`,
+`docs/demo.md` and `docs/design-rationale.md`.
+
 ## Layout
 - `backend/app/data/`: PSX fetching, HTML parsing, price-history cleaning (no database)
 - `backend/app/`: SQLite schema + storage + cache, scheduler jobs, `/health`, FastAPI app

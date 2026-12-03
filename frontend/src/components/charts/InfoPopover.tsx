@@ -23,7 +23,8 @@ export function InfoPopover({
   return (
     <Popover.Root>
       <Popover.Trigger
-        aria-label={ariaLabel}
+        // WCAG 2.5.3 (label in name): the spoken name starts with the words that are shown on the button.
+        aria-label={ariaLabel ? `${label}: ${ariaLabel}` : undefined}
         className={cn(
           'inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-muted hover:text-foreground',
           className,
@@ -34,6 +35,7 @@ export function InfoPopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          aria-label={ariaLabel ?? label}
           sideOffset={6}
           collisionPadding={12}
           className="popover-content z-50 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-border bg-surface p-4 text-sm leading-relaxed shadow-card"

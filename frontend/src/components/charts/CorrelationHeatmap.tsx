@@ -25,7 +25,7 @@ function Key({ mode }: { mode: 'light' | 'dark' }) {
 function Table({ heat }: { heat: Heat }) {
   const rows = heat.matrix.flatMap((r, i) => r.filter((_, j) => j > i))
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={"Correlation table"}>
       <table className="num w-full text-sm">
         <caption className="sr-only">Correlation between each pair of holdings, from saved daily changes</caption>
         <thead>

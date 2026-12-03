@@ -48,7 +48,7 @@ export const test = base.extend<{ clean: void; introSeen: boolean; allowConsole:
   ],
 })
 
-export async function expectNoSidewaysScroll(page: Page) {
+export async function expectNoSidewaysScroll(page: Page, where = '') {
   const { extra, wide } = await page.evaluate(() => ({
     extra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     // Which elements poke out (ignoring ones inside a deliberate horizontal scroller), to make a failure easy to fix.
@@ -57,7 +57,7 @@ export async function expectNoSidewaysScroll(page: Page) {
       .slice(0, 4)
       .map((el) => `${el.tagName}.${(el.getAttribute('class') ?? '').slice(0, 50)} right=${Math.round(el.getBoundingClientRect().right)}`),
   }))
-  expect(extra, `page is wider than the screen: ${wide.join(' | ')}`).toBeLessThanOrEqual(0)
+  expect(extra, `${where} page is wider than the screen: ${wide.join(' | ')}`).toBeLessThanOrEqual(0)
 }
 
 export { expect }

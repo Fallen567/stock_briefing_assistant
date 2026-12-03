@@ -121,7 +121,7 @@ export default function Portfolio() {
           </EmptyState>
         </Card>
       ) : (
-        <Stagger className={cn('grid gap-4', report.refreshing && 'opacity-70 transition-opacity')}>
+        <Stagger className={cn('grid gap-4', report.refreshing && '[&_svg]:opacity-60')}>
           {portfolioInsights.length > 0 && (
             <StaggerItem>
               <Card aria-labelledby="facts-title">

@@ -33,10 +33,19 @@ export function PwaNotices() {
           <h2 className="flex items-center gap-2 font-semibold">
             <RefreshCw aria-hidden="true" size={20} /> A new version is ready
           </h2>
-          <p className="mt-1 text-sm text-muted">Reloading takes a moment. It will not interrupt anything until you choose it.</p>
-          <Button className="mt-3" variant="primary" onClick={applyUpdate}>
-            Reload to update
-          </Button>
+          {online ? (
+            <>
+              <p className="mt-1 text-sm text-muted">Reloading takes a moment. It will not interrupt anything until you choose it.</p>
+              <Button className="mt-3" variant="primary" onClick={applyUpdate}>
+                Reload to update
+              </Button>
+            </>
+          ) : (
+            // Offline there is nothing to fetch and a reload would only show the offline page: offer it again when back online.
+            <p className="mt-1 text-sm text-muted" data-testid="update-offline">
+              The update will be offered here as soon as this device is back online.
+            </p>
+          )}
         </Card>
       )}
     </div>

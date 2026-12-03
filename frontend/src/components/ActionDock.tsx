@@ -38,19 +38,22 @@ export function ActionDock() {
   const Icon = status === 'playing' || status === 'starting' ? Pause : status === 'ended' || status === 'error' ? RotateCcw : status === 'loading' ? Loader2 : Play
 
   return (
-    <div className="fixed inset-x-0 bottom-16 z-30 px-3 pb-3 md:bottom-0 md:left-60 md:px-6">
+    <div role="region" aria-label="Main actions" className="fixed inset-x-0 bottom-16 z-30 px-3 pb-3 md:bottom-0 md:left-60 md:px-6">
       <div ref={card} className="mx-auto max-w-3xl rounded-2xl border border-border bg-surface p-2 shadow-card">
         <BriefingPanel />
-        <div className="flex gap-3">
-          <Button id={PLAY_BUTTON_ID} variant="primary" size="xl" className="flex-1" onClick={play} aria-busy={status === 'loading'}>
+        {/* Wraps instead of overflowing at 320 px with large text. */}
+        <div className="flex flex-wrap gap-3">
+          <Button id={PLAY_BUTTON_ID} variant="primary" size="xl" className="flex-1 basis-32" onClick={play} aria-busy={status === 'loading'}>
             <Icon aria-hidden="true" size={20} fill={Icon === Play || Icon === Pause ? 'currentColor' : 'none'} className={status === 'loading' ? 'animate-spin' : undefined} />
             {label}
           </Button>
-          <Button size="xl" onClick={ask}>
+          <Button size="xl" className="flex-1 basis-24 sm:flex-none" onClick={ask}>
             <Mic aria-hidden="true" size={20} />
             Ask
           </Button>
         </div>
+        {/* Hard rule (CLAUDE.md): the disclaimer stays visible. The full wording is at the end of each page, which may be off screen. */}
+        <p className="mt-1.5 text-center text-xs text-muted" data-testid="dock-disclaimer">Information only, not investment advice</p>
       </div>
     </div>
   )

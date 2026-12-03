@@ -74,7 +74,7 @@ function Name({ p }: { p: Position }) {
     <Link to={`/stock/${p.symbol}`} className="group flex min-h-11 min-w-0 items-center gap-1 rounded-lg">
       <span className="min-w-0">
         <span className="block font-bold group-hover:underline">{p.symbol}</span>
-        <span className="block truncate text-xs text-muted">{p.name}</span>
+        <span className="block break-words text-xs text-muted sm:truncate">{p.name}</span>
       </span>
       <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-muted" />
     </Link>
@@ -89,7 +89,7 @@ export function StockTable({ positions, series, insights }: Props) {
 
   return (
     <>
-      <div className="mb-3 flex items-center gap-2 xl:hidden">
+      <div className="mb-3 flex flex-wrap items-center gap-2 xl:hidden">
         <label htmlFor="sort-by" className="text-sm font-medium">
           Sort by
         </label>
@@ -160,7 +160,7 @@ export function StockTable({ positions, series, insights }: Props) {
         </table>
       </Card>
 
-      <ul aria-label="Your stocks" className="grid gap-3 lg:grid-cols-2 xl:hidden">
+      <ul aria-label="Your stocks" className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:hidden">
         {rows.map((p) => (
           <li key={p.symbol} className="rounded-card border border-border bg-surface p-4 shadow-card">
             <Name p={p} />

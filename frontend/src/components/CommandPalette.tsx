@@ -26,12 +26,24 @@ interface Props {
  * keys move a highlight (aria-activedescendant), Enter runs it, Esc closes. Hovering never runs anything.
  */
 export function CommandPalette({ open, onOpenChange, onPlay, onShowShortcuts }: Props) {
+  const opener = useRef<HTMLElement | null>(null)
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
         <Radix.Overlay className="dialog-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px]" />
         <Radix.Content
           aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement as HTMLElement | null
+          }}
+          onCloseAutoFocus={(e) => {
+            // Give focus back to what opened the palette (or the page content when a shortcut did), unless a
+            // command already moved it somewhere else (the new page's heading).
+            e.preventDefault()
+            const from = opener.current
+            const back = from?.isConnected && from !== document.body ? from : document.getElementById('main')
+            if (document.activeElement === document.body || document.activeElement === null) back?.focus({ preventScroll: true })
+          }}
           className="dialog-content fixed left-1/2 top-[max(1rem,8vh)] z-50 w-[min(36rem,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-surface shadow-card"
         >
           <Radix.Title className="sr-only">Search pages, actions and stocks</Radix.Title>
@@ -173,7 +185,7 @@ function PaletteBody({ onOpenChange, onPlay, onShowShortcuts }: Omit<Props, 'ope
                         className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm', i === active ? 'bg-surface-muted ring-1 ring-border' : 'hover:bg-surface-muted')}
                       >
                         <Icon aria-hidden="true" size={18} className="shrink-0 text-muted" />
-                        <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
+                        <span className="min-w-0 flex-1 break-words font-medium sm:truncate">{item.label}</span>
                         {item.hint && <span className="hidden text-xs text-muted sm:inline">{item.hint}</span>}
                         {item.keys && (
                           <span aria-hidden="true" className="flex gap-1">

@@ -126,7 +126,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
   const breadth = market?.insights.find((i) => i.category === 'market_breadth')
 
   return (
-    <Card aria-labelledby="kpi-title" aria-busy={refreshing} className={refreshing ? 'opacity-70 transition-opacity' : 'transition-opacity'}>
+    <Card aria-labelledby="kpi-title" aria-busy={refreshing} className={refreshing ? '[&_svg]:opacity-60' : undefined}>
       {header}
       {marketLine && (
         <p className="mt-3 flex flex-wrap items-center gap-x-1 text-sm" data-testid="market-line">

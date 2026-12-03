@@ -8,26 +8,43 @@
 | 6 Audio briefing | Done, reviewed, pushed |
 | 7 Ask + stock page | Done, reviewed, pushed |
 | 8 Deeper analysis + options | Done, reviewed, pushed |
-| 9 Accessibility + evaluation | In progress |
+| 9 Accessibility + evaluation | Done, reviewed, pushed |
 | 4b History-based rules | Waiting: choose a price-history source (PLAN §9) |
 | 10 3D graphics | Waiting: is OpenGL required? |
 
 ## Packages installed since 2026-12-03
 
-None (Phases 6, 7 and 8 added no packages).
+Both are for testing only; the app does not need them to run. `npm install` in `frontend` installs them.
 
 | Package | Where | Why | Phase |
 |---|---|---|---|
+| `@axe-core/playwright` 4.14.1 | frontend (dev) | Finds accessibility problems | 9 |
+| `lighthouse` 13.7.0 | frontend (dev) | Measures speed and accessibility | 9 |
 
 ## Left for the student
 
 - Choose the price-history source (try the free EODHD key; keep it in `backend/.env`).
 - Decide whether to set up the Windows scheduled task that saves daily closes.
 - Ask the instructor whether OpenGL is required.
+- Run the NVDA screen reader checklist in `docs/accessibility.md`.
+- Run the study with 5 to 8 real people (plan in `docs/design-rationale.md`).
+- Rehearse `docs/demo.md`.
 
 ## Human testing
 
-Start the backend and frontend (see README), then test in **Chrome and Edge**, with sound on.
+Open two terminals in the project folder:
+
+```
+cd backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --port 8000
+```
+```
+cd frontend
+npm install
+npm run dev
+```
+Open http://localhost:5173. If there are no holdings, press **Try a sample portfolio**. Then test in **Chrome and Edge**, with sound on.
 
 ### Phase 6: audio briefing
 1. Clear the site's data and reload. Does the 3-step intro appear? Skip it, then reopen it in Settings.
@@ -64,3 +81,13 @@ Start the backend and frontend (see README), then test in **Chrome and Edge**, w
 8. Press Reset settings. It must ask first, and your holdings must stay.
 9. Offline app: in `frontend` run `npm run build` then `npm run preview -- --port 5173` (stop the dev server first). Open it, reload, then switch to Offline in the browser's developer tools. It should open, say you are offline, and show no prices.
 10. With that build, install the app from the browser menu and open it from its own icon.
+
+### Phase 9: accessibility and user study
+1. Unplug the mouse. Using only the keyboard, add a holding, play the briefing, ask a question and change a setting.
+2. Is "Information only, not investment advice" always visible under the Play and Ask buttons?
+3. Install NVDA (free) and follow the checklist in `docs/accessibility.md`. Write your results in it.
+4. Settings, Open study mode: agree, enter P01, start a task, press "I'm done" and rate it. Try "Give up" on another.
+5. Reload during a task. The "Study running" bar must still be there.
+6. Answer the questionnaire but skip one statement. It must tell you which one is missing.
+7. Export the CSV, open it in Excel, and check it has no stock names or amounts. Then delete all study data.
+8. Time yourself through `docs/demo.md` with a real microphone and speakers.

@@ -61,6 +61,12 @@ test('applying an update installs the new version, removes the old cache and kee
     proxy.setVersion('eeeeeeeeeeee')
     await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.update()))
     await expect(page.getByTestId('update-notice')).toBeVisible({ timeout: 15_000 })
+    // Offline, a reload could not fetch anything new: the button is replaced by a note, and comes back with the connection.
+    await page.context().setOffline(true)
+    await expect(page.getByTestId('update-offline')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Reload to update' })).toHaveCount(0)
+    await page.context().setOffline(false)
+    await expect(page.getByRole('button', { name: 'Reload to update' })).toBeVisible()
     // Waiting: the new cache exists next to the old one, and the old worker still runs the page.
     await expect.poll(() => page.evaluate(() => caches.keys().then((k) => k.sort()))).toEqual([before[0], 'psx-shell-eeeeeeeeeeee'].sort())
     await page.getByRole('button', { name: 'Reload to update' }).click()

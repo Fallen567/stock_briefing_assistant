@@ -65,7 +65,7 @@ for (const v of VARIANTS) {
       await expect(page.getByTestId('hear-stop')).toBeVisible()
       await page.waitForTimeout(1300) // mid-way: the marker has moved along the chart
       await shoot(page, v, 's10-hear-playing', { full: true })
-      await page.getByTestId('hear-stop').click()
+      await expect(page.getByTestId('hear-play')).toBeVisible() // the 3 s sound ends by itself
 
       await page.getByRole('group', { name: 'Chart style' }).getByRole('button', { name: 'Candlestick' }).click()
       await expect(page.getByTestId('candles-unavailable')).toBeVisible()

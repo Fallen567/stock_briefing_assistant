@@ -32,7 +32,7 @@ const since = (v: number | null) => (v == null ? '—' : formatPercent(v - 100))
 
 function Table({ symbol, points }: { symbol: string; points: ChartPoint[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`${symbol} saved closes table`}>
       <table className="num w-full text-xs sm:text-sm">
         <caption className="sr-only">{symbol} and the KSE-100, saved closing values, both rebased to 100 on the first day</caption>
         <thead>
@@ -256,7 +256,7 @@ export function StockChart({ symbol, chart, range, onRange, error, retry }: Prop
         </p>
       )}
 
-      <div className={cn('mt-4 transition-opacity', stale && 'opacity-60')} aria-busy={stale}>
+      <div className={cn('mt-4 [&_svg]:transition-opacity', stale && '[&_svg]:opacity-60')} aria-busy={stale}>
         {error && !chart ? (
           <div role="alert">
             <p className="text-sm">{error}</p>

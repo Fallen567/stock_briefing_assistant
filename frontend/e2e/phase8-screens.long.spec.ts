@@ -69,7 +69,7 @@ for (const v of VARIANTS) {
       await page.getByTestId('hear-play').click()
       await page.waitForTimeout(1200)
       await shoot(page, v, 'l8-candles-playing', { full: true })
-      await page.getByTestId('hear-stop').click()
+      await expect(page.getByTestId('hear-play')).toBeVisible() // the 3 s sound ends by itself (Stop is tested in phase8.long.spec.ts)
 
       await page.getByRole('button', { name: 'Show as table' }).click()
       await expect(page.getByRole('table', { name: /daily open, high, low and close/ })).toBeVisible()

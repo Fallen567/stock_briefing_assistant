@@ -151,7 +151,7 @@ export function SymbolCombobox({ id, value, onChange, onOpenChange, onBlur, inva
                 {r.symbol}
                 {r.shariah_compliant && <Badge className="px-2 py-0 font-medium">KMI-30 index member</Badge>}
               </p>
-              <p className="truncate text-xs text-muted">{r.name}</p>
+              <p className="break-words text-xs text-muted sm:truncate">{r.name}</p>
             </div>
             {r.price !== null && (
               <div className="shrink-0 text-right text-sm">

@@ -26,3 +26,6 @@ e2e/screenshots
 *.sln
 *.sw?
 dist-e2e
+dist-lh
+lighthouse-report
+e2e/a11y-report

@@ -1,5 +1,6 @@
-import { Check, CircleAlert, CircleCheck, Keyboard, Monitor, Moon, RotateCcw, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
+import { Check, CircleAlert, CircleCheck, ClipboardList, Keyboard, Monitor, Moon, RotateCcw, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
+import { Link } from 'react-router-dom'
 import { useAppContext } from '@/components/AppShell'
 import { useAsk } from '@/components/ask/AskProvider'
 import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
@@ -293,6 +294,22 @@ export default function Settings() {
                 To install, use your browser&rsquo;s menu: &ldquo;Install app&rdquo; in Chrome and Edge, or &ldquo;Add to Home Screen&rdquo; on a phone.
               </p>
             )}
+          </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <Card aria-labelledby="study-title">
+            <CardTitle id="study-title">Usability study</CardTitle>
+            <p className="mt-2 max-w-prose text-sm text-muted">
+              For researchers: run a short study of this app with a participant. It is off until you start a session, records only which
+              controls were used and when (never holdings, amounts or what you say or type), and keeps everything in this browser.
+            </p>
+            <Button asChild size="lg" className="mt-4">
+              <Link to="/study" data-testid="open-study">
+                <ClipboardList aria-hidden="true" size={20} />
+                Open study mode
+              </Link>
+            </Button>
           </Card>
         </StaggerItem>
 
