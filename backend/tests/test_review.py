@@ -39,3 +39,51 @@ def test_prices_read_before_the_open_belong_to_the_previous_session(conn):
     conn.execute("UPDATE quotes SET fetched_at='2026-12-04T03:00:00Z'")  # 08:00 PKT Friday, before the open
     now = datetime(2026, 12, 4, 9, 45, tzinfo=PKT)  # the session has started but nothing new was read yet
     assert analytics.prices_session(conn, CAL, CAL.latest_session_date(now)) == date(2026, 12, 3)
+
+
+# ---- Ask: phrasings found during the review that used to get the wrong answer
+from tests.test_phase7 import ask as ask7, banned_in, rich, text_of  # noqa: E402
+from tests.test_phase7 import conn as conn7  # noqa: E402,F401
+
+
+def test_best_and_worst_ask_about_the_days_movers_not_a_company_named_best(conn7):
+    rich(conn7)
+    for q in ("what is my best stock", "biggest loser", "top gainers", "worst performer"):
+        r = ask7(conn7, q)
+        assert r["intent"] == "portfolio" and r["symbol"] is None, q
+    assert ask7(conn7, "bestway")["symbol"] == "BWCL"  # the company itself is still found by name
+
+
+def test_finance_terms_are_explained_in_plain_words(conn7):
+    for q, term in (("what is beta", "beta"), ("what does p/e mean", "pe"), ("what is a z-score", "zscore"),
+                    ("explain free float", "free_float"), ("what is dividend yield", "dividend_yield")):
+        r = ask7(conn7, q)
+        assert (r["intent"], r["data"]["term"]) == ("define", term), q
+        assert not banned_in(text_of(r)), q
+    assert ask7(conn7, "what is lucky cement")["intent"] == "stock"  # a company is not a term
+    for text in intents.all_ask_text():
+        assert not banned_in(text), text
+
+
+def test_two_tickers_give_the_facts_for_each_without_ranking_them(conn7):
+    r = ask7(conn7, "compare OGDC and HBL")
+    assert r["intent"] == "stocks" and r["data"]["symbols"] == ["OGDC", "HBL"]
+    t = text_of(r)
+    assert "(OGDC) last traded" in t and "(HBL) last traded" in t
+    assert len({s["id"] for s in r["sentences"]}) == len(r["sentences"])
+    assert not banned_in(t)
+
+
+def test_questions_that_name_no_company_are_not_reported_as_a_failed_company_search(conn7):
+    for q in ("which stock is riskiest", "how much did i make this month"):
+        r = ask7(conn7, q)
+        assert r["intent"] == "unknown", q
+        assert "couldn't find a PSX company" not in text_of(r)
+        assert "which stock you mean" not in text_of(r)
+    assert ask7(conn7, "asdfgh")["intent"] == "not_found"
+
+
+def test_dividends_and_news_go_to_the_notices_answer(conn7):
+    rich(conn7)
+    for q in ("dividends coming up", "any news"):
+        assert ask7(conn7, q)["intent"] == "notices", q

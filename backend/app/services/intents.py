@@ -35,7 +35,7 @@ MAX_QUERY = 200
 MAX_CANDIDATES = 6
 
 ASK_TEMPLATES: dict[str, str] = {
-    "ask_help_1": "I answer questions with facts from saved PSX data. You can ask about a stock by its symbol or company name, your portfolio, the market today, anything unusual, recent notices, your sector exposure, or how you compare with the KSE-100.",
+    "ask_help_1": "I answer questions with facts from saved PSX data. You can ask about a stock by its symbol or company name, your portfolio, the market today, anything unusual, recent notices, your sector exposure, how you compare with the KSE-100, or what a term such as P/E or beta means.",
     "ask_help_2": "To move around, say open portfolio, open holdings, open settings, or go home.",
     "ask_which": "I'm not sure which stock you mean. Open a stock page first, or say its symbol or company name.",
     "ask_unknown": "I'm not sure what you're asking, and I would rather say so than guess.",
@@ -60,12 +60,50 @@ ASK_TEMPLATES: dict[str, str] = {
     "ask_vs_noportfolio": "Your portfolio has no priced holdings yet, so there is nothing to compare with the KSE-100.",
     "ask_navigate": "Opening {page}.",
     "ask_news_intro": "Headlines that mention your holdings are listed below with their source and date.",
+    "ask_pair_intro": "Here are the latest facts for each, one after the other. Each stock's page has its chart against the KSE-100.",
+    "ask_define_more": "The app explains terms like this next to each number. Ask about a stock to see its own figures.",
 }
+
+# Plain-language meanings for "what is beta?" and similar. Fixed text, checked by the banned-word test.
+TERMS: dict[str, tuple[str, str]] = {
+    "pe": engine.GLOSSARY["pe"],
+    "eps": engine.GLOSSARY["eps"],
+    "market_cap": engine.GLOSSARY["market_cap"],
+    "free_float": engine.GLOSSARY["free_float_pct"],
+    "wk52": engine.GLOSSARY["wk52"],
+    "dividend_yield": engine.GLOSSARY["dividend_yield"],
+    "volume": engine.GLOSSARY["avg_volume_30d"],
+    "beta": ("Beta", "How strongly a stock tends to move with the KSE-100. A beta of 1 means it usually moves about as much as "
+                     "the index; above 1 it tends to swing more, below 1 less. It describes the past, not the future."),
+    "zscore": ("Z-score", "How unusual today's move is compared with the stock's own recent days. Around 0 is a normal day; "
+                          "beyond 2 or below -2 is rare for that stock."),
+    "volatility": ("Volatility", "How much a price swings from day to day. More swing means bigger ups and downs, in both directions."),
+    "correlation": ("Correlation", "How often two stocks move in the same direction on the same day, from -1 (opposite) to +1 (together)."),
+    "dividend": ("Dividend", "Cash a company pays its shareholders out of profit, a fixed amount for each share."),
+    "price_limit": ("Price limit", "PSX stops a share's price moving more than a set amount in one day. A stock at its limit "
+                                   "cannot trade further in that direction until the next day."),
+    "kmi30": ("KMI-30", "An index of 30 PSX companies that meet Shariah screening rules."),
+    "sector": ("Sector", "The industry group PSX puts a company in, such as Cement or Commercial Banks."),
+}
+TERM_ALIASES = {
+    "pe": "pe", "p e": "pe", "pe ratio": "pe", "p e ratio": "pe", "price to earnings": "pe", "price earnings": "pe",
+    "price to earnings ratio": "pe", "price earnings ratio": "pe",
+    "eps": "eps", "earnings per share": "eps", "market cap": "market_cap", "market capitalisation": "market_cap",
+    "market capitalization": "market_cap", "market value": "market_cap", "free float": "free_float", "float": "free_float",
+    "52 week range": "wk52", "52 week high": "wk52", "52 week low": "wk52", "52w range": "wk52",
+    "dividend yield": "dividend_yield", "yield": "dividend_yield", "volume": "volume", "average volume": "volume",
+    "beta": "beta", "z score": "zscore", "z-score": "zscore", "zscore": "zscore", "volatility": "volatility", "correlation": "correlation",
+    "dividend": "dividend", "dividends": "dividend", "price limit": "price_limit", "circuit breaker": "price_limit",
+    "upper lock": "price_limit", "lower lock": "price_limit", "kmi30": "kmi30", "kmi 30": "kmi30", "sector": "sector",
+}
+RE_DEFINE = re.compile(r"^(?:what(?: is| are| does)?|whats|define|explain|meaning of|what is the meaning of|what do you mean by)"
+                       r"\s+(?:a |an |the )?(.+?)(?:\s+mean|\s+means|\s+stand for)?$")
 
 
 def all_ask_text() -> list[str]:
     """Every fixed sentence of the Ask feature, for the banned-word test."""
-    return [*ASK_TEMPLATES.values(), *(label for label, _ in SUGGESTIONS), *(p[1] for p in PAGES.values())]
+    return [*ASK_TEMPLATES.values(), *(label for label, _ in SUGGESTIONS), *(p[1] for p in PAGES.values()),
+            *(f"{label}: {meaning}" for label, meaning in TERMS.values())]
 
 
 SUGGESTIONS = [
@@ -100,7 +138,11 @@ DEICTIC = {"this", "it", "that", "here"}  # "tell me about this one" -> the stoc
 INTENT_WORDS = frozenset("""
 portfolio holdings holding market markets kse kse100 index unusual attention notice notices announcement announcements
 sector sectors exposure compare comparison versus vs benchmark help upcoming results
+best worst top biggest largest riser risers faller fallers gainer gainers loser losers winner winners performer performers
+dividend dividends payout payouts
 """.split())
+
+QUESTION_WORDS = frozenset("which what why how when who where is are do does can could will would any".split())
 
 RE_ADVICE = re.compile(
     r"\b(buy|buying|sell|selling|hold or|or hold|to hold|hold on to|keep holding|recommend\w*|should i|invest in|investing in|worth (?:it|buying|investing)|"
@@ -113,7 +155,11 @@ RE_GO_HOME = re.compile(r"^(?:please )?(?:go|take me|back)(?: back)? (?:to )?(?:
 RE_VS = re.compile(r"\b(vs|versus|compare\w*|comparison|benchmark|beat\w* the market|outperform\w*|underperform\w*|"
                    r"against the (?:market|kse|index)|relative to)\b")
 RE_SECTOR = re.compile(r"\b(sector|sectors|exposure|diversif\w*|concentrat\w*|spread|allocation|breakdown)\b")
-RE_NOTICES = re.compile(r"\b(notice|notices|announcement\w*|upcoming|results|board meeting|disclosure\w*|filings?|headlines?)\b")
+RE_NOTICES = re.compile(r"\b(notice|notices|announcement\w*|upcoming|results|board meeting|disclosure\w*|filings?|headlines?|news|"
+                        r"dividends?|payouts?|book closure)\b")
+# "best stock", "biggest loser": the day's risers and fallers, which the portfolio answer names.
+RE_MOVERS = re.compile(r"\b(?:best|worst|top|biggest|largest)\b.*\b(?:stocks?|shares?|holdings?|performers?|risers?|fallers?|"
+                       r"gainers?|losers?|winners?|movers?)\b|\b(?:risers?|fallers?|gainers?|losers?|winners?|movers?)\b")
 RE_UNUSUAL = re.compile(r"\b(unusual|abnormal|odd|strange|attention|notable|wrong|alerts?|worr\w+|problems?|surpris\w*|"
                         r"anything (?:happening|going on|new|important)|what is going on)\b")
 RE_PORTFOLIO = re.compile(r"\b(portfolio|holdings|my (?:stocks|shares|money|investments?|positions?)|(?:do|stocks|shares) i (?:hold|own)|how am i doing|am i (?:up|down))\b")
@@ -460,6 +506,16 @@ def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, 
         _help(r)
         return r.to_dict()
 
+    term = _define_term(q)
+    if term:
+        r = _Reply("define")
+        label, meaning = TERMS[term]
+        r.say(f"{label}: {meaning}", f"term_{term}")
+        r.tpl("ask_define_more")
+        r.ask(*_sugg("how is my portfolio doing", "anything unusual today"))
+        r.data = {"term": term}
+        return r.to_dict()
+
     # Moving around ("open portfolio", "go home") never needs data.
     page = _page_command(q)
     if page:
@@ -476,6 +532,12 @@ def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, 
     if not picked and _is_deictic(q) and not [t for t in tokens if t not in DEICTIC]:
         picked = known(context_symbol)
     keyword = _keyword_intent(q)
+
+    # Two or more tickers said outright ("compare ogdc and ppl"): the facts for each, never a ranking.
+    if not picked and not is_open_cmd:
+        pair = _exact_symbols(conn, tokens)
+        if len(pair) >= 2:
+            return _pair_reply(conn, cfg, cal, pair[:3], ctx).to_dict()
 
     resolved = None
     if not picked:
@@ -501,6 +563,13 @@ def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, 
         r.data = {"total_candidates": resolved["total"]}
         return r.to_dict()
 
+    # A whole question that names no company is not a failed company search: say so plainly.
+    whole_question = bool(tokens) and len(q.split()) >= 3 and q.split()[0] in QUESTION_WORDS
+    if keyword is None and whole_question:
+        r = _Reply("unknown")
+        r.tpl("ask_unknown")
+        _help(r, "ask_help_1")
+        return r.to_dict()
     if keyword is None:
         r = _Reply("not_found" if tokens else "unknown")
         if not tokens and _is_deictic(q):
@@ -530,6 +599,36 @@ def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, 
     return builders[keyword]().to_dict()
 
 
+def _define_term(q: str) -> str | None:
+    m = RE_DEFINE.match(q)
+    if m:
+        return TERM_ALIASES.get(m.group(1).strip())
+    return None
+
+
+def _exact_symbols(conn: sqlite3.Connection, tokens: list[str]) -> list[str]:
+    out: list[str] = []
+    for t in tokens:
+        if len(t) >= 3 and t.upper() not in out and conn.execute("SELECT 1 FROM symbols WHERE symbol=?", (t.upper(),)).fetchone():
+            out.append(t.upper())
+    return out
+
+
+def _pair_reply(conn, cfg, cal, symbols: list[str], ctx: dict) -> _Reply:
+    reply = _Reply("stocks")
+    reply.tpl("ask_pair_intro")
+    for sym in symbols:
+        one = _stock_reply(conn, cfg, cal, sym, {**ctx, "ds": {**ctx["ds"], "state": "none"}})
+        first = one.sentences[0]  # the price line of each; the details are on its page
+        reply.say(first["text"], first["key"])
+        reply.ask((f"How is {sym} doing?", f"how is {sym.lower()} doing"), symbol=sym)
+    reply.data = {"symbols": symbols}
+    reply.link = {"to": f"/stock/{symbols[0]}", "label": f"Open {symbols[0]} details"}
+    _data_note(reply, ctx["ds"])
+    reply.data["symbols"] = symbols
+    return reply
+
+
 def _is_deictic(q: str) -> bool:
     words = set(q.split())
     return bool(words & DEICTIC) and bool(words & {"one", "stock", "company", "share", "it", "this", "that"})
@@ -544,7 +643,7 @@ def _keyword_intent(q: str) -> str | None:
         return "notices"
     if RE_UNUSUAL.search(q):
         return "unusual"
-    if RE_PORTFOLIO.search(q):
+    if RE_PORTFOLIO.search(q) or RE_MOVERS.search(q):
         return "portfolio"
     if RE_MARKET.search(q):
         return "market"
