@@ -32,7 +32,7 @@ export function RecentNotices({ overview }: { overview: Overview | null }) {
                 </Link>
                 <span className="min-w-0 flex-1 basis-56 text-sm">{n.text}</span>
                 <span className="num text-xs text-muted">{formatDay(n.date)}</span>
-                {n.url && (
+                {n.url ? (
                   <a
                     href={n.url}
                     target="_blank"
@@ -42,6 +42,8 @@ export function RecentNotices({ overview }: { overview: Overview | null }) {
                     Open notice <ExternalLink aria-hidden="true" size={16} />
                     <span className="sr-only">(PSX document, opens in a new tab)</span>
                   </a>
+                ) : (
+                  <span className="inline-flex min-h-11 items-center px-2.5 text-xs text-muted">No PSX link</span>
                 )}
               </li>
             ))}

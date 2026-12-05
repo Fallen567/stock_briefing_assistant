@@ -141,7 +141,8 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
           note={k.cost == null ? 'Waiting for prices' : `You paid ${money(k.cost)}`}
         />
         <Tile
-          label="Latest day"
+          // Name the trading day (Ebbinghaus/recognition: "latest" alone hides how old the numbers are).
+          label={overview.session_date && overview.session_date !== todayPkt() ? `Latest day, ${formatDay(overview.session_date)}` : 'Latest day (today)'}
           value={
             k.day_change == null ? DASH : (
               <FlashOnChange value={k.day_change}>

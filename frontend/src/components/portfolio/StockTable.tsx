@@ -37,9 +37,17 @@ function Trend({ symbol, series, width }: { symbol: string; series: Props['serie
   return <Sparkline points={points} label={`${symbol} closing price`} format={money} compact height={32} width={width} />
 }
 
-function Why({ list }: { list: Insight[] | undefined }) {
+function Why({ list, changePct }: { list: Insight[] | undefined; changePct: number | null }) {
   const move = moveOf(list)
-  if (!move) return <span className="text-xs text-muted">No move to explain</span>
+  if (!move) {
+    // Say WHY there is no split: a stock that did move but cannot be split is not the same as "nothing to explain".
+    const moved = changePct != null && Math.abs(changePct) >= 0.005
+    return (
+      <span className="text-xs text-muted" data-testid="why-missing">
+        {changePct == null ? 'No price change yet' : moved ? 'Not split: the KSE-100 move is not known yet' : 'No move to explain'}
+      </span>
+    )
+  }
   return (
     <div>
       <AttributionBar parts={move.parts} />
@@ -153,7 +161,7 @@ export function StockTable({ positions, series, insights }: Props) {
                   {p.pl_pct != null && <div><Delta value={p.pl_pct} className="text-xs" /></div>}
                 </td>
                 <td className="px-2 py-3"><Trend symbol={p.symbol} series={series} width={96} /></td>
-                <td className="py-3 pl-2 pr-5"><Why list={insights[p.symbol]} /></td>
+                <td className="py-3 pl-2 pr-5"><Why list={insights[p.symbol]} changePct={p.change_pct} /></td>
               </tr>
             ))}
           </tbody>
@@ -173,7 +181,7 @@ export function StockTable({ positions, series, insights }: Props) {
             <div className="mt-3"><Trend symbol={p.symbol} series={series} /></div>
             <div className="mt-3 border-t border-border pt-3">
               <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Why it moved</p>
-              <Why list={insights[p.symbol]} />
+              <Why list={insights[p.symbol]} changePct={p.change_pct} />
             </div>
           </li>
         ))}

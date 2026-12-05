@@ -527,7 +527,7 @@ def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: d
         "holdings": {sym: [i.to_dict() for i in ins] for sym, ins in per_stock.items()},
         "needs_attention": {
             "items": attention,
-            "message": None if attention else "Nothing unusual today.",
+            "message": None if attention else f"Nothing unusual {_when(session, today)}.",
             "coverage": {
                 "checks_run": CHECKS_RUN,
                 "checks_waiting_for_history": CHECKS_WAITING,

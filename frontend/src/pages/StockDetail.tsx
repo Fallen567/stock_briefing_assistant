@@ -303,11 +303,13 @@ export default function StockDetail() {
                       <Badge className="shrink-0">{NOTICE_LABELS[a.label] ?? 'Notice'}</Badge>
                       <span className="min-w-0 flex-1 basis-56 text-sm">{a.title}</span>
                       <span className="num text-xs text-muted">{formatDay(a.date)}</span>
-                      {href && (
+                      {href ? (
                         <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold underline-offset-2 hover:bg-surface-muted hover:underline">
                           Open notice <ExternalLink aria-hidden="true" size={16} />
                           <span className="sr-only">(PSX document, opens in a new tab)</span>
                         </a>
+                      ) : (
+                        <span className="inline-flex min-h-11 items-center px-2.5 text-xs text-muted" data-testid="no-notice-link">No PSX link</span>
                       )}
                     </li>
                   )

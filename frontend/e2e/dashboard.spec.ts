@@ -12,7 +12,7 @@ test.describe('Home', () => {
     await expect(card.getByText('Includes sample holdings')).toBeVisible()
     await expect(card.getByText('Portfolio value', { exact: true })).toBeVisible()
     await expect(card.getByText(/^Rs 2\d\d,\d{3}\.\d\d$/)).toBeVisible() // counted up to the real figure
-    await expect(card.getByText('Latest day')).toBeVisible()
+    await expect(card.getByText(/^Latest day/)).toBeVisible()
     await expect(card.getByText('vs KSE-100')).toBeVisible()
     await expect(card.getByTestId('market-line')).toContainText('The KSE-100')
     await expect(card.getByRole('img', { name: /Portfolio value: \d+ saved days, from Rs/ })).toBeVisible()
@@ -43,7 +43,7 @@ test.describe('Home', () => {
     await sample(request)
     await page.goto('/')
     const card = page.getByRole('region', { name: 'Needs attention' })
-    await expect(card.getByText('Nothing unusual today.')).toBeVisible()
+    await expect(card.getByText(/^Nothing unusual (today|on \d{1,2} [A-Z][a-z]{2})\.$/)).toBeVisible()
     await expect(card.getByText(/A quiet list does not rule out/)).toBeVisible()
     const trigger = card.getByRole('button', { name: 'Which checks are waiting' })
     await trigger.focus()
