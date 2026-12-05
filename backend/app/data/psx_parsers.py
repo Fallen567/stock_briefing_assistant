@@ -9,12 +9,14 @@ Pass raw BYTES (not decoded text) so the page's UTF-8 dashes decode correctly.
 
 from __future__ import annotations
 
+import io
 import re
+import zipfile
 from datetime import date, datetime
 
 from bs4 import BeautifulSoup, Tag
 
-from .base import Announcement, CompanyPage, IndexConstituent, ScreenerRow
+from .base import Announcement, CompanyPage, DailyClose, IndexConstituent, ScreenerRow
 
 BASE_URL = "https://dps.psx.com.pk"
 _NUM = re.compile(r"\(?-?(?:\d[\d,]*(?:\.\d+)?|\.\d+)\)?")
@@ -316,3 +318,64 @@ def parse_screener_page(html: bytes) -> list[ScreenerRow]:
             )
         )
     return rows
+
+
+# ------------------------------------------------------------------ daily market summary file
+# PSX publishes one file per trading day at /download/mkt_summary/YYYY-MM-DD.Z (a public download on its
+# Downloads page). Despite the .Z name it is a ZIP holding one text file ("closing11.lis") with a line per
+# security:  04DEC2026|OGDC|0820|Oil & Gas Dev|307.0|308.2|305.95|306.85|1431214|306.34|||
+#            day       symbol sector name      open  high  low    close  volume  previous close
+MAX_FILE_BYTES = 1_000_000        # the real file is ~23 KB zipped; anything far bigger is not that file
+MAX_UNZIPPED_BYTES = 5_000_000    # ~73 KB unzipped in reality; refuses a "zip bomb"
+
+
+def parse_closing_file(content: bytes, day: date) -> list[DailyClose]:
+    """The closing prices of every share in one day's market summary file.
+
+    Raises ParseError if the file is not a small ZIP with one .lis text file, or if its lines are for a
+    different day than asked (so a wrong or stale file can never be saved under the wrong date). Lines that
+    are not shares (futures contracts) or have no usable close are left out. A share that did not trade that
+    day is not in the file, so it gets no row for that day: nothing is filled in.
+    """
+    if len(content) > MAX_FILE_BYTES:
+        raise ParseError(f"market summary file is {len(content)} bytes, far bigger than expected")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile as exc:
+        raise ParseError("market summary file is not a ZIP archive (an error page?)") from exc
+    with archive:
+        names = [i for i in archive.infolist() if not i.is_dir()]
+        if len(names) != 1 or not names[0].filename.lower().endswith(".lis"):
+            raise ParseError(f"market summary file holds {[i.filename for i in names]}, expected one .lis file")
+        if names[0].file_size > MAX_UNZIPPED_BYTES:
+            raise ParseError("market summary file unzips to more than 5 MB")
+        with archive.open(names[0]) as fh:
+            text = fh.read(MAX_UNZIPPED_BYTES + 1).decode("latin-1")
+    if len(text) > MAX_UNZIPPED_BYTES:
+        raise ParseError("market summary file unzips to more than 5 MB")
+
+    want = day.strftime("%d%b%Y").upper()  # 04DEC2026
+    out: list[DailyClose] = []
+    seen_days: set[str] = set()
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 10 or not cells[0]:
+            continue
+        seen_days.add(cells[0].upper())
+        symbol = cells[1].upper()
+        if not re.fullmatch(r"[A-Z0-9]{1,12}", symbol):  # OGDC-JAN, KSE30-DEC...: futures contracts, not shares
+            continue
+        o, h, lo, c, v, prev = (to_number(x) for x in cells[4:10])
+        if c is None or c <= 0:
+            continue
+        traded = all(x is not None and x > 0 for x in (o, h, lo)) and h >= lo and lo <= c <= h
+        out.append(DailyClose(
+            symbol=symbol, day=day, sector_code=cells[2],
+            open=o if traded else None, high=h if traded else None, low=lo if traded else None,
+            close=c, volume=int(v) if v is not None and v >= 0 else 0, ldcp=prev if prev and prev > 0 else None,
+        ))
+    if seen_days and seen_days != {want}:
+        raise ParseError(f"market summary file is for {sorted(seen_days)}, not {want}")
+    if not out:
+        raise ParseError("market summary file had no share prices")
+    return out

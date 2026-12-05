@@ -49,6 +49,10 @@ def build_scheduler(jobs: Jobs, calendar: MarketCalendar, market_cfg: dict) -> B
     sched.add_job(jobs.refresh_news, IntervalTrigger(minutes=int(every.get("refresh_news_every_minutes", 30))),
                   id="refresh_news", name="Refresh news", **common)
 
+    # 4b. Price history from PSX's daily market summary files: fills missing days in batches, idle once complete.
+    sched.add_job(jobs.fill_history, IntervalTrigger(minutes=30), id="fill_history",
+                  name="Fill price history (PSX daily files)", **common)
+
     # 5. One-off at startup, so the app has data without waiting for the next cron slot.
     sched.add_job(jobs.startup, id="startup", name="Startup load", next_run_time=calendar.now(), **common)
     return sched

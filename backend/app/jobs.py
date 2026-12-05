@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
@@ -21,7 +22,8 @@ from . import storage
 from .cache import TtlCache
 from .data.base import HistoryProvider
 from .data.news_rss import FeedError, NewsClient, TickerMatcher, parse_feed
-from .data.psx_portal import PsxPortalClient
+from .data.psx_parsers import ParseError
+from .data.psx_portal import PortalError, PsxPortalClient
 from .db import connect, init_db, utc_now
 from .market_hours import MarketCalendar
 from .services import analytics, briefing as briefing_svc, insights
@@ -43,6 +45,8 @@ class Jobs:
         profile_batch: int = 25,
         news: NewsClient | None = None,  # None = no news feeds (tests, or all feeds switched off)
         news_cfg: dict | None = None,
+        closing_files: bool = False,  # True = fill price history from PSX's daily market summary files
+        files_per_run: int = 120,
     ):
         self.db_path = db_path
         self.portal = portal
@@ -52,6 +56,9 @@ class Jobs:
         self.profile_batch = profile_batch
         self.news = news
         self.news_cfg = news_cfg or {}
+        self.closing_files = closing_files
+        self.files_per_run = files_per_run
+        self._fill_lock = threading.Lock()  # the startup load and the 30-minute job never fill at the same time
 
     # ------------------------------------------------------------------ plumbing
     def _run(self, name: str, work: Callable[[sqlite3.Connection], tuple[bool, str]]) -> bool:
@@ -153,7 +160,8 @@ class Jobs:
             failed = self._company_pages(conn, symbols)
             msg = f"synced {', '.join(symbols)}"
             if self.history is None:
-                msg += "; price history skipped (no source chosen yet)"
+                msg += ("; price history comes from PSX's daily files" if self.closing_files
+                        else "; price history skipped (no source chosen yet)")
             else:
                 need = storage.symbols_needing_history(conn, symbols)
                 if need:
@@ -173,6 +181,8 @@ class Jobs:
 
         def work(conn: sqlite3.Connection) -> tuple[bool, str]:
             if self.history is None:
+                if self.closing_files:
+                    return True, "not needed: price history comes from PSX's daily market summary files"
                 return True, "skipped: price history source not chosen yet (PLAN section 9)"
             need = storage.symbols_needing_history(conn, [BENCHMARK] + storage.tracked_symbols(conn))
             if not need:
@@ -233,7 +243,8 @@ class Jobs:
                     failed.append(label)
             held = storage.tracked_symbols(conn)
             if self.history is None:
-                parts.append("history skipped (no source chosen yet)")
+                parts.append("history from PSX's daily files (read after they are published, about 19:00)"
+                             if self.closing_files else "history skipped (no source chosen yet)")
             else:
                 rows, bad = self._fetch_history(conn, [BENCHMARK] + held, days=10)  # upsert fills gaps
                 failed += bad
@@ -249,6 +260,79 @@ class Jobs:
             return self._result("; ".join(parts), failed)
 
         return self._run("after_close", work)
+
+    # ------------------------------------------------------------------ history from PSX's daily files
+    PUBLISHED_HOUR = 20     # PSX publishes a day's file in the evening (the 4 Dec file is stamped 18:59)
+    NO_FILE_AFTER_DAYS = 3  # a missing file this old means PSX has none (a holiday), so stop asking
+
+    def history_days_to_read(self, conn: sqlite3.Connection, now: datetime | None = None) -> list[date]:
+        """Trading days in the last `backfill_days` whose file is published but not read yet, newest first
+        (so the recent gap fills first and an interrupted backfill is still useful)."""
+        now = (now or self.calendar.now()).astimezone(self.calendar.tz)
+        done = storage.history_files_done(conn)
+        day = now.date() if now.hour >= self.PUBLISHED_HOUR else now.date() - timedelta(days=1)
+        first = now.date() - timedelta(days=self.backfill_days)
+        out = []
+        while day >= first:
+            if self.calendar.is_trading_day(day) and day.isoformat() not in done:
+                out.append(day)
+            day -= timedelta(days=1)
+        return out
+
+    def fill_history(self, now: datetime | None = None) -> bool | None:
+        """Every 30 min and at startup: read missing days of PSX's daily market summary file (one ~23 KB
+        public download per trading day, all shares at once), at most `files_per_run` per run. Idle (no
+        requests) once every day is read. Returns None if switched off or already running."""
+        if not self.closing_files or not self._fill_lock.acquire(blocking=False):
+            return None
+        try:
+            return self._run("fill_history", lambda conn: self._fill(conn, now))
+        finally:
+            self._fill_lock.release()
+
+    def _fill(self, conn: sqlite3.Connection, now: datetime | None) -> tuple[bool, str]:
+        now = (now or self.calendar.now()).astimezone(self.calendar.tz)
+        todo = self.history_days_to_read(conn, now)
+        if not todo:
+            return True, f"complete: every trading day of the last {self.backfill_days} days is saved"
+        known = {r[0] for r in conn.execute("SELECT symbol FROM symbols")} or None
+        saved = rows = no_file = later = 0
+        bad: list[str] = []
+        refused = None
+        batch = todo[: self.files_per_run]
+        for day in batch:
+            try:
+                closes = self.portal.closing_file(day)
+            except ParseError as exc:
+                log.warning("market summary file for %s could not be read: %s", day, exc)
+                storage.record_history_file(conn, day, "bad")
+                bad.append(day.isoformat())
+                continue
+            except PortalError as exc:  # refused or unreachable: stop for this run, never work around it
+                refused = str(exc)
+                break
+            if closes is None:
+                if (now.date() - day).days > self.NO_FILE_AFTER_DAYS:
+                    storage.record_history_file(conn, day, "none")
+                    no_file += 1
+                else:
+                    later += 1  # not published yet: asked again next run
+                continue
+            n = storage.save_closing_file(conn, day, closes, known)
+            storage.record_history_file(conn, day, "ok", n)
+            saved, rows = saved + 1, rows + n
+        left = len(todo) - saved - no_file - len(bad)
+        parts = [f"{saved} days saved ({rows} closing prices)"]
+        if no_file:
+            parts.append(f"{no_file} days with no PSX file (holidays)")
+        if later:
+            parts.append(f"{later} not published yet")
+        parts.append(f"{max(left, 0)} days still to read" if left > 0 else "history complete")
+        if bad:
+            parts.append(f"FAILED to read {', '.join(bad)}")
+        if refused:
+            parts.append(f"stopped: {refused}")
+        return not bad and not refused, "; ".join(parts)
 
     def refresh_news(self) -> bool:
         """Every 30 min: headlines from the RSS feeds in market.yaml, linked to companies. A feed that refuses
@@ -333,3 +417,4 @@ class Jobs:
         self.backfill_history()
         self.refresh_profiles()
         self.refresh_news()
+        self.fill_history()  # last: a first-time backfill takes ~10 minutes, and everything else is on screen by then

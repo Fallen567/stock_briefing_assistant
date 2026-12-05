@@ -55,6 +55,7 @@ async def lifespan(app: FastAPI):
             db_path, PsxPortalClient(min_interval=interval), history, calendar,
             backfill_days=int(market_cfg.get("jobs", {}).get("history_backfill_days", 400)),
             news=NewsClient(min_interval=interval, max_bytes=int(news_cfg.get("max_bytes", 2_000_000))), news_cfg=news_cfg,
+            closing_files=settings.history_source == "psx_file",
         )
         scheduler = build_scheduler(jobs, calendar, market_cfg)
         scheduler.start()

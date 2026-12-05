@@ -271,8 +271,8 @@ export function StockChart({ symbol, chart, range, onRange, error, retry }: Prop
           <div className="rounded-xl border border-dashed border-border p-5" data-testid="chart-collecting">
             <p className="font-semibold">Collecting data: {chart.saved_in_range} of {chart.needed} saved days</p>
             <p className="mt-1 max-w-prose text-sm text-muted">
-              {chart.reason ?? 'There are not enough saved closing prices to draw a line yet.'} This app saves one closing price per stock after each
-              market close, so the chart fills in by itself. Nothing is estimated or filled in.
+              {chart.reason ?? 'There are not enough saved closing prices to draw a line yet.'} Closing prices come from PSX's daily market summary
+              file, read in the background for each trading day, so the chart fills in by itself. Nothing is estimated or filled in.
             </p>
           </div>
         ) : candles && chart.candles_available ? (

@@ -1,6 +1,6 @@
 """Phase 8: how the holdings move together (correlation) and how big their swings are (volatility vs return).
 
-Only SAVED closes are used (the app saves one per stock after each market close). Nothing is filled in,
+Only SAVED closes are used (PSX's daily market summary files, plus the app's own after-close snapshot). Nothing is filled in,
 and nothing is drawn until there are enough paired daily changes (config: relations.min_paired_returns).
 Below that the answer says "collecting (n of 60)" and carries NO number.
 

@@ -14,7 +14,7 @@ On start it loads every PSX listing and the KSE-100 table from the portal in the
 seconds), plus company pages for the stocks you hold. Check progress at http://localhost:8000/health
 and API docs at http://localhost:8000/docs.
 Set `RUN_SCHEDULER=false` in `backend/.env` to run the API without fetching anything.
-Price history is off by default (`HISTORY_SOURCE=off`); see PLAN.md sections 1 and 9 before enabling it.
+Price history comes from PSX's public daily market summary file (`HISTORY_SOURCE=psx_file`, the default): one ~23 KB download per trading day with every share's open, high, low, close and volume. The first start reads about a year of days in the background (about 120 days per run, a run every 30 minutes); after that only days the app missed. See PLAN.md section 9.
 
 **Terminal 2: frontend** (needs Node 20+)
 ```

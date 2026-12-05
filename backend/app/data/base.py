@@ -166,3 +166,22 @@ class HistoryProvider(Protocol):
     columns: date (datetime64), open, high, low, close, volume."""
 
     def history(self, symbol: str, start: date, end: date | None = None) -> pd.DataFrame: ...
+
+
+@dataclass(frozen=True)
+class DailyClose:
+    """One line of PSX's daily market summary file (closing rates): one stock on one trading day.
+
+    open/high/low are None when the stock did not trade that day (PSX writes 0 for them).
+    ldcp = "last day close price", the previous session's close.
+    """
+
+    symbol: str
+    day: date
+    sector_code: str
+    open: float | None
+    high: float | None
+    low: float | None
+    close: float
+    volume: int
+    ldcp: float | None

@@ -75,11 +75,11 @@ to run (not done by the tool).
 
 ## 4. Limitations
 
-- **Price history source.** The app saves its own daily closes; there is no history source enabled (PLAN section 9), so long
-  ranges, the unusual-move check, beta and the 60-day correlation are "collecting" until enough days exist. This is shown on
-  screen, not hidden.
-- **Candlesticks** need real saved open, high and low, which the app does not collect itself. With the history source off they
-  are unavailable and say so. They are tested only on synthetic data in the test seed.
+- **Price history** comes from PSX's daily market summary file (one public download per trading day). It has every share
+  but **not the KSE-100 level**: the index line uses the levels the app saves itself (272 older days, then one per day the app
+  runs), so days the app was off have no index point and are left out of index comparisons, never filled in.
+- **Not built yet (phase 4b):** the checks that compare today with past days (unusual move, streaks, trend, beta, unusual
+  portfolio day). The history they need now exists; the rules do not. The screens say these checks are switched off.
 - **Notices** carry their publication date, not the event date, so the calendar never claims a meeting date.
 - **Not built, although the plan mentions them:** optimistic updates on holdings changes (the list updates after the service
   answers), a "recently viewed stocks" list, Urdu voice, notifications.

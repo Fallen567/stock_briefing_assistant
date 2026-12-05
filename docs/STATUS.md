@@ -9,7 +9,8 @@
 | 7 Ask + stock page | Done, reviewed, pushed |
 | 8 Deeper analysis + options | Done, reviewed, pushed |
 | 9 Accessibility + evaluation | Done, reviewed, pushed |
-| 4b History-based rules | Waiting: choose a price-history source (PLAN §9) |
+| History source | Done 5 Dec: PSX daily market summary files (`HISTORY_SOURCE=psx_file`, PLAN §9) |
+| 4b History-based rules | Ready to build: the history now exists |
 | 10 3D graphics | Waiting: is OpenGL required? |
 | Whole-project review (5 Dec) | Done, pushed: 13 fixes, see `docs/review-2026-12-05.md` |
 
@@ -24,7 +25,7 @@ Both are for testing only; the app does not need them to run. `npm install` in `
 
 ## Left for the student
 
-- Choose the price-history source (try the free EODHD key; keep it in `backend/.env`).
+- Optional: an EODHD free key for KSE-100 days the app was off (the daily file has no index level).
 - Decide whether to set up the Windows scheduled task that saves daily closes.
 - Ask the instructor whether OpenGL is required.
 - Run the NVDA screen reader checklist in `docs/accessibility.md`.

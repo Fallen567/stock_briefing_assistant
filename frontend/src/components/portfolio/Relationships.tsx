@@ -32,7 +32,7 @@ export function Collecting({ have, need, what, children }: { have: number; need:
 }
 
 const WHY_WAIT =
-  'This app saves one closing price per stock after each market close and builds these charts only from those saved days. Nothing is estimated or filled in, so there is nothing to draw until enough days are saved. It fills in by itself.'
+  'These charts use only saved closing prices, read in the background from PSX’s daily market summary file for each trading day. Nothing is estimated or filled in, so there is nothing to draw until enough days are saved. It fills in by itself.'
 
 /** The "Relationships" view of the Portfolio page: correlation heatmap and risk/return scatter. */
 export function Relationships() {

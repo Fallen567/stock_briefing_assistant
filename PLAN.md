@@ -371,8 +371,9 @@ PLAN.md  CLAUDE.md  README.md
 10. **Graphics (OpenGL/WebGL) + stretch.** Three.js 3D "market terrain" (sectors as regions, height = market cap, colour = day change, orbit/keyboard controls, a 2D fallback) **if the HCI course requires OpenGL**, with custom shaders to show graphics-course concepts. Then Urdu briefing (Edge natural voice), notifications, US market via Finnhub.
 
 ## 9. Open questions for the student
-- Price history is **off by default** since Phase 3 (`HISTORY_SOURCE=off` in `backend/.env`), so holding changes make no psxdata requests. The stored KSE-100 history is kept but no longer updated.
-- **History source (blocks Phase 4):** EODHD free key (sign up, then test one PSX ticker and the index), or keep psxdata with PSX's written permission + the instructor's OK? See §1 review findings.
+- **History source: decided 2026-12-05.** `HISTORY_SOURCE=psx_file` (default): PSX's public daily market summary download, `https://dps.psx.com.pk/download/mkt_summary/YYYY-MM-DD.Z` (a ZIP with one `closing11.lis` text file: `day|symbol|sector|name|open|high|low|close|volume|previous close` for every share that traded). A plain GET with the app's honest User-Agent, no token, no spoofing; checked 2026-12-05 for 4 Dec 2026 and 4 Dec 2025. Job `fill_history` (every 30 min and at startup) reads missing trading days newest first, up to 120 per run, 2 s apart, and remembers holidays (no file) so they are not asked again. psxdata stays opt-in (`HISTORY_SOURCE=psxdata`) and is not used.
+- The file has **no KSE-100 level**. The index keeps the levels the app saves itself (derived/estimated after each close, see `storage.save_daily_closes`); days the app was off have no index point. Optional later: an EODHD free key for the index only.
+- **Phase 4b (history-based rules) is now unblocked**: unusual move (z-score), streaks, trend, beta, unusual portfolio day.
 - The HCI course covers OpenGL after mids: confirm whether the project must include a graphics component (decides how much of Phase 10 is required).
 - Deadlines for each course? Solo or team?
 - Is OpenGL/WebGL formally required for HCI? (It decides whether phase 10's 3D view moves up.)

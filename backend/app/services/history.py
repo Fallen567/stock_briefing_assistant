@@ -96,7 +96,7 @@ def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today:
     """The stock's saved closes next to the KSE-100's, both rebased to 100 on the first day they share, so the
     two lines start together and the gap between them is the difference in % change since then.
 
-    Only SAVED closes are used (this app saves one per stock after each market close). Nothing is filled in.
+    Only SAVED closes are used (PSX's daily market summary files, plus the app's own after-close snapshot). Nothing is filled in.
     Each range says whether it can be drawn: it needs at least MIN_POINTS saved days, and a longer range is
     only offered when the saved history reaches back before the start of the shorter one (otherwise it would
     show exactly the same picture under a different label).
