@@ -57,6 +57,19 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
 4. Portfolio → Notices calendar on an empty month: press "Show November 2026, the latest month with notices".
 5. A stock page with a notice that has no PDF: the row shows "No PSX link" and its date lines up with the rest.
 
+### Price history from PSX's daily files (5 Dec): quick checks
+1. Start the backend normally (scheduler on). In the terminal you will see one request every ~2.5 s to
+   `dps.psx.com.pk/download/mkt_summary/<date>.Z`, newest day first. All should be `200 OK`, except
+   `404` on PSX holidays (e.g. 9 Nov, 14 Aug).
+2. Settings → Where the data comes from → **Price history**: "N days saved (… closing prices); … days still to read".
+   The first start reads 120 days, then the job reads 120 more every 30 minutes until about a year is saved
+   (roughly an hour of running in total). After that it reads only days the app missed.
+3. A stock page (e.g. OGDC): 1M/3M/6M work, **Candlestick** works, and "The trend in words" covers months.
+   If the app was off for some days, the dashed KSE-100 line has a gap there and a note says how many days
+   (the daily file has no index level). The solid stock line has no gap.
+4. Portfolio → Relationships: the heatmap and the swing vs change chart have numbers instead of "Collecting".
+5. Stop the backend for a weekday or two, start it again: only the missed days are downloaded.
+
 ### Phase 6: audio briefing
 1. Clear the site's data and reload. Does the 3-step intro appear? Skip it, then reopen it in Settings.
 2. Press **B**. Do you hear a clear voice, and does the highlight follow it?
