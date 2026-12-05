@@ -171,6 +171,10 @@ TEMPLATES: dict[str, str] = {
     "history_market": "How big today's index move is, its recent trend and how jumpy the market has been all compare today with past days, so they stay switched off. {reason}",
     "history_portfolio": "Unusual-day checks, how your holdings move together and how strongly your portfolio follows the market all compare today with past days, so they stay switched off. {reason}",
     "history_holding": "Checks for an unusual move in {symbol}, such as comparing it with its own recent swings, stay switched off. {reason}",
+    # the same notes once enough prices are saved, but the rules themselves are not built yet (phase 4b)
+    "history_market_not_built": "Checks that compare today's index move with past days, such as its recent trend and how jumpy the market has been, are not switched on yet.",
+    "history_portfolio_not_built": "Checks for an unusual day for your portfolio, and for how strongly it follows the market, are not switched on yet. Which of your stocks move together is on the Relationships tab.",
+    "history_holding_not_built": "Checks for an unusual move in {symbol}, such as comparing it with its own recent swings, are not switched on yet.",
 }
 
 HISTORY_REASONS = {
@@ -260,7 +264,7 @@ def _history_reason(h: dict) -> str:
 def _history_insight(cfg: dict, scope: str, subject: str | None, h: dict, extra: dict | None = None) -> Insight:
     facts = {**h, **(extra or {})}
     facts["reason"] = _history_reason(h)
-    key = f"history_{scope}"
+    key = f"history_{scope}_not_built" if h.get("reason") == "not_built" else f"history_{scope}"
     return _make(cfg, "insufficient_history", scope, subject, "context", 0, 0, key, facts, _how("history", needed=h["needed"]))
 
 

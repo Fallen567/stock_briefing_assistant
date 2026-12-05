@@ -259,3 +259,38 @@ def test_saved_history_reaches_the_stock_chart(tmp_path):
     assert chart["available"] and len(chart["points"]) >= 15 and chart["points"][-1]["date"] == "2026-12-04"
     assert chart["points"][-1]["index"] is not None
     assert chart["candles_available"]  # the file has open/high/low, so candlesticks work too
+
+
+def test_days_without_a_saved_index_level_keep_the_stock_line_and_leave_a_gap_in_the_index(tmp_path):
+    """Seen on real data: the KSE-100 had no level for 23 Nov to 3 Dec (the app was off), and the chart used to
+    drop those stock days too, joining 20 Nov straight to 4 Dec."""
+    from app.services import history as hist
+    portal = FakePortal()
+    make_jobs(tmp_path, portal, days=45).fill_history(now=at(2026, 12, 5))
+    c = connect(tmp_path / "h.db")
+    days = sorted(portal.calls)
+    gap = {d for d in days if date(2026, 11, 23) <= d <= date(2026, 12, 3)}
+    for i, d in enumerate(days):
+        if d not in gap:
+            c.execute("INSERT INTO price_history(symbol, date, close, source) VALUES ('KSE100',?,?,'derived')", (d.isoformat(), 170000 + i))
+    c.commit()
+    chart = hist.stock_vs_index(c, "OGDC", "1M", date(2026, 12, 5))
+    pts = {p["date"]: p for p in chart["points"]}
+    assert all(d.isoformat() in pts for d in gap)  # every stock day is drawn
+    assert all(pts[d.isoformat()]["index"] is None for d in gap)  # the index is not invented
+    assert chart["index_gaps"] == len(gap) and not chart["index_missing"]
+    first = chart["points"][0]
+    assert first["stock"] == 100 and first["index"] == 100  # both lines still start together
+
+
+def test_once_history_is_saved_the_switched_off_notes_say_not_built_and_point_to_relationships():
+    from app.services import insights
+    from app.settings import load_insights_config
+    from tests.test_phase7 import banned_in
+    cfg = load_insights_config()
+    h = {"days": 115, "last_date": "2026-12-04", "needed": 60, "usable": False, "reason": "not_built"}
+    text = insights._history_insight(cfg, "portfolio", None, h).text
+    assert "not switched on yet" in text and "Relationships tab" in text
+    assert "so they stay switched off" not in text and not banned_in(text)
+    few = insights._history_insight(cfg, "portfolio", None, {**h, "days": 10, "reason": "few"}).text
+    assert "Only 10 days" in few

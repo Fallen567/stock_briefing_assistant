@@ -1,7 +1,8 @@
 """Saved closing prices for sparklines and trend lines. Reads `price_history` only.
 
-Phase 5 shows these as small "trend" lines. They are drawn from the closes the app has saved itself
-(see storage.save_daily_closes), so right after setup there are only a few days. The caller says
+Phase 5 shows these as small "trend" lines. They are drawn from saved closes: PSX's daily market summary files
+(jobs.fill_history) plus the app's own after-close snapshot (storage.save_daily_closes), so on a fresh install
+there are only a few days until the first history run has finished. The caller says
 how many points exist, and the screen says so honestly instead of drawing a trend from nothing.
 """
 
@@ -129,11 +130,21 @@ def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today:
     shared = [r for r in stock if r["date"] in index]
     series: list[dict] = []
     index_missing = False
+    index_gaps = 0
     if len(shared) >= MIN_POINTS:
-        base_s, base_i = shared[0]["close"], index[shared[0]["date"]]["close"]
-        series = [{"date": r["date"], "close": r["close"], "index_close": index[r["date"]]["close"],
-                   "stock": round(100 * r["close"] / base_s, 2), "index": round(100 * index[r["date"]]["close"] / base_i, 2)}
-                  for r in shared]
+        # Every saved day of the stock is drawn. Both lines start at 100 on the first day that has both; on a day
+        # with no saved KSE-100 level (the app was not running: PSX's daily file has no index row) the index is
+        # None, so its line has a gap there instead of a straight line drawn across days it does not have.
+        first = shared[0]["date"]
+        base_s, base_i = shared[0]["close"], index[first]["close"]
+        for r in stock:
+            if r["date"] < first:
+                continue
+            i = index.get(r["date"])
+            index_gaps += i is None
+            series.append({"date": r["date"], "close": r["close"], "index_close": i["close"] if i else None,
+                           "stock": round(100 * r["close"] / base_s, 2),
+                           "index": round(100 * i["close"] / base_i, 2) if i else None})
     elif len(stock) >= MIN_POINTS:  # the stock alone is still worth showing; say the index is missing
         index_missing = True
         base_s = stock[0]["close"]
@@ -144,7 +155,7 @@ def stock_vs_index(conn: sqlite3.Connection, symbol: str, range_key: str, today:
     return {
         "symbol": symbol, "range": range_key, "ranges": ranges, "points": series, "saved_in_range": info["saved"],
         "available": bool(series) and info["enabled"], "reason": info["why"] if not info["enabled"] else None,
-        "index_missing": index_missing, "index_estimated": bool(est), "earliest_saved": earliest, "saved_total": saved_total,
+        "index_missing": index_missing, "index_gaps": index_gaps, "index_estimated": bool(est), "earliest_saved": earliest, "saved_total": saved_total,
         "needed": MIN_POINTS, "base_date": series[0]["date"] if series else None,
         "candles": candles if len(candles) >= MIN_POINTS else [],
         "candles_available": len(candles) >= MIN_POINTS and info["enabled"],

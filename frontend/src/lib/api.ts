@@ -362,6 +362,8 @@ export interface StockChart {
   available: boolean
   reason: string | null
   index_missing: boolean
+  /** Days drawn for the stock that have no saved KSE-100 level: the index line has a gap there. */
+  index_gaps?: number
   index_estimated: boolean
   earliest_saved: string | null
   saved_total: number

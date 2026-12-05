@@ -165,7 +165,7 @@ def build_relations(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, to
         wild = max(ready_pts, key=lambda p: p["volatility_pct"])
         start = min(p["from"] for p in ready_pts)
         end = max(p["to"] for p in ready_pts)
-        sc_summary = (f"Period: {_date(start)} to {_date(end)}, daily closes saved by this app (not annualised). "
+        sc_summary = (f"Period: {_date(start)} to {_date(end)}, saved daily closes from PSX's market summary files (not annualised). "
                       f"The typical daily swing ranges from {calm['volatility_pct']:.2f}% ({calm['symbol']}) to "
                       f"{wild['volatility_pct']:.2f}% ({wild['symbol']}). "
                       f"The change over the period ranges from {_pct(min(p['return_pct'] for p in ready_pts))} to "

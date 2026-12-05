@@ -97,6 +97,8 @@ function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
   const first = points[0]
   const last = points[n - 1]
   const p = points[active]
+  const lastIndex = [...points].reverse().find((q) => q.index != null)?.index ?? null
+  const gaps = chart.index_gaps ?? 0
 
   return (
     <div>
@@ -149,6 +151,13 @@ function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
                 transition={{ duration: 0.7, ease: EASE, delay: 0.08 }}
               />
             )}
+            {/* A saved index day between two gaps has no neighbour to join, so a line would not show it: draw a dot. */}
+            {!chart.index_missing &&
+              points.map((q, i) =>
+                q.index != null && points[i - 1]?.index == null && points[i + 1]?.index == null ? (
+                  <circle key={q.date} cx={x(i)} cy={y(q.index)} r={3} fill="var(--chart-bar)" data-testid="index-dot" />
+                ) : null,
+              )}
             <motion.path
               d={path((q) => q.stock)}
               fill="none"
@@ -172,11 +181,13 @@ function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
 
       <p className="num mt-3 rounded-xl bg-surface-muted px-3 py-2 text-sm" data-testid="chart-readout">
         <span className="font-semibold">{formatDay(p.date)}</span> · {symbol} {formatRs(p.close, { compact: false })} (<span className="font-semibold">{since(p.stock)}</span> since {formatDay(base)})
-        {p.index != null && (
+        {p.index != null ? (
           <>
             {' '}
             · KSE-100 <span className="font-semibold">{since(p.index)}</span>
           </>
+        ) : (
+          !chart.index_missing && <span className="text-muted"> · KSE-100 not saved for this day</span>
         )}
       </p>
       <p aria-live="polite" role="status" className="sr-only">{spoken}</p>
@@ -193,11 +204,16 @@ function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
           <li className="flex items-center gap-2">
             <svg width="28" height="8" aria-hidden="true"><line x1="0" x2="28" y1="4" y2="4" stroke="var(--chart-bar)" strokeWidth="2.5" strokeDasharray="6 4" /></svg>
             <span className="font-semibold">KSE-100</span>
-            <span className="text-muted">ended {since(last.index)}</span>
+            <span className="text-muted">ended {since(lastIndex)}</span>
           </li>
         )}
       </ul>
       {chart.index_missing && <p className="mt-2 text-sm text-muted">The KSE-100 line is left out: it has fewer saved days than this stock in this range.</p>}
+      {!chart.index_missing && gaps > 0 && (
+        <p className="mt-2 text-sm text-muted" data-testid="index-gaps">
+          The KSE-100 line has gaps: no index level is saved for {gaps} of these {n} days (the app was not running then, and PSX&rsquo;s daily price file has no index row). Nothing is filled in.
+        </p>
+      )}
       {chart.index_estimated && (
         <p className="mt-2 text-xs text-muted">Some KSE-100 levels were worked out from index points because the portal shows no index row, so they are estimates.</p>
       )}
