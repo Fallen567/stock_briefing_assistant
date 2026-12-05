@@ -74,3 +74,9 @@ export function formatDay(isoDate: string): string {
   if (Number.isNaN(d.getTime())) return isoDate
   return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(d)
 }
+
+/** "Latest day" names its trading day unless it is today, so old prices never pass for today's. */
+export function latestDayLabel(sessionDate?: string | null): string {
+  if (!sessionDate) return 'Latest day'
+  return sessionDate === todayPkt() ? 'Latest day (today)' : `Latest day, ${formatDay(sessionDate)}`
+}

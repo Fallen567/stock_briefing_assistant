@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Delta } from '@/components/Delta'
 import type { Totals } from '@/lib/api'
-import { formatRs } from '@/lib/format'
+import { formatRs, latestDayLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /** One consistent tile style for every headline number (Gestalt: similarity). */
@@ -33,11 +33,11 @@ export function ValueTile({ totals, className }: Props) {
   )
 }
 
-export function TodayTile({ totals, className }: Props) {
+export function TodayTile({ totals, className, sessionDate }: Props & { sessionDate?: string | null }) {
   return (
     <Tile
       className={className}
-      label="Latest day"
+      label={latestDayLabel(sessionDate)}
       value={totals.day_change === null ? DASH : <Delta kind="rs" value={totals.day_change} />}
       note={
         totals.day_change_pct === null ? 'Change since the previous close' : <><Delta value={totals.day_change_pct} /> since the previous close</>

@@ -82,8 +82,9 @@ function Grid({ month, items, onPick, picked }: { month: string; items: Calendar
             {week.map((c) => {
               const count = c.notices.length
               // WCAG 2.5.3: the name starts with the words drawn in the cell (day number, count, symbols), then the full sentence.
-              const shown = count > 0 ? `${c.day} ${count} notice${count === 1 ? '' : 's'} ${c.notices.slice(0, 2).map((n) => n.symbol).join(' ')}, ` : `${c.day}, `
-              const label = `${shown}${formatDay(c.date)}: ${count === 0 ? 'no notices published' : `${count} notice${count === 1 ? '' : 's'} published: ${c.notices.map((n) => n.symbol).join(', ')}`}`
+              const syms = [...new Set(c.notices.map((n) => n.symbol))] // each company once, however many notices it published
+              const shown = count > 0 ? `${c.day} ${count} notice${count === 1 ? '' : 's'} ${syms.slice(0, 2).join(' ')}${syms.length > 2 ? ` +${syms.length - 2}` : ''}, ` : `${c.day}, `
+              const label = `${shown}${formatDay(c.date)}: ${count === 0 ? 'no notices published' : `${count} notice${count === 1 ? '' : 's'} published: ${syms.join(', ')}`}`
               return (
                 <div key={c.date} role="gridcell" aria-selected={picked === c.date || undefined}>
                   {c.inMonth ? (
@@ -113,7 +114,7 @@ function Grid({ month, items, onPick, picked }: { month: string; items: Calendar
                       {count > 0 && (
                         <span className="mt-auto text-[11px] font-semibold leading-tight">
                           {count} notice{count === 1 ? '' : 's'}{' '}
-                          <span className="block truncate font-medium text-muted">{c.notices.slice(0, 2).map((n) => n.symbol).join(' ')}</span>
+                          <span className="block truncate font-medium text-muted">{syms.slice(0, 2).join(' ')}{syms.length > 2 ? ` +${syms.length - 2}` : ''}</span>
                         </span>
                       )}
                     </button>
@@ -206,6 +207,11 @@ export function NoticeCalendar() {
                 <p className="mt-1 rounded-xl border border-dashed border-border p-5 text-sm text-muted" data-testid="cal-empty">
                   No notices were published in {monthTitle(month)} for your {data.held_count} holding{data.held_count === 1 ? '' : 's'}.
                   {data.latest ? ` The app has notices saved from ${formatDay(data.earliest!)} to ${formatDay(data.latest)}.` : ' The app has not saved any notices yet.'}
+                  {data.latest && data.latest.slice(0, 7) !== month && (
+                    <Button size="md" className="mt-3 flex" data-testid="cal-jump-latest" onClick={() => { setMonth(data.latest!.slice(0, 7)); setPicked(null) }}>
+                      Show {monthTitle(data.latest.slice(0, 7))}, the latest month with notices
+                    </Button>
+                  )}
                 </p>
               )}
               <p className="mt-4 text-xs text-muted">{items.length} notice{items.length === 1 ? '' : 's'} in {monthTitle(month)} · read for {data.held_count} holding{data.held_count === 1 ? '' : 's'} · from the PSX data portal</p>

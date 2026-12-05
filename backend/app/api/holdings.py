@@ -9,7 +9,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..deps import get_db, request_sync, today_pkt
+from ..deps import get_db, request_sync, session_dates, today_pkt
 from ..services import portfolio as svc
 
 router = APIRouter(prefix="/api", tags=["holdings"])
@@ -42,8 +42,10 @@ def symbols(q: str = Query("", max_length=60), limit: int = Query(10, ge=1, le=5
 
 
 @router.get("/holdings")
-def list_holdings(conn=Depends(get_db)):
-    return svc.portfolio_view(conn)
+def list_holdings(request: Request, conn=Depends(get_db)):
+    """All lots and totals, plus the trading day the saved prices belong to (for the "Latest day" label)."""
+    _, session = session_dates(request, conn)
+    return {**svc.portfolio_view(conn), "session_date": session.isoformat() if session else None}
 
 
 @router.post("/holdings", status_code=201)

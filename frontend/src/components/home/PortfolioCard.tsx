@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getSince, type MarketReport, type Overview, type PortfolioHistory, type Since } from '@/lib/api'
-import { formatDay, formatRs, todayPkt } from '@/lib/format'
+import { formatDay, formatRs, latestDayLabel, todayPkt } from '@/lib/format'
 import { baselineFor, loadStore, recordVisit, saveStore, type Visit } from '@/lib/lastVisit'
 import { MIN_TREND_POINTS } from '@/lib/trend'
 
@@ -142,7 +142,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
         />
         <Tile
           // Name the trading day (Ebbinghaus/recognition: "latest" alone hides how old the numbers are).
-          label={overview.session_date && overview.session_date !== todayPkt() ? `Latest day, ${formatDay(overview.session_date)}` : 'Latest day (today)'}
+          label={latestDayLabel(overview.session_date)}
           value={
             k.day_change == null ? DASH : (
               <FlashOnChange value={k.day_change}>

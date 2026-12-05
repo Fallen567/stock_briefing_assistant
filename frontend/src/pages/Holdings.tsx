@@ -142,7 +142,7 @@ export default function Holdings() {
           <StaggerItem className="@container">
             <dl className="grid gap-4 @2xl:grid-cols-3">
               <ValueTile totals={data.totals} className={TILE} />
-              <TodayTile totals={data.totals} className={TILE} />
+              <TodayTile totals={data.totals} sessionDate={data.session_date} className={TILE} />
               <ProfitTile totals={data.totals} className={TILE} />
             </dl>
             {data.totals.missing_quotes > 0 && (

@@ -268,6 +268,14 @@ describe('notices calendar', () => {
     render(<Mount><NoticeCalendar /></Mount>)
     expect(await screen.findByTestId('cal-empty')).toHaveTextContent('No notices were published in December 2026')
   })
+
+  it('offers a one-click way to the latest month that has notices when this month is empty', async () => {
+    api.cal = calendar({ items: [], latest: '2026-11-26' })
+    render(<Mount><NoticeCalendar /></Mount>)
+    await userEvent.click(await screen.findByTestId('cal-jump-latest'))
+    expect(screen.getByTestId('cal-month')).toHaveTextContent('November 2026')
+    expect(screen.queryByTestId('cal-jump-latest')).toBeNull()
+  })
 })
 
 // ------------------------------------------------------------------ Hear trend

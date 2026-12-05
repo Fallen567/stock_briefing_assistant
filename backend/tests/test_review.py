@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -87,3 +89,12 @@ def test_dividends_and_news_go_to_the_notices_answer(conn7):
     rich(conn7)
     for q in ("dividends coming up", "any news"):
         assert ask7(conn7, q)["intent"] == "notices", q
+
+
+from tests.test_phase7 import client  # noqa: E402,F401
+
+
+def test_holdings_api_says_which_trading_day_its_prices_belong_to(client):
+    body = client.get("/api/holdings").json()
+    assert body["totals"]["lots"] == 1
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", body["session_date"])

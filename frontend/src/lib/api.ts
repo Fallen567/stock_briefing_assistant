@@ -66,6 +66,8 @@ export interface Portfolio {
   holdings: Lot[]
   totals: Totals
   has_sample: boolean
+  /** The trading day the saved prices belong to (older than today after a holiday or when fetching was off). */
+  session_date?: string | null
 }
 
 export interface SymbolResult {
