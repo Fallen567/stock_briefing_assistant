@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
 from ..market_hours import MarketCalendar
+from . import analytics
 from . import insights as engine
 
 LENGTHS = ("short", "standard", "detailed")
@@ -80,8 +81,11 @@ def data_state(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, now: da
         last_close = cal.last_session_end(now)
         if last_close is not None and saved < last_close:
             stale, reason = True, "close"
+            # Older than the session before that close too: the app was off for one or more whole trading days.
+            if cal.latest_session_date(saved) and cal.latest_session_date(saved) < last_close.astimezone(cal.tz).date():
+                reason = "days"
     return {"state": "live" if is_open else "closed", "as_of": newest, "saved_pkt": saved, "age_minutes": age,
-            "market_open": is_open, "stale": bool(stale), "stale_reason": reason}
+            "market_open": is_open, "stale": bool(stale), "stale_reason": reason, "prices_day": cal.latest_session_date(saved)}
 
 
 # ------------------------------------------------------------------ choosing sentences
@@ -115,6 +119,12 @@ class _Plan:
         return chosen
 
 
+def _stale_line(ds: dict) -> tuple[str, dict]:
+    if ds["stale_reason"] == "days":
+        return "briefing_stale_days", {"day": ds["prices_day"]}
+    return ("briefing_stale_open" if ds["stale_reason"] == "open" else "briefing_stale_close"), {}
+
+
 def _market_part(plan: _Plan, report: dict, ds: dict, when: str, detailed: bool) -> None:
     if ds["state"] == "none":
         plan.add("market", "briefing_no_prices", mandatory=True)
@@ -125,7 +135,7 @@ def _market_part(plan: _Plan, report: dict, ds: dict, when: str, detailed: bool)
     else:
         plan.add("market", "briefing_closed", {"time": saved.strftime("%H:%M"), "saved": saved.date()}, mandatory=True)
     if ds["stale"]:
-        plan.add("market", "briefing_stale_open" if ds["stale_reason"] == "open" else "briefing_stale_close", mandatory=True)
+        plan.add("market", *_stale_line(ds), mandatory=True)
     ins = {i["category"]: i for i in report["market"]["insights"]}
     if not ins:
         plan.add("market", "briefing_market_none", mandatory=True)
@@ -192,7 +202,7 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
     if length not in LENGTHS:
         raise ValueError(f"length must be one of {LENGTHS}")
     now = (now or cal.now()).astimezone(cal.tz)
-    today, session = now.date(), cal.latest_session_date(now)
+    today, session = now.date(), analytics.prices_session(conn, cal, cal.latest_session_date(now))
     report = engine.build_report(conn, cfg, today=today, session=session, sensitivity=sensitivity)
     when = engine._when(session, today)
     ds = data_state(conn, cfg, cal, now)

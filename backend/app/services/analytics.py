@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import sqlite3
 import statistics
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from ..data.base import index_return_pct
 from . import portfolio as portfolio_svc
@@ -38,6 +38,20 @@ SELECT s.symbol, s.name, s.sector, s.in_kse100, s.shariah_compliant,
 FROM symbols s JOIN quotes q ON q.symbol = s.symbol LEFT JOIN fundamentals f ON f.symbol = s.symbol
 WHERE q.price IS NOT NULL
 """
+
+
+def prices_session(conn: sqlite3.Connection, cal, session: date | None) -> date | None:
+    """The trading day the SAVED prices belong to. Normally that is the latest session, but if the app was off for a
+    few days the newest prices are older: prices saved on Sat 29 Nov describe Fri 27 Nov, not today's session. Every
+    "today" / "on 4 Dec" label uses this date, so old prices are never described as if they were from a later day."""
+    newest = conn.execute("SELECT MAX(fetched_at) FROM quotes WHERE price IS NOT NULL").fetchone()[0]
+    if newest is None or session is None:
+        return session
+    saved = datetime.fromisoformat(newest.replace("Z", "+00:00"))
+    if saved.tzinfo is None:
+        saved = saved.replace(tzinfo=timezone.utc)
+    of_prices = cal.latest_session_date(saved)
+    return min(session, of_prices) if of_prices else session
 
 
 def load_stocks(conn: sqlite3.Connection) -> dict[str, dict]:

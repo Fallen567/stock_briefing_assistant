@@ -27,6 +27,7 @@ from datetime import datetime
 from .. import storage
 from ..market_hours import MarketCalendar
 from . import briefing as bf
+from . import analytics
 from . import insights as engine
 from . import portfolio as pf_svc
 
@@ -250,7 +251,7 @@ def _data_note(reply: _Reply, ds: dict) -> None:
     else:
         reply.engine_tpl("briefing_closed", {"time": saved.strftime("%H:%M"), "saved": saved.date()})
     if ds["stale"]:
-        reply.engine_tpl("briefing_stale_open" if ds["stale_reason"] == "open" else "briefing_stale_close")
+        reply.engine_tpl(*bf._stale_line(ds))
 
 
 def _help(reply: _Reply, first: str = "ask_help_1") -> None:
@@ -441,7 +442,7 @@ def answer(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, text: str, 
     """Answer one question. `symbol` is a company the user already picked from a candidate list (it skips the
     name matching). `context_symbol` is the stock page being looked at, for "tell me about this one"."""
     now = (now or cal.now()).astimezone(cal.tz)
-    today, session = now.date(), cal.latest_session_date(now)
+    today, session = now.date(), analytics.prices_session(conn, cal, cal.latest_session_date(now))
     q = normalise(text)[:MAX_QUERY]
     ds = bf.data_state(conn, cfg, cal, now)
     ctx = {"today": today, "session": session, "ds": ds, "sensitivity": sensitivity}

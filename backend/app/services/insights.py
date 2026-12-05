@@ -151,6 +151,7 @@ TEMPLATES: dict[str, str] = {
     "briefing_open": "The market is open. Prices were last updated {age:age} ago, at {time:time} PKT.",
     "briefing_closed": "The market is closed. Prices were last checked at {time:time} PKT on {saved:date}.",
     "briefing_stale_open": "These prices are older than expected while the market is open, so they may have changed since.",
+    "briefing_stale_days": "These prices are from the trading day of {day:date}. The app has not read prices since then, so they are out of date.",
     "briefing_stale_close": "These prices were saved before the last close, so they may differ from the final closing prices.",
     "briefing_no_prices": "No prices have been saved yet, so there is little to report.",
     "briefing_market_none": "No KSE-100 prices are saved yet, so there is no market summary.",
