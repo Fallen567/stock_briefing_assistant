@@ -56,7 +56,7 @@ ASK_TEMPLATES: dict[str, str] = {
     "ask_sector_line": "{sector}: {weight:share} of your portfolio's value.",
     "ask_vs_both": "Your portfolio changed {pf:pct} {when}, while the KSE-100 changed {index:pct}.",
     "ask_vs_gap": "The gap between them is {gap:pp}.",
-    "ask_vs_noindex": "No KSE-100 move is saved yet, so there is nothing to compare your portfolio with.",
+    "ask_vs_noindex": "The KSE-100's move for this trading day is not saved, so there is nothing to compare your portfolio with.",
     "ask_vs_noportfolio": "Your portfolio has no priced holdings yet, so there is nothing to compare with the KSE-100.",
     "ask_navigate": "Opening {page}.",
     "ask_news_intro": "Headlines that mention your holdings are listed below with their source and date.",

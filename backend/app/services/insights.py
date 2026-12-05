@@ -154,7 +154,7 @@ TEMPLATES: dict[str, str] = {
     "briefing_stale_days": "These prices are from the trading day of {day:date}. The app has not read prices since then, so they are out of date.",
     "briefing_stale_close": "These prices were saved before the last close, so they may differ from the final closing prices.",
     "briefing_no_prices": "No prices have been saved yet, so there is little to report.",
-    "briefing_market_none": "No KSE-100 prices are saved yet, so there is no market summary.",
+    "briefing_market_none": "The KSE-100's move for this trading day is not saved, so there is no market summary.",
     "briefing_no_holdings": "You have not added any holdings yet, so there is no portfolio to report. You can add some on the Holdings page.",
     "briefing_holdings_unpriced": "None of your holdings has a saved price yet, so there are no portfolio figures.",
     "briefing_missing_prices": "{count:n0} of your {total:n0} holding entries have no saved price yet, and are left out of these figures.",
