@@ -11,6 +11,7 @@
 | 9 Accessibility + evaluation | Done, reviewed, pushed |
 | 4b History-based rules | Waiting: choose a price-history source (PLAN §9) |
 | 10 3D graphics | Waiting: is OpenGL required? |
+| Whole-project review (5 Dec) | Done, pushed: 13 fixes, see `docs/review-2026-12-05.md` |
 
 ## Packages installed since 2026-12-03
 
@@ -45,6 +46,15 @@ npm install
 npm run dev
 ```
 Open http://localhost:5173. If there are no holdings, press **Try a sample portfolio**. Then test in **Chrome and Edge**, with sound on.
+
+### Review fixes (5 Dec): quick checks
+1. Home, with the app not fetching for a few days: the tile says "Latest day, Fri 27 Nov" (not "today"), and
+   Needs attention says "Nothing unusual on 27 Nov."
+2. Holdings: the same dated "Latest day" tile.
+3. Ask (press A): try "what is beta", "what does P/E mean", "what is my best stock", "compare OGDC and PPL",
+   "which stock is riskiest", "dividends coming up". Each gets a sensible, fact-only answer.
+4. Portfolio → Notices calendar on an empty month: press "Show November 2026, the latest month with notices".
+5. A stock page with a notice that has no PDF: the row shows "No PSX link" and its date lines up with the rest.
 
 ### Phase 6: audio briefing
 1. Clear the site's data and reload. Does the 3-step intro appear? Skip it, then reopen it in Settings.
