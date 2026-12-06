@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AskProvider } from '@/components/ask/AskProvider'
+import { GestureProvider } from '@/components/gestures/GestureProvider'
+import { TestSource } from '@/lib/gestures/camera'
 import { BriefingProvider } from '@/components/briefing/BriefingProvider'
 import { HearTrend } from '@/components/charts/HearTrend'
 import { Kmi30Badge, KMI30_EXPLANATION } from '@/components/Kmi30Badge'
@@ -70,7 +72,9 @@ function Mount({ children }: { children: React.ReactNode }) {
     <MemoryRouter>
       <ToastProvider>
         <BriefingProvider engine={new FakeEngine()} fetchBriefing={() => Promise.resolve(makeBriefing())}>
-          <AskProvider>{children}</AskProvider>
+          <AskProvider>
+            <GestureProvider source={() => new TestSource()}>{children}</GestureProvider>
+          </AskProvider>
         </BriefingProvider>
       </ToastProvider>
     </MemoryRouter>
@@ -439,11 +443,13 @@ describe('settings page', () => {
         <ToastProvider>
           <BriefingProvider engine={new FakeEngine()} fetchBriefing={() => Promise.resolve(makeBriefing())}>
             <AskProvider>
-              <Routes>
-                <Route element={<Outlet context={ctx} />}>
-                  <Route index element={<Settings />} />
-                </Route>
-              </Routes>
+              <GestureProvider source={() => new TestSource()}>
+                <Routes>
+                  <Route element={<Outlet context={ctx} />}>
+                    <Route index element={<Settings />} />
+                  </Route>
+                </Routes>
+              </GestureProvider>
             </AskProvider>
           </BriefingProvider>
         </ToastProvider>

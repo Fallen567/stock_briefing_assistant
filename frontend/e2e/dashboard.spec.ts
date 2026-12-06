@@ -44,7 +44,7 @@ test.describe('Home', () => {
     await page.goto('/')
     const card = page.getByRole('region', { name: 'Needs attention' })
     await expect(card.getByText(/^Nothing unusual (today|on \d{1,2} [A-Z][a-z]{2})\.$/)).toBeVisible()
-    await expect(card.getByText(/A quiet list does not rule out/)).toBeVisible()
+    await expect(card.getByText(/A quiet list does not rule those out/)).toBeVisible()
     const trigger = card.getByRole('button', { name: 'Which checks are waiting' })
     await trigger.focus()
     await page.keyboard.press('Enter')

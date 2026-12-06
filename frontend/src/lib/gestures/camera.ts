@@ -1,0 +1,139 @@
+/**
+ * Camera gestures, the camera part (PLAN phase 11). Turns webcam frames into GestureFrames for engine.ts.
+ *
+ * Privacy (proposal §7):
+ * - Nothing starts until the user switches gestures on, and the camera is released on stop, on error and when
+ *   the page goes away.
+ * - Hand tracking runs in this browser tab (MediaPipe, WebAssembly). The model and its program files are served
+ *   by this app (/mediapipe/...), so no frame and no request leaves the device. Frames are never stored.
+ * - About 15 frames a second are looked at, which is plenty for hand poses and keeps the laptop cool.
+ *
+ * Tests never use a real camera: the `FrameSource` interface lets them feed recorded or synthetic frames.
+ */
+import { fromMediaPipe, type GestureFrame } from './engine'
+
+export type CameraStatus = 'off' | 'starting' | 'on' | 'denied' | 'unavailable' | 'error'
+
+export interface FrameSource {
+  /** Start producing frames; resolves once the first frame can be produced. */
+  start(onFrame: (f: GestureFrame) => void): Promise<void>
+  stop(): void
+  /** The live camera stream, for the small mirrored preview (null for test sources). */
+  readonly stream: MediaStream | null
+}
+
+export class CameraError extends Error {
+  readonly status: Extract<CameraStatus, 'denied' | 'unavailable' | 'error'>
+  constructor(message: string, status: Extract<CameraStatus, 'denied' | 'unavailable' | 'error'>) {
+    super(message)
+    this.status = status
+  }
+}
+
+const FRAME_MS = 1000 / 15
+
+/** Where the self-hosted MediaPipe files live (copied there by scripts/copy-mediapipe.mjs). */
+function assetBase(): string {
+  return `${import.meta.env.BASE_URL}mediapipe/`
+}
+
+/** The real thing: webcam + MediaPipe GestureRecognizer, loaded only when first needed. */
+export class MediaPipeSource implements FrameSource {
+  stream: MediaStream | null = null
+  private video: HTMLVideoElement | null = null
+  private raf = 0
+  private stopped = false
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private recognizer: any = null
+
+  async start(onFrame: (f: GestureFrame) => void): Promise<void> {
+    this.stopped = false
+    if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('This browser cannot use a camera.', 'unavailable')
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false })
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : ''
+      if (name === 'NotAllowedError' || name === 'SecurityError') throw new CameraError('Camera permission was not given.', 'denied')
+      if (name === 'NotFoundError' || name === 'OverconstrainedError') throw new CameraError('No camera was found.', 'unavailable')
+      throw new CameraError('The camera could not be started.', 'error')
+    }
+    if (this.stopped) return this.release()
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.srcObject = this.stream
+    await video.play()
+    this.video = video
+
+    try {
+      const { FilesetResolver, GestureRecognizer } = await import('@mediapipe/tasks-vision')
+      const files = await FilesetResolver.forVisionTasks(`${assetBase()}wasm`)
+      const options = (delegate: 'GPU' | 'CPU') => ({
+        baseOptions: { modelAssetPath: `${assetBase()}gesture_recognizer.task`, delegate },
+        runningMode: 'VIDEO' as const,
+        numHands: 1,
+      })
+      try {
+        this.recognizer = await GestureRecognizer.createFromOptions(files, options('GPU'))
+      } catch {
+        this.recognizer = await GestureRecognizer.createFromOptions(files, options('CPU')) // no usable GPU
+      }
+    } catch {
+      this.release()
+      throw new CameraError('The hand-tracking model could not be loaded.', 'error')
+    }
+    if (this.stopped) return this.release()
+
+    let last = 0
+    const loop = (now: number) => {
+      if (this.stopped) return
+      this.raf = requestAnimationFrame(loop)
+      if (now - last < FRAME_MS || video.readyState < 2) return
+      last = now
+      const result = this.recognizer.recognizeForVideo(video, now)
+      const top = result.gestures?.[0]?.[0]
+      const wrist = result.landmarks?.[0]?.[0]
+      onFrame({
+        t: now,
+        hand: Boolean(wrist),
+        gesture: fromMediaPipe(top?.categoryName),
+        score: top?.score ?? 0,
+        wrist: wrist ? { x: wrist.x, y: wrist.y } : undefined,
+      })
+    }
+    this.raf = requestAnimationFrame(loop)
+  }
+
+  stop(): void {
+    this.stopped = true
+    this.release()
+  }
+
+  private release(): void {
+    cancelAnimationFrame(this.raf)
+    this.stream?.getTracks().forEach((t) => t.stop())
+    this.stream = null
+    if (this.video) this.video.srcObject = null
+    this.video = null
+    this.recognizer?.close?.()
+    this.recognizer = null
+  }
+}
+
+/**
+ * For the end-to-end tests (Playwright): frames come from `window.__psxGestureFeed(frame)` instead of a camera.
+ * Only used when the test page sets `window.__psxFakeGestures = true` before the app loads.
+ */
+export class TestSource implements FrameSource {
+  readonly stream = null
+  async start(onFrame: (f: GestureFrame) => void): Promise<void> {
+    ;(window as unknown as { __psxGestureFeed?: (f: GestureFrame) => void }).__psxGestureFeed = onFrame
+  }
+  stop(): void {
+    delete (window as unknown as { __psxGestureFeed?: unknown }).__psxGestureFeed
+  }
+}
+
+export function defaultSource(): FrameSource {
+  return (window as unknown as { __psxFakeGestures?: boolean }).__psxFakeGestures ? new TestSource() : new MediaPipeSource()
+}

@@ -1,14 +1,16 @@
 import * as Radix from '@radix-ui/react-dialog'
-import { CalendarDays, ChartPie, CornerDownLeft, Grid3x3, House, Keyboard, LineChart, MessageCircle, Play, Plus, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { Camera, CalendarDays, ChartPie, CornerDownLeft, Grid3x3, House, Keyboard, LineChart, MessageCircle, Play, Plus, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAsk } from '@/components/ask/AskProvider'
+import { useGesturesOptional } from '@/components/gestures/GestureProvider'
 import { useHoldings } from '@/hooks/useHoldings'
 import { searchSymbols, type SymbolResult } from '@/lib/api'
 import { arrange, GROUP_ORDER, moveActive, type PaletteItem } from '@/lib/palette'
 import { cn } from '@/lib/utils'
 
 const ICONS: Record<string, LucideIcon> = {
+  gestures: Camera,
   home: House, portfolio: ChartPie, relations: Grid3x3, calendar: CalendarDays, holdings: Wallet, settings: Settings, play: Play, ask: MessageCircle, keys: Keyboard, add: Plus, stock: LineChart,
 }
 
@@ -58,6 +60,8 @@ export function CommandPalette({ open, onOpenChange, onPlay, onShowShortcuts }: 
 function PaletteBody({ onOpenChange, onPlay, onShowShortcuts }: Omit<Props, 'open'>) {
   const navigate = useNavigate()
   const { openAsk } = useAsk()
+  const gestures = useGesturesOptional()
+  const cameraOn = gestures?.status === 'on' || gestures?.status === 'starting'
   const holdings = useHoldings()
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<SymbolResult[]>([])
@@ -79,9 +83,12 @@ function PaletteBody({ onOpenChange, onPlay, onShowShortcuts }: Omit<Props, 'ope
       { id: 'ask', group: 'Actions', label: 'Ask a question', keywords: 'voice speak type mic', keys: 'A', run: openAsk },
       { id: 'add', group: 'Actions', label: 'Add a holding', keywords: 'purchase shares new stock', run: go('/holdings', { add: true }) },
       { id: 'keys', group: 'Actions', label: 'Show keyboard shortcuts', keywords: 'help keys', keys: '?', run: onShowShortcuts },
+      ...(gestures
+        ? [{ id: 'gestures', group: 'Actions' as const, label: cameraOn ? 'Turn camera gestures off' : 'Turn camera gestures on', keywords: 'camera hand webcam gesture palm swipe', run: cameraOn ? gestures.stop : gestures.start }]
+        : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onPlay, onShowShortcuts, openAsk, navigate],
+    [onPlay, onShowShortcuts, openAsk, navigate, gestures, cameraOn],
   )
 
   // Stocks: the ones you hold when nothing is typed, otherwise a search of every PSX listing.

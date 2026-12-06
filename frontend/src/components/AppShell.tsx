@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
 import { AskSheet } from '@/components/ask/AskSheet'
+import { GestureIndicator } from '@/components/gestures/GestureIndicator'
 import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Disclaimer } from '@/components/Disclaimer'
@@ -204,6 +205,7 @@ export function AppShell() {
           <div className="order-last w-full md:order-none md:w-auto">
             <StatusBar state={state} />
           </div>
+          <GestureIndicator />
           <Button size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
             <Search aria-hidden="true" size={18} />
             Search

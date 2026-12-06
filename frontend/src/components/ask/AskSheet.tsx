@@ -147,12 +147,14 @@ export function AskSheet({ voiceDeps }: Props) {
 }
 
 function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInputElement | null> } & Props) {
-  const { closeAsk, speaker, speakerState, speakAnswers, setSpeakAnswers, contextSymbol } = useAsk()
+  const { closeAsk, speaker, speakerState, speakAnswers, setSpeakAnswers, contextSymbol, peekPendingQuestion, clearPendingQuestion } = useAsk()
+  // The body mounts each time the sheet opens, so a handed-over question is read here (and cleared in an effect).
+  const [initialQuestion] = useState(() => peekPendingQuestion())
   const { player, state: briefing } = useBriefing()
   const navigate = useNavigate()
   const notify = useToast()
   const [view, setView] = useState<View>({ kind: 'idle' })
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialQuestion ?? '')
   const request = useRef(0)
   const controller = useRef<AbortController | null>(null)
 
@@ -198,6 +200,20 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
     },
     [speaker, closeAsk, navigate, notify, contextSymbol, speakAnswers],
   )
+
+  // A question handed over when the sheet opened (a camera gesture's "tell me about this one"): asked once, on open.
+  const handedOver = useRef(initialQuestion)
+  useEffect(() => {
+    const q = handedOver.current
+    if (!q) return
+    // One tick later, and cancelled by the cleanup: React's development double-mount then asks exactly once.
+    const t = window.setTimeout(() => {
+      handedOver.current = null
+      clearPendingQuestion()
+      ask(q, 'chip')
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [ask, clearPendingQuestion])
 
   // The recogniser's final text goes straight to the same matcher as typing. "Heard" shows it, with Edit.
   useEffect(() => {

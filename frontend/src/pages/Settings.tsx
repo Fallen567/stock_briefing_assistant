@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useAppContext } from '@/components/AppShell'
 import { useAsk } from '@/components/ask/AskProvider'
 import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
+import { GestureSettingsCard } from '@/components/gestures/GestureSettingsCard'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
 import { Button } from '@/components/ui/button'
@@ -220,6 +221,10 @@ export default function Settings() {
               </Button>
             </div>
           </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <GestureSettingsCard />
         </StaggerItem>
 
         <StaggerItem>

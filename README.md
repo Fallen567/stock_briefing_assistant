@@ -20,7 +20,7 @@ Price history comes from PSX's public daily market summary file (`HISTORY_SOURCE
 ```
 cd frontend
 npm install
-npm run dev
+npm run dev   # first time: also copies the hand-tracking files and downloads the gesture model (8.4 MB, once)
 ```
 Open http://localhost:5173 (the port is fixed; the backend only allows that origin).
 

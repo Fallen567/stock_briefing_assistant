@@ -19,7 +19,7 @@ export const MAX_RESULTS = 400
 export const MAX_SESSIONS = 100
 export const MAX_SUS = 100
 
-export type Modality = 'voice' | 'keyboard' | 'pointer'
+export type Modality = 'voice' | 'keyboard' | 'pointer' | 'gesture'
 export type Condition = 'quiet' | 'noisy'
 export type Order = 'listed' | 'reversed'
 export type Outcome = 'done' | 'gave_up'

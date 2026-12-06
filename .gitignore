@@ -29,3 +29,6 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# MediaPipe files copied/downloaded by frontend/scripts/copy-mediapipe.mjs
+frontend/public/mediapipe/
