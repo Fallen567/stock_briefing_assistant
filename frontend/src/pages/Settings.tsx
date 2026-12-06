@@ -236,8 +236,8 @@ export default function Settings() {
               options={SENSITIVITIES.map((o) => ({ value: o.value, label: o.label, hint: o.hint }))}
             />
             <p className="mt-3 max-w-prose text-xs text-muted" data-testid="sens-note">
-              Honest note: the unusual-move check compares today with about 60 saved days. Until enough days are saved it is switched off, so changing this
-              setting does not change the list yet. Your choice is remembered and is used as soon as the check runs.
+              How it works: each stock's move is compared with its typical daily move over about 60 earlier trading days of saved prices. A stock with less
+              saved history is not checked yet, and Home lists which checks are waiting.
             </p>
           </Card>
         </StaggerItem>

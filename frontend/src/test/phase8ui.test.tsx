@@ -472,7 +472,7 @@ describe('settings page', () => {
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false })
     expect(screen.getByRole('button', { name: /130%/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('contrast-switch')).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('sens-note')).toHaveTextContent('switched off')
+    expect(screen.getByTestId('sens-note')).toHaveTextContent('60 earlier trading days')
     // a reload remembers all of it
     reloadAppSettings()
     expect(html.dataset.text).toBe('130')

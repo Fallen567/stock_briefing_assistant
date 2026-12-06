@@ -281,16 +281,3 @@ def test_days_without_a_saved_index_level_keep_the_stock_line_and_leave_a_gap_in
     assert chart["index_gaps"] == len(gap) and not chart["index_missing"]
     first = chart["points"][0]
     assert first["stock"] == 100 and first["index"] == 100  # both lines still start together
-
-
-def test_once_history_is_saved_the_switched_off_notes_say_not_built_and_point_to_relationships():
-    from app.services import insights
-    from app.settings import load_insights_config
-    from tests.test_phase7 import banned_in
-    cfg = load_insights_config()
-    h = {"days": 115, "last_date": "2026-12-04", "needed": 60, "usable": False, "reason": "not_built"}
-    text = insights._history_insight(cfg, "portfolio", None, h).text
-    assert "not switched on yet" in text and "Relationships tab" in text
-    assert "so they stay switched off" not in text and not banned_in(text)
-    few = insights._history_insight(cfg, "portfolio", None, {**h, "days": 10, "reason": "few"}).text
-    assert "Only 10 days" in few

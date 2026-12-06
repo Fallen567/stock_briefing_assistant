@@ -9,7 +9,8 @@ Finance words, in plain language:
 - Index points: the unit a stock-market index is quoted in (the KSE-100 trades around 177,000
   points). Each stock adds or removes some of those points each day, in proportion to its size.
 - Beta: how strongly a stock follows the market. Beta 1 = moves one-for-one with the index,
-  2 = twice as much. Measuring it needs months of history, so Phase 4a ASSUMES beta = 1.
+  2 = twice as much. It is measured from saved history (history_metrics.beta); without enough shared
+  days with the KSE-100 it is ASSUMED to be 1, and the explanation says so.
 - Sector: a group of similar companies (banks, cement, oil...). Comparing a stock with the
   other companies in its sector says what is normal for that kind of business.
 - Median: the middle value of a list (half above, half below). Unlike an average, one extreme
@@ -172,7 +173,8 @@ def peer_stats(stocks: dict[str, dict], symbol: str, min_peers: int) -> dict:
 
 
 # ------------------------------------------------------------------ move attribution
-def attribution(stock_pct: float | None, market_pct: float | None, sector_avg_pct: float | None, beta: float = 1.0) -> dict | None:
+def attribution(stock_pct: float | None, market_pct: float | None, sector_avg_pct: float | None, beta: float = 1.0,
+                beta_assumed: bool = True) -> dict | None:
     """Split a stock's move today into: the market's part, its sector's part, and what is left.
 
         market part   = beta x KSE-100 move
@@ -197,7 +199,7 @@ def attribution(stock_pct: float | None, market_pct: float | None, sector_avg_pc
         "sector_pct": sector,
         "specific_pct": specific,
         "beta": beta,
-        "beta_assumed": True,
+        "beta_assumed": beta_assumed,
         "sector_avg_pct": sector_avg_pct,
         "dominant": max(parts, key=lambda k: abs(parts[k])),
     }
@@ -262,9 +264,9 @@ def portfolio_state(conn: sqlite3.Connection, index_change_pct: float | None) ->
 def history_status(conn: sqlite3.Connection, symbols: list[str], today: date, cfg: dict) -> dict[str, dict]:
     """Is there enough RECENT saved history to run the checks that compare today with the past?
 
-    Usable = at least `min_history_days` rows AND the newest row is recent. (The index has old rows from
-    before history was switched off; stale data would give a wrong answer, so it does not count.)
-    Phase 4a does not implement those checks yet, so even "usable" history reports reason 'not_built'.
+    Usable = at least `min_history_days` rows AND the newest row is recent (stale data would give a wrong
+    answer, so it does not count). Usable history has reason 'ok'; the rules then still check that enough
+    back-to-back daily changes exist (history_metrics), and say so if not.
     """
     need = int(cfg["anomaly"]["min_history_days"])
     newest_ok = (today - timedelta(days=int(cfg["history"]["usable_max_gap_days"]))).isoformat()
@@ -279,8 +281,8 @@ def history_status(conn: sqlite3.Connection, symbols: list[str], today: date, cf
         elif last is None or last < newest_ok:
             reason = "stale"
         else:
-            reason = "not_built"
-        out[s] = {"days": days, "last_date": last, "needed": need, "usable": False, "reason": reason}
+            reason = "ok"
+        out[s] = {"days": days, "last_date": last, "needed": need, "usable": reason == "ok", "reason": reason}
     return out
 
 

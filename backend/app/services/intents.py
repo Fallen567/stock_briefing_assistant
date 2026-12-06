@@ -307,7 +307,8 @@ def _help(reply: _Reply, first: str = "ask_help_1") -> None:
 
 
 # ---- one stock
-STOCK_ORDER = ("price_limit_hit", "move_attribution", "volume_spike", "near_52w_extreme", "recent_notice", "valuation_context")
+STOCK_ORDER = ("price_limit_hit", "unusual_move", "move_in_range", "move_attribution", "volume_spike", "streak",
+               "near_52w_extreme", "recent_notice", "valuation_context", "beta")
 
 
 def _stock_reply(conn, cfg, cal, symbol: str, ctx: dict) -> _Reply:
@@ -373,7 +374,8 @@ def _portfolio_reply(report: dict, ctx: dict) -> _Reply:
     pf = report["portfolio"]["state"]
     if pf["totals"]["missing_quotes"]:
         reply.engine_tpl("briefing_missing_prices", {"count": pf["totals"]["missing_quotes"], "total": pf["totals"]["lots"]})
-    want = ("portfolio_day", "vs_market", "total_gain", "sample_note", "concentration_stock", "concentration_sector")
+    want = ("portfolio_day", "vs_market", "total_gain", "sample_note", "concentration_stock", "concentration_sector",
+            "portfolio_beta", "moves_together")
     for ins in report["portfolio"]["insights"]:
         if ins["category"] in want:
             reply.say(ins["text"], ins["template_key"])
@@ -399,7 +401,7 @@ def _market_reply(report: dict, ctx: dict) -> _Reply:
     insights = {i["category"]: i for i in report["market"]["insights"]}
     if not insights:
         reply.engine_tpl("briefing_market_none")
-    for cat in ("market_day", "market_breadth", "market_drivers"):
+    for cat in ("market_day", "market_trend", "market_breadth", "market_drivers", "market_volatility", "market_peak"):
         if cat in insights:
             reply.say(insights[cat]["text"], insights[cat]["template_key"])
     _data_note(reply, ctx["ds"])
@@ -418,7 +420,8 @@ def _unusual_reply(report: dict, ctx: dict) -> _Reply:
         reply.say(item["text"], item["template_key"])
     if not items:
         reply.engine_tpl("attention_none", {"when": when})
-    reply.engine_tpl("checks_off_note")  # never claim a quiet day rules out the checks that are switched off
+    if bf._checks_off(report):  # never claim a quiet day rules out the checks that are switched off
+        reply.engine_tpl("checks_off_note")
     _data_note(reply, ctx["ds"])
     reply.ask(*_sugg("recent notices", "how is my portfolio doing"))
     return reply

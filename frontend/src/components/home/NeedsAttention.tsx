@@ -15,8 +15,15 @@ import type { Parts } from '@/lib/chart'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
-/** Plain names for the checks that wait for saved price history (labels only; the reasons come from the backend). */
+/** Plain names for every check (labels only; what each found comes from the backend). */
 const CHECK_NAMES: Record<string, string> = {
+  price_limit_hit: 'A stock at its daily price limit',
+  near_52w_extreme: 'Close to a 52-week high or low',
+  volume_spike: 'Unusually heavy trading',
+  recent_notice: 'Recent PSX notices',
+  valuation_context: 'P/E compared with similar companies',
+  dividend_context: 'Dividend compared with similar companies',
+  move_attribution: 'Why each stock moved',
   unusual_move: 'Unusual move for a stock',
   streak: 'Several up or down days in a row',
   trend: 'The market’s recent trend',
@@ -125,12 +132,22 @@ export function NeedsAttention({ overview }: { overview: Overview | null }) {
         ) : (
           <EmptyState icon={ShieldCheck} title={attention?.message ?? 'Nothing unusual today.'}>
             <p>{attention?.coverage.note}</p>
-            <InfoPopover label="Which checks are waiting" className="-ml-2.5 mt-1">
-              <p className="font-semibold">These checks need saved price history before they can run:</p>
-              <ul className="list-disc pl-5">
-                {attention?.coverage.checks_waiting_for_history.map((c) => <li key={c}>{CHECK_NAMES[c] ?? c}</li>)}
-              </ul>
-            </InfoPopover>
+            {/* Recognition over recall: say what "nothing unusual" is based on, or what is still waiting. */}
+            {(attention?.coverage.checks_waiting_for_history.length ?? 0) > 0 ? (
+              <InfoPopover label="Which checks are waiting" className="-ml-2.5 mt-1">
+                <p className="font-semibold">These checks need more saved price history before they can run:</p>
+                <ul className="list-disc pl-5">
+                  {attention?.coverage.checks_waiting_for_history.map((c) => <li key={c}>{CHECK_NAMES[c] ?? c}</li>)}
+                </ul>
+              </InfoPopover>
+            ) : (
+              <InfoPopover label="Which checks ran" className="-ml-2.5 mt-1">
+                <p className="font-semibold">Every check ran and found nothing unusual:</p>
+                <ul className="list-disc pl-5">
+                  {attention?.coverage.checks_run.map((c) => <li key={c}>{CHECK_NAMES[c] ?? c}</li>)}
+                </ul>
+              </InfoPopover>
+            )}
           </EmptyState>
         )}
       </div>

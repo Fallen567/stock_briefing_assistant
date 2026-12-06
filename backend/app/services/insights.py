@@ -8,9 +8,10 @@ slots those facts in. Templates never produce numbers. The formatter adds the un
 number, so "+0.35%" and "−Rs 3,200" always say what they are. A test scans every template and every
 generated sentence for banned words (config/insights.yaml, section 4b-E).
 
-Phase 4a covers the rules that need no price history. Rules that compare today with the past (unusual
-move, streak, trend, volatility, beta, correlation, unusual portfolio day) return an honest
-"insufficient history" note instead of guessing. They arrive in Phase 4b.
+Phase 4a covers the rules that need no price history. Phase 4b adds the rules that compare today with the
+past (unusual move, streak, own-history volume, beta, market strength / trend / jumpiness / distance from the
+52-week high, unusual portfolio day, holdings that move together); the numbers come from history_metrics.py.
+When the saved history cannot support a rule, it returns an honest "insufficient history" note instead.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 
 from . import analytics
+from . import history_metrics as hm
 
 MINUS = "−"  # a real minus sign (easier to see and hear than a hyphen)
 DAY_DECIMALS_FROM = 1000  # Rs amounts of at least this size are shown without decimals
@@ -79,6 +81,7 @@ FORMATS = {
     "pts": _pts,
     "n0": lambda v: f"{v:,.0f}",
     "n1": lambda v: f"{v:.1f}",
+    "n2": lambda v: f"{MINUS if v < 0 else ''}{abs(v):.2f}",  # beta, correlation: "1.35", "−0.20"
     "x": lambda v: f"{v:.1f} times",
     "pe": lambda v: f"{v:.1f}",
     "date": _date,
@@ -106,6 +109,19 @@ TEMPLATES: dict[str, str] = {
     "market_up_points": "The KSE-100 rose {when} by {points:pts}.",
     "market_down_points": "The KSE-100 fell {when} by {points:pts}.",
     "market_flat_points": "The KSE-100 was little changed {when} ({points:pts}).",
+    # (4b) the same day, with its size judged against the index's own typical daily move
+    "market_up_modest": "The KSE-100 rose modestly {when}, up {change_pct:pcta} ({points:pts}).",
+    "market_up_strong": "The KSE-100 rose strongly {when}, up {change_pct:pcta} ({points:pts}).",
+    "market_up_sharp": "The KSE-100 rose sharply {when}, up {change_pct:pcta} ({points:pts}): an unusually large move for it.",
+    "market_down_modest": "The KSE-100 fell modestly {when}, down {change_pct:pcta} ({points:pts}).",
+    "market_down_strong": "The KSE-100 fell strongly {when}, down {change_pct:pcta} ({points:pts}).",
+    "market_down_sharp": "The KSE-100 fell sharply {when}, down {change_pct:pcta} ({points:pts}): an unusually large move for it.",
+    "market_trend_rising": "The KSE-100 has been rising over recent weeks: it is above its {short_days:n0}-day and {long_days:n0}-day averages, and changed {month_pct:pct} over the past month.",
+    "market_trend_falling": "The KSE-100 has been falling over recent weeks: it is below its {short_days:n0}-day and {long_days:n0}-day averages, and changed {month_pct:pct} over the past month.",
+    "market_trend_sideways": "The KSE-100 has moved sideways over recent weeks, without a clear rise or fall: it changed {month_pct:pct} over the past month.",
+    "market_volatility_jumpy": "The market has been jumpier than usual lately: the KSE-100's typical daily move over the last {recent_days:n0} trading days is {ratio:x} its usual size over the past year.",
+    "market_volatility_calm": "The market has been unusually calm lately: the KSE-100's typical daily move over the last {recent_days:n0} trading days is {ratio:x} its usual size over the past year.",
+    "market_peak": "The KSE-100 is {below_pct:pcta} below its 52-week high of {high:n0} points, reached on {high_date:date}.",
     "breadth_broad_gains": "Gains were broad: {advancers:n0} of {count:n0} KSE-100 stocks rose.",
     "breadth_broad_losses": "Losses were broad: {decliners:n0} of {count:n0} KSE-100 stocks fell.",
     "breadth_narrow_up": "The index rose, but only {advancers:n0} of {count:n0} stocks did: the gains came from a few big stocks.",
@@ -126,6 +142,12 @@ TEMPLATES: dict[str, str] = {
     "concentration_stock": "{symbol} is {weight:share} of your portfolio's value.",
     "concentration_sector": "{sector} companies make up {weight:share} of your portfolio's value.",
     "effective_holdings": "Your {count:n0} stocks are weighted like about {effective:n1} equal-sized holdings.",
+    "portfolio_unusual_up": "Your portfolio's rise {when} ({change_pct:pct}) is about {ratio:x} its typical daily move of {sigma:pcta}, which is unusual for it.",
+    "portfolio_unusual_down": "Your portfolio's fall {when} ({change_pct:pct}) is about {ratio:x} its typical daily move of {sigma:pcta}, which is unusual for it.",
+    "portfolio_beta_more": "Your portfolio has tended to swing more than the KSE-100: its beta, the money-weighted average of your stocks' betas, is {beta:n2}.",
+    "portfolio_beta_less": "Your portfolio has tended to swing less than the KSE-100: its beta, the money-weighted average of your stocks' betas, is {beta:n2}.",
+    "moves_together": "Your stocks have tended to rise and fall together: their average correlation over the last {n:n0} shared trading days is {average:n2}.",
+    "moves_together_pair": "{a} and {b} moved most closely together, with a correlation of {r:n2}.",
     # holdings
     "limit_upper": "{symbol} reached its daily upper price limit of {limit:rsu} {when}. PSX does not let a stock trade above this level in one day.",
     "limit_lower": "{symbol} reached its daily lower price limit of {limit:rsu} {when}. PSX does not let a stock trade below this level in one day.",
@@ -134,6 +156,16 @@ TEMPLATES: dict[str, str] = {
     "week52_low_new": "{symbol} is trading at or below its 52-week low of {low:rsu}.",
     "week52_low_near": "{symbol} is {gap:pcta} above its 52-week low of {low:rsu}.",
     "volume_spike": "{symbol} has traded {volume:n0} shares {when}, {ratio:x} PSX's 30-day average of {average:n0} shares a day.",
+    "volume_spike_own": "{symbol} has traded {volume:n0} shares {when}, {ratio:x} its average of {average:n0} shares a day over the last {days:n0} trading days.",
+    "unusual_up": "{symbol} rose {abs_pct:pcta} {when}, about {ratio:x} its typical daily move of {sigma:pcta}. That is unusual for this stock.",
+    "unusual_down": "{symbol} fell {abs_pct:pcta} {when}, about {ratio:x} its typical daily move of {sigma:pcta}. That is unusual for this stock.",
+    "move_in_range": "{symbol}'s move {when} ({change_pct:pct}) is within its usual range: about {ratio:x} its typical daily move of {sigma:pcta}.",
+    "streak_up": "{symbol} has closed higher {days:n0} trading days in a row, since {since:date}.",
+    "streak_down": "{symbol} has closed lower {days:n0} trading days in a row, since {since:date}.",
+    "beta_more": "Over the last {n:n0} trading days, {symbol} tended to swing more than the KSE-100: its beta is {beta:n2}, so when the index moved, {symbol} moved about {beta:n2} times as much on average.",
+    "beta_less": "Over the last {n:n0} trading days, {symbol} tended to swing less than the KSE-100: its beta is {beta:n2}, so when the index moved, {symbol} moved about {beta:n2} times as much on average.",
+    "beta_same": "Over the last {n:n0} trading days, {symbol} tended to move about as much as the KSE-100: its beta is {beta:n2}.",
+    "beta_against": "Over the last {n:n0} trading days, {symbol} tended to move against the KSE-100: its beta is {beta:n2}.",
     "notice_results": "{symbol} published a financial results announcement on {date:date}.",
     "notice_board_meeting": "{symbol} published a board meeting notice on {date:date}.",
     "notice_dividend": "{symbol} published a dividend notice on {date:date}.",
@@ -171,17 +203,12 @@ TEMPLATES: dict[str, str] = {
     "history_market": "How big today's index move is, its recent trend and how jumpy the market has been all compare today with past days, so they stay switched off. {reason}",
     "history_portfolio": "Unusual-day checks, how your holdings move together and how strongly your portfolio follows the market all compare today with past days, so they stay switched off. {reason}",
     "history_holding": "Checks for an unusual move in {symbol}, such as comparing it with its own recent swings, stay switched off. {reason}",
-    # the same notes once enough prices are saved, but the rules themselves are not built yet (phase 4b)
-    "history_market_not_built": "Checks that compare today's index move with past days, such as its recent trend and how jumpy the market has been, are not switched on yet.",
-    "history_portfolio_not_built": "Checks for an unusual day for your portfolio, and for how strongly it follows the market, are not switched on yet. Which of your stocks move together is on the Relationships tab.",
-    "history_holding_not_built": "Checks for an unusual move in {symbol}, such as comparing it with its own recent swings, are not switched on yet.",
 }
 
 HISTORY_REASONS = {
     "none": "No prices have been saved yet, and about {needed:n0} trading days are needed.",
     "few": "Only {days:n0} days of recent prices are saved so far, and about {needed:n0} are needed.",
     "stale": "The latest saved price is from {last_date:date}, which is too old to compare with.",
-    "not_built": "These checks are not switched on yet.",
 }
 
 # "How we know": the plain explanation shown behind the (i) button.
@@ -206,6 +233,19 @@ HOW: dict[str, str] = {
     "attribution_sector": "The sector part is the average move of the {peers:n0} other {sector} companies (weighted by size) minus the market's move. What is left is specific to the company.",
     "attribution_nosector": "There are fewer than {min_peers:n0} other companies in this sector, so no sector effect is estimated and everything beyond the market's move is shown as specific to the company.",
     "history": "Comparing today with the past needs about {needed:n0} trading days of saved prices. Better to say nothing than to guess.",
+    # 4b
+    "market_z": "The index's move is rebuilt from its 100 stocks, then compared with its typical daily move over the last {n:n0} trading days ({sigma:pcta}). Under {flat:n1} times that is called little changed, under {modest:n1} modest, under {strong:n1} strong, and more sharp.",
+    "trend": "Compared the latest KSE-100 level with its average over the last {short_days:n0} and {long_days:n0} saved trading days. Above both, with the shorter average above the longer, is called rising; below both, falling; anything else, sideways. It describes the past, not the future.",
+    "volatility_market": "The typical daily move of the last {recent_days:n0} trading days, compared with its usual (median) size over the past {baseline_n:n0} daily changes. {jumpy:n1} times or more is called jumpier than usual, {calm:n1} times or less unusually calm.",
+    "peak": "The highest saved KSE-100 closing level of the past 52 weeks, compared with the latest level. Mentioned when the gap is more than {min:n0}%.",
+    "unusual": "Compared today's change with this stock's typical daily move: the standard deviation of its last {n:n0} daily changes between back-to-back trading days. Today does not count towards its own typical move. {threshold:n1} times or more is called unusual (sensitivity setting: {level}).",
+    "streak": "Counted the trading days in a row on which the closing price rose (or fell). A missing day or an unchanged close ends the count.",
+    "volume_own": "Compared the shares traded in the latest session with the average of the last {days:n0} saved trading days. Shown when it is at least {multiple:x} the average. While the market is open today's volume is only partial.",
+    "beta": "Beta is the slope of this stock's daily changes against the KSE-100's on the same days (their covariance divided by the index's variance). Above {high:n1} is called swinging more than the market, below {low:n1} less. It describes the past, not the future.",
+    "attribution_measured": "The market part uses this stock's beta of {beta:n2}, measured over the last {n:n0} trading days it shares with the KSE-100. ",
+    "portfolio_unusual": "Your current holdings were valued on each past day that has a saved close for all of them, which gives the portfolio's typical daily move over the last {n:n0} trading days. {threshold:n1} times or more is called unusual (sensitivity setting: {level}).",
+    "portfolio_beta": "The average of your stocks' betas, weighted by how much money is in each. Above {high:n1} is called swinging more than the market, below {low:n1} less.",
+    "together": "The average of the correlations between every pair of your stocks over their last {n:n0} or more shared daily changes. Above {high:n1} is called tending to rise and fall together. Correlation describes the past, not the future.",
 }
 
 
@@ -264,22 +304,40 @@ def _history_reason(h: dict) -> str:
 def _history_insight(cfg: dict, scope: str, subject: str | None, h: dict, extra: dict | None = None) -> Insight:
     facts = {**h, **(extra or {})}
     facts["reason"] = _history_reason(h)
-    key = f"history_{scope}_not_built" if h.get("reason") == "not_built" else f"history_{scope}"
+    key = f"history_{scope}"
     return _make(cfg, "insufficient_history", scope, subject, "context", 0, 0, key, facts, _how("history", needed=h["needed"]))
 
 
 # ------------------------------------------------------------------ market rules
-def market_insights(cfg: dict, market: dict, session: date | None, today: date, hist: dict) -> list[Insight]:
+def _market_strength(cfg: dict, z: float) -> str:
+    """|z| of the index's move -> flat / modest / strong / sharp (thresholds in insights.yaml)."""
+    b = cfg["market"]["day_move_z"]
+    a = abs(z)
+    return "flat" if a < b["flat_below"] else "modest" if a < b["modest_below"] else "strong" if a < b["strong_below"] else "sharp"
+
+
+def market_insights(cfg: dict, market: dict, session: date | None, today: date, hist: dict,
+                    mm: dict | None = None) -> list[Insight]:
+    """`mm` = history_metrics.market_metrics (None when the index history cannot be used)."""
     if not market.get("available"):
         return []
     when = _when(session, today)
     m = market
     out: list[Insight] = []
-    suffix = "" if m["change_pct"] is not None else "_points"
-    key = f"market_{m['direction']}{suffix}"
-    out.append(_make(cfg, "market_day", "market", None, "info", 1, 0, key,
-                     {"when": when, "change_pct": m["change_pct"], "points": m["points_change"],
-                      "direction": m["direction"]}, HOW["market"]))
+    facts = {"when": when, "change_pct": m["change_pct"], "points": m["points_change"], "direction": m["direction"]}
+    z = (mm or {}).get("z") or {}
+    if m["change_pct"] is not None and z.get("z") is not None:
+        strength = _market_strength(cfg, z["z"])
+        direction = "up" if m["change_pct"] > 0 else "down"
+        key = "market_flat" if strength == "flat" else f"market_{direction}_{strength}"
+        b = cfg["market"]["day_move_z"]
+        out.append(_make(cfg, "market_day", "market", None, "info", 1, 0, key,
+                         {**facts, "strength": strength, "z": z["z"], "sigma": z["sigma"], "n": z["n"]},
+                         _how("market_z", n=z["n"], sigma=z["sigma"], flat=b["flat_below"], modest=b["modest_below"],
+                              strong=b["strong_below"])))
+    else:
+        suffix = "" if m["change_pct"] is not None else "_points"
+        out.append(_make(cfg, "market_day", "market", None, "info", 1, 0, f"market_{m['direction']}{suffix}", facts, HOW["market"]))
     if m["breadth"] == "broad_gains":
         bkey = "breadth_broad_gains"
     elif m["breadth"] == "broad_losses":
@@ -295,12 +353,32 @@ def market_insights(cfg: dict, market: dict, session: date | None, today: date, 
     if m["drivers"]:
         out.append(_make(cfg, "market_drivers", "market", None, "info", 1, 0, f"drivers_{m['direction']}",
                          {"drivers": m["drivers"]}, HOW["drivers"]))
-    out.append(_history_insight(cfg, "market", None, hist["KSE100"]))
+    mcfg = cfg["market"]
+    trend = (mm or {}).get("trend")
+    if trend and trend["month_pct"] is not None:
+        out.append(_make(cfg, "market_trend", "market", None, "info", 1, 0, f"market_trend_{trend['state']}", trend,
+                         _how("trend", short_days=trend["short_days"], long_days=trend["long_days"])))
+    vol = (mm or {}).get("volatility")
+    if vol and vol["state"] != "usual":
+        out.append(_make(cfg, "market_volatility", "market", None, "info", 1, 0, f"market_volatility_{vol['state']}", vol,
+                         _how("volatility_market", recent_days=vol["recent_days"], baseline_n=vol["baseline_n"],
+                              jumpy=mcfg["volatility"]["jumpy_ratio"], calm=mcfg["volatility"]["calm_ratio"])))
+    peak = (mm or {}).get("peak")
+    if peak and peak["below_pct"] > mcfg["below_52w_high_min_pct"]:
+        out.append(_make(cfg, "market_peak", "market", None, "info", 1, 0, "market_peak", peak,
+                         _how("peak", min=mcfg["below_52w_high_min_pct"])))
+    h = hist["KSE100"]
+    if not h["usable"]:
+        out.append(_history_insight(cfg, "market", None, h))
+    elif z.get("z") is None or not trend:
+        out.append(_history_insight(cfg, "market", None, {**h, "reason": "few", "days": z.get("n", 0)}))
     return out
 
 
 # ------------------------------------------------------------------ portfolio rules
-def portfolio_insights(cfg: dict, pf: dict, market: dict, session: date | None, today: date, hist: dict) -> list[Insight]:
+def portfolio_insights(cfg: dict, pf: dict, market: dict, session: date | None, today: date, hist: dict,
+                       pm: dict | None = None, sensitivity: str = "normal") -> list[Insight]:
+    """`pm` = history_metrics.portfolio_metrics (None when the holdings' history cannot be used)."""
     if not pf.get("available"):
         return []
     pcfg = cfg["portfolio"]
@@ -340,10 +418,39 @@ def portfolio_insights(cfg: dict, pf: dict, market: dict, session: date | None, 
         if pf["effective_holdings"] < pf["stock_count"] / 2:
             out.append(_make(cfg, "effective_holdings", "portfolio", None, "info", 1, 0, "effective_holdings",
                              {"count": pf["stock_count"], "effective": pf["effective_holdings"]}, HOW["effective_holdings"]))
-    # Honest note: the history-based portfolio checks. Use the holding with the least saved history.
+    # 4b: an unusual day for the whole portfolio, its beta, and how much the holdings move together
+    pm = pm or {}
+    z = pm.get("z") or {}
+    threshold = float(cfg["anomaly"]["z_threshold"][sensitivity])
+    # With a single holding this would only repeat that stock's own unusual-move line, so it needs two or more.
+    if (z.get("z") is not None and t["day_change_pct"] is not None and abs(z["z"]) >= threshold
+            and pf["stock_count"] >= 2):
+        mag = min(abs(z["z"]) / threshold, cfg["ranking"]["magnitude"]["unusual_move_cap"])
+        out.append(_make(cfg, "unusual_portfolio_day", "portfolio", None, "attention", mag, 1.0,
+                         "portfolio_unusual_up" if t["day_change_pct"] > 0 else "portfolio_unusual_down",
+                         {"when": when, "change_pct": t["day_change_pct"], "z": z["z"], "ratio": abs(z["z"]),
+                          "sigma": z["sigma"], "n": z["n"]},
+                         _how("portfolio_unusual", n=z["n"], threshold=threshold, level=sensitivity.title())))
+    b = pm.get("beta")
+    if b is not None and (b > pcfg["beta_high"] or b < pcfg["beta_low"]):
+        out.append(_make(cfg, "portfolio_beta", "portfolio", None, "info", 1, 0,
+                         "portfolio_beta_more" if b > pcfg["beta_high"] else "portfolio_beta_less", {"beta": b},
+                         _how("portfolio_beta", high=pcfg["beta_high"], low=pcfg["beta_low"])))
+    tog = pm.get("together")
+    if tog and tog["average"] > pcfg["correlation_high"]:
+        how = _how("together", n=tog["n"], high=pcfg["correlation_high"])
+        out.append(_make(cfg, "moves_together", "portfolio", None, "info", 1, 0, "moves_together",
+                         {"average": tog["average"], "n": tog["n"]}, how))
+        if tog["close"]:
+            top = tog["close"][0]
+            out.append(_make(cfg, "moves_together", "portfolio", f"{top['a']}-{top['b']}", "info", 1, 0,
+                             "moves_together_pair", {"a": top["a"], "b": top["b"], "r": top["r"]}, how))
+    # Honest note for whatever could not be checked. Use the holding with the least saved history.
     held = [hist[p["symbol"]] for p in pf["positions"] if p["symbol"] in hist]
-    if held:
+    if held and not all(h["usable"] for h in held):
         out.append(_history_insight(cfg, "portfolio", None, min(held, key=lambda h: h["days"])))
+    elif held and z.get("z") is None:
+        out.append(_history_insight(cfg, "portfolio", None, {**held[0], "reason": "few", "days": z.get("n", 0)}))
     return out
 
 
@@ -387,8 +494,10 @@ def volume_is_current(s: dict, session: date | None) -> bool:
 
 
 def stock_insights(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbol: str, *, market: dict, session: date | None,
-                   today: date, weight: float, hist: dict) -> list[Insight]:
-    """Every rule that applies to one stock. `weight` = its share of the portfolio (0..1), 0 if not held."""
+                   today: date, weight: float, hist: dict, metrics: dict | None = None,
+                   sensitivity: str = "normal") -> list[Insight]:
+    """Every rule that applies to one stock. `weight` = its share of the portfolio (0..1), 0 if not held.
+    `metrics` = history_metrics.stock_metrics (None when its saved history cannot be used)."""
     s = stocks.get(symbol)
     if s is None:
         return []
@@ -408,6 +517,22 @@ def stock_insights(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbol: st
             mk("price_limit_hit", "attention", rank["price_limit_hit"], "limit_lower",
                {"limit": s["circuit_low"], "when": when}, HOW["limit"])
 
+    # 1b. (4b) unusual move: today's change against this stock's own typical daily move
+    z = (metrics or {}).get("z") or {}
+    threshold = float(cfg["anomaly"]["z_threshold"][sensitivity])
+    unusual = False
+    if z.get("z") is not None and s["change_pct"] is not None:
+        ratio = abs(z["z"])
+        facts = {"when": when, "change_pct": s["change_pct"], "abs_pct": abs(s["change_pct"]), "z": z["z"],
+                 "ratio": ratio, "sigma": z["sigma"], "n": z["n"], "threshold": threshold}
+        how = _how("unusual", n=z["n"], threshold=threshold, level=sensitivity.title())
+        if ratio >= threshold:
+            unusual = True
+            mk("unusual_move", "attention", min(ratio / threshold, rank["unusual_move_cap"]),
+               "unusual_up" if s["change_pct"] > 0 else "unusual_down", facts, how)
+        elif abs(s["change_pct"]) >= 0.005:
+            mk("move_in_range", "context", 0, "move_in_range", facts, how)
+
     # 2. near a 52-week extreme
     near = hcfg["near_52w_extreme_pct"]
     hi, lo = s["wk52_high"], s["wk52_low"]
@@ -420,15 +545,27 @@ def stock_insights(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbol: st
         mk("near_52w_extreme", "info", rank["near_52w_extreme"], "week52_low_new" if new else "week52_low_near",
            {"low": lo, "price": s["price"], "gap": 100 * (s["price"] - lo) / lo}, _how("week52", pct=near))
 
-    # 3. volume spike versus PSX's 30-day average
-    avg = s["avg_volume_30d"]
+    # 3. volume spike: against our own saved 20-day average when we have it, else PSX's 30-day average.
+    #    Paired with an unusual move it needs attention (PLAN 4b-B); on its own it is information.
+    own = (metrics or {}).get("volume_avg")
+    avg = own or s["avg_volume_30d"]
     if avg and volume_is_current(s, session):
         ratio = s["volume"] / avg
         if ratio >= hcfg["volume_spike_multiple"]:
             mag = min(ratio / hcfg["volume_spike_multiple"], rank["volume_spike_cap"])
-            mk("volume_spike", "info", mag, "volume_spike",
-               {"volume": s["volume"], "average": avg, "ratio": ratio, "when": when},
-               _how("volume", multiple=hcfg["volume_spike_multiple"]))
+            facts = {"volume": s["volume"], "average": avg, "ratio": ratio, "when": when}
+            if own:
+                mk("volume_spike", "attention" if unusual else "info", mag, "volume_spike_own",
+                   {**facts, "days": metrics["volume_days"]},
+                   _how("volume_own", days=metrics["volume_days"], multiple=hcfg["volume_spike_multiple"]))
+            else:
+                mk("volume_spike", "attention" if unusual else "info", mag, "volume_spike", facts,
+                   _how("volume", multiple=hcfg["volume_spike_multiple"]))
+
+    # 3b. (4b) a streak of rises or falls
+    st = (metrics or {}).get("streak") or {}
+    if st.get("days", 0) >= int(hcfg["streak_days"]):
+        mk("streak", "info", rank["streak"], f"streak_{st['direction']}", {"days": st["days"], "since": st["since"]}, HOW["streak"])
 
     # 4. recent notices (stand-in for 'upcoming event': PSX gives publication dates only)
     for n in _recent_notices(conn, symbol, today, int(hcfg["recent_notice_days"])):
@@ -458,28 +595,53 @@ def stock_insights(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbol: st
             "sector": peers["sector"], "ratio": ratio}, HOW["dividend"])
 
     # 6. why it moved: market part / sector part / stock-specific part
-    att = analytics.attribution(s["change_pct"], market.get("change_pct"), peers["avg_change_pct"],
-                                beta=float(cfg["attribution"]["beta_assumed"]))
+    att = _attribution(cfg, s, market, peers, metrics)
     if att and abs(att["stock_pct"]) >= 0.005:
-        how = HOW["attribution_assumed"] + (
+        how = _attribution_how(att, metrics) + (
             _how("attribution_sector", peers=peers["avg_n"], sector=peers["sector"]) if att["sector_pct"] is not None
             else _how("attribution_nosector", min_peers=cfg["sector"]["min_peers"]))
         facts = {**att, "when": when, "sector": peers["sector"] or "its sector"}
         mk("move_attribution", "info", 0.5, "attribution_market" if att["sector_pct"] is None else "attribution_sector",
            facts, how)
 
+    # 6b. (4b) beta: how strongly it has followed the market (stock page context)
+    b = (metrics or {}).get("beta")
+    if b is not None:
+        pcfg = cfg["portfolio"]
+        key = ("beta_against" if b < 0 else "beta_more" if b > pcfg["beta_high"] else "beta_less" if b < pcfg["beta_low"]
+               else "beta_same")
+        mk("beta", "context", 0, key, {"beta": b, "n": metrics["beta_n"]}, _how("beta", high=pcfg["beta_high"], low=pcfg["beta_low"]))
+
     # 7. checks that need history: say so honestly
-    if symbol in hist:
+    if symbol in hist and not hist[symbol]["usable"]:
         out.append(_history_insight(cfg, "holding", symbol, hist[symbol], {"symbol": symbol}))
+    elif symbol in hist and z.get("z") is None:
+        out.append(_history_insight(cfg, "holding", symbol, {**hist[symbol], "reason": "few", "days": z.get("n", 0)},
+                                    {"symbol": symbol}))
     return out
 
 
+def _attribution(cfg: dict, s: dict, market: dict, peers: dict, metrics: dict | None) -> dict | None:
+    """Why it moved, with the stock's measured beta when there is one (else beta = 1, labelled assumed)."""
+    b = (metrics or {}).get("beta")
+    if b is not None:
+        return analytics.attribution(s["change_pct"], market.get("change_pct"), peers["avg_change_pct"], beta=b, beta_assumed=False)
+    return analytics.attribution(s["change_pct"], market.get("change_pct"), peers["avg_change_pct"],
+                                 beta=float(cfg["attribution"]["beta_assumed"]))
+
+
+def _attribution_how(att: dict, metrics: dict | None) -> str:
+    if att["beta_assumed"]:
+        return HOW["attribution_assumed"]
+    return _how("attribution_measured", beta=att["beta"], n=metrics["beta_n"])
+
+
 # ------------------------------------------------------------------ ranking (PLAN 4b-D)
-def rank_attention(cfg: dict, per_stock: dict[str, list[Insight]]) -> list[dict]:
+def rank_attention(cfg: dict, per_stock: dict[str, list[Insight]], portfolio: list[Insight] | None = None) -> list[dict]:
     """The 'Needs attention' list: at most one line per stock (its best finding, with the other findings
-    for that stock merged underneath it), the top few by score."""
+    for that stock merged underneath it), plus portfolio-wide attention items, the top few by score."""
     rcfg = cfg["ranking"]
-    items = []
+    items = [{**i.to_dict(), "also": []} for i in (portfolio or []) if i.severity == "attention"]
     for symbol, insights in per_stock.items():
         attention = [i for i in insights if i.severity == "attention"]
         if not attention:
@@ -497,6 +659,33 @@ CHECKS_RUN = ["price_limit_hit", "near_52w_extreme", "volume_spike", "recent_not
 CHECKS_WAITING = ["unusual_move", "streak", "trend", "volatility", "beta", "correlation", "unusual_portfolio_day"]
 
 
+def _history_checks(held: list[str], sm: dict[str, dict | None], mm: dict | None, pm: dict | None) -> dict[str, bool]:
+    """Which history-based checks could run for this portfolio today (all holdings covered, not just some)."""
+    every = lambda f: bool(held) and all(sm.get(s) and f(sm[s]) for s in held)  # noqa: E731
+    return {
+        "unusual_move": every(lambda m: m["z"]["z"] is not None),
+        "streak": every(lambda m: m["z"]["z"] is not None),
+        "beta": every(lambda m: m["beta"] is not None),
+        "trend": bool(mm and mm["trend"]),
+        "volatility": bool(mm and mm["volatility"]),
+        "correlation": bool(pm and pm["together"]),
+        "unusual_portfolio_day": bool(pm and pm["z"]["z"] is not None),
+    }
+
+
+def history_metrics_for(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbols: list[str], hist: dict,
+                        session: date | None) -> tuple[dict, dict | None]:
+    """(per-stock metrics, index daily changes) for symbols whose saved history is usable."""
+    if session is None:
+        return {s: None for s in symbols}, None
+    idx = hm.index_changes(conn, session) if hist.get("KSE100", {}).get("usable", True) else None
+    out = {}
+    for sym in symbols:
+        ok = hist.get(sym, {}).get("usable") and sym in stocks
+        out[sym] = hm.stock_metrics(conn, cfg, sym, session=session, quote=stocks[sym], index_changes=idx) if ok else None
+    return out, idx
+
+
 def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: date | None, sensitivity: str = "normal") -> dict:
     """Everything the endpoints need, computed from SQLite on request."""
     if sensitivity not in SENSITIVITY_LEVELS:
@@ -507,15 +696,24 @@ def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: d
     held = [p["symbol"] for p in pf.get("positions", [])]
     hist = analytics.history_status(conn, ["KSE100", *held], today, cfg)
 
-    market_list = market_insights(cfg, market, session, today, hist)
-    portfolio_list = portfolio_insights(cfg, pf, market, session, today, hist)
+    sm, _ = history_metrics_for(conn, cfg, stocks, held, hist, session)
+    mm = (hm.market_metrics(conn, cfg, session=session, today_pct=market.get("change_pct"))
+          if session and hist["KSE100"]["usable"] and market.get("available") else None)
+    pm = None
+    if session and held and all(sm.get(s) for s in held):
+        pm = hm.portfolio_metrics(conn, cfg, session=session, positions=pf["positions"],
+                                  today_pct=pf["totals"]["day_change_pct"], betas={s: sm[s]["beta"] for s in held})
+    market_list = market_insights(cfg, market, session, today, hist, mm)
+    portfolio_list = portfolio_insights(cfg, pf, market, session, today, hist, pm, sensitivity)
     weights = {p["symbol"]: p["weight_pct"] / 100 for p in pf.get("positions", [])}
     per_stock = {
         sym: stock_insights(conn, cfg, stocks, sym, market=market, session=session, today=today,
-                            weight=weights[sym], hist=hist)
+                            weight=weights[sym], hist=hist, metrics=sm.get(sym), sensitivity=sensitivity)
         for sym in held
     }
-    attention = rank_attention(cfg, per_stock)
+    attention = rank_attention(cfg, per_stock, portfolio_list)
+    running = _history_checks(held, sm, mm, pm)
+    waiting = [c for c in CHECKS_WAITING if not running[c]]
     notices = sorted(
         ({"symbol": i.subject, "label": i.facts["label"], "date": i.facts["date"], "text": i.text,
           "title": i.facts["title"], "url": i.facts["url"]}
@@ -525,7 +723,7 @@ def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: d
         "today": today.isoformat(),
         "session_date": session.isoformat() if session else None,
         "sensitivity": {"level": sensitivity, "z_threshold": cfg["anomaly"]["z_threshold"][sensitivity],
-                        "note": "Applies to the unusual-move check, which arrives with price history (Phase 4b)."},
+                        "note": "Applies to the unusual-move checks for each stock and for the whole portfolio."},
         "market": {"state": market, "insights": [i.to_dict() for i in market_list]},
         "portfolio": {"state": pf, "insights": [i.to_dict() for i in portfolio_list]},
         "holdings": {sym: [i.to_dict() for i in ins] for sym, ins in per_stock.items()},
@@ -533,10 +731,11 @@ def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: d
             "items": attention,
             "message": None if attention else f"Nothing unusual {_when(session, today)}.",
             "coverage": {
-                "checks_run": CHECKS_RUN,
-                "checks_waiting_for_history": CHECKS_WAITING,
-                "note": ("Only checks that need no price history are running. A quiet list does not rule out "
-                         "moves that can only be judged against the past."),
+                "checks_run": CHECKS_RUN + [c for c in CHECKS_WAITING if running[c]],
+                "checks_waiting_for_history": waiting,
+                "note": ("Every check is running, including those that compare today with past days." if not waiting else
+                         "Some checks that compare today with past days are not running yet, because the saved price "
+                         "history is too short or too old for them. A quiet list does not rule those out."),
             },
         },
         "upcoming": {
@@ -573,11 +772,13 @@ def stock_view(conn: sqlite3.Connection, cfg: dict, symbol: str, *, today: date,
     pf = analytics.portfolio_state(conn, market.get("change_pct"))
     position = next((p for p in pf.get("positions", []) if p["symbol"] == symbol), None)
     weight = position["weight_pct"] / 100 if position else 0.0
-    hist = analytics.history_status(conn, [symbol], today, cfg)
-    insights = stock_insights(conn, cfg, stocks, symbol, market=market, session=session, today=today, weight=weight, hist=hist)
+    hist = analytics.history_status(conn, ["KSE100", symbol], today, cfg)
+    sm, _ = history_metrics_for(conn, cfg, stocks, [symbol], hist, session)
+    metrics = sm.get(symbol)
+    insights = stock_insights(conn, cfg, stocks, symbol, market=market, session=session, today=today, weight=weight,
+                              hist=hist, metrics=metrics, sensitivity=sensitivity)
     peers = analytics.peer_stats(stocks, symbol, int(cfg["sector"]["min_peers"]))
-    att = analytics.attribution(s["change_pct"], market.get("change_pct"), peers["avg_change_pct"],
-                                beta=float(cfg["attribution"]["beta_assumed"]))
+    att = _attribution(cfg, s, market, peers, metrics)
 
     def item(key: str, value, unit: str | None, label_key: str | None = None) -> dict:
         label, explain = GLOSSARY[label_key or key]
@@ -608,7 +809,7 @@ def stock_view(conn: sqlite3.Connection, cfg: dict, symbol: str, *, today: date,
         "fundamentals": fundamentals,
         "attribution": None if att is None else {
             **att, "sector": peers["sector"], "peers_used": peers["avg_n"],
-            "how_we_know": HOW["attribution_assumed"] + (
+            "how_we_know": _attribution_how(att, metrics) + (
                 _how("attribution_sector", peers=peers["avg_n"], sector=peers["sector"]) if att["sector_pct"] is not None
                 else _how("attribution_nosector", min_peers=cfg["sector"]["min_peers"])),
         },

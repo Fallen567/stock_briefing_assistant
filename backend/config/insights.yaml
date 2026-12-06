@@ -31,7 +31,7 @@ holding:                   # per-stock rules (section 4b-B)
   volume_spike_multiple: 2.0   # volume >= 2x the average daily volume. Phase 4a uses PSX's own 30-day average
                                # (screener column), not a 20-day average of our history. While the market is
                                # still open, today's volume is partial, so a spike can appear later in the day.
-  volume_avg_days: 20          # (4b) used once we have our own history
+  volume_avg_days: 20          # (4b) our own saved 20-day average replaces PSX's 30-day one once 20 days exist
   near_52w_extreme_pct: 2.0
   streak_days: 5
   upcoming_event_days: 7        # (4b) NOT USED YET: PSX notices carry their publication date, not the date of the
@@ -61,8 +61,9 @@ sector:                    # comparisons with "similar companies" (same sector)
   min_peers: 4             # fewer OTHER companies than this in the sector -> no sector comparison is made
 
 attribution:               # "why did it move": market part / sector part / stock-specific part
-  beta_assumed: 1.0        # beta = how strongly a stock follows the KSE-100. Measuring it needs ~60 days of
-                           # history, so until then every stock is ASSUMED to move one-for-one (beta = 1)
+  beta_assumed: 1.0        # beta = how strongly a stock follows the KSE-100. It is measured over up to 120
+                           # shared days (portfolio.beta_days, at least beta_fallback_days); with fewer, the
+                           # stock is ASSUMED to move one-for-one (beta = 1) and the explanation says so
   # (the sector average is a size-weighted average of the OTHER companies in the sector)
 
 history:
@@ -74,6 +75,8 @@ ranking:                   # section 4b-D
     volume_spike_cap: 3.0      # volume spike magnitude = ratio to average / threshold, capped at this
     near_52w_extreme: 1.0
     recent_notice: 1.0
+    unusual_move_cap: 3.0      # unusual move magnitude = |z| / threshold, capped at this (stocks and the portfolio)
+    streak: 1.0
   position_floor: 0.5      # position weight = floor + share of portfolio value (0..1), so big holdings rank higher
   severity_weight: {attention: 3, info: 1}
   max_attention_items: 3

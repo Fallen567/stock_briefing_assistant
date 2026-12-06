@@ -140,7 +140,8 @@ def _market_part(plan: _Plan, report: dict, ds: dict, when: str, detailed: bool)
     if not ins:
         plan.add("market", "briefing_market_none", mandatory=True)
         return
-    for cat, prio in (("market_day", 1), ("market_breadth", 4), ("market_drivers", 5)):
+    for cat, prio in (("market_day", 1), ("market_trend", 3), ("market_breadth", 4), ("market_drivers", 5),
+                      ("market_volatility", 6), ("market_peak", 7)):
         if cat in ins:
             plan.add("market", ins[cat]["template_key"], priority=prio, text=ins[cat]["text"])
     if detailed and "insufficient_history" in ins:
@@ -159,7 +160,7 @@ def _portfolio_part(plan: _Plan, report: dict, when: str, detailed: bool) -> Non
     if totals["missing_quotes"]:
         plan.add("portfolio", "briefing_missing_prices", {"count": totals["missing_quotes"], "total": totals["lots"]}, mandatory=True)
     prio = {"portfolio_day": 1, "sample_note": 2, "vs_market": 3, "total_gain": 3, "concentration_stock": 6,
-            "concentration_sector": 6, "effective_holdings": 8}
+            "concentration_sector": 6, "portfolio_beta": 7, "moves_together": 7, "effective_holdings": 8}
     for i in report["portfolio"]["insights"]:
         if i["category"] in prio:
             plan.add("portfolio", i["template_key"], priority=prio[i["category"]], text=i["text"])
@@ -180,7 +181,8 @@ def _attention_part(plan: _Plan, report: dict, cfg: dict, length: str, when: str
     items = report["needs_attention"]["items"]
     shown = int(bcfg["attention_items"][length])
     for n, item in enumerate(items[:shown]):
-        plan.add("attention", item["template_key"], priority=2 + 2 * n, text=item["text"])
+        # The top item is one of the briefing's headlines: even the 30-second version keeps it.
+        plan.add("attention", item["template_key"], priority=1 + 2 * n, text=item["text"])
         if length == "detailed":  # the other findings about that stock (move split, volume, ...)
             for extra in item["also"][:2]:
                 plan.add("attention", extra["id"], priority=10, text=extra["text"])
@@ -192,8 +194,13 @@ def _attention_part(plan: _Plan, report: dict, cfg: dict, length: str, when: str
     if length == "detailed":
         for n in report["upcoming"]["items"][: int(bcfg["notices_detailed"])]:
             plan.add("attention", "notice", priority=9, text=n["text"])
-    else:  # Short / Standard: at most ONE sentence about the switched-off checks
+    elif _checks_off(report):  # Short / Standard: at most ONE sentence about the switched-off checks
         plan.add("attention", "checks_off_note", priority=8, mandatory=length == "standard")
+
+
+def _checks_off(report: dict) -> bool:
+    """True while any check that compares today with past days cannot run (too little or too old history)."""
+    return bool(report["needs_attention"]["coverage"]["checks_waiting_for_history"])
 
 
 # ------------------------------------------------------------------ the briefing
@@ -244,7 +251,7 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
             "state": ds["state"], "as_of": ds["as_of"], "as_of_pkt": saved.strftime("%Y-%m-%d %H:%M") if saved else None,
             "age_minutes": ds["age_minutes"], "market_open": ds["market_open"], "stale": ds["stale"],
         },
-        "checks_off": any(not h["usable"] for h in report["history"].values()),
+        "checks_off": _checks_off(report),
         "sections": sections,
         "sentences": sentences,
         "word_count": spoken_words,
