@@ -52,6 +52,8 @@ export default defineConfig({
             { name: 'react', test: /node_modules[/\\](react|react-dom|react-router|react-router-dom|scheduler)[/\\]/ },
             { name: 'motion', test: /node_modules[/\\](motion|motion-dom|motion-utils|framer-motion)[/\\]/ },
             { name: 'charts', test: /node_modules[/\\]d3-/ },
+            // Hand tracking is only fetched when camera gestures are switched on (a dynamic import): keep it out of vendor.
+            { name: 'mediapipe', test: /node_modules[/\\]@mediapipe[/\\]/ },
             { name: 'vendor', test: /node_modules/ },
           ],
         },
