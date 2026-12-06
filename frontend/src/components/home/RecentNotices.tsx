@@ -20,7 +20,7 @@ export function RecentNotices({ overview }: { overview: Overview | null }) {
             <Skeleton className="h-14 rounded-xl" />
           </div>
         ) : !overview.has_holdings ? (
-          <EmptyState icon={CalendarClock} title="No notices yet">
+          <EmptyState icon={CalendarClock} art="calendar" title="No notices yet">
             Results announcements, board meetings and dividends from the companies you hold will appear here.
           </EmptyState>
         ) : upcoming && upcoming.items.length > 0 ? (
@@ -49,7 +49,7 @@ export function RecentNotices({ overview }: { overview: Overview | null }) {
             ))}
           </ul>
         ) : (
-          <EmptyState icon={CalendarClock} title="No recent notices">
+          <EmptyState icon={CalendarClock} art="calendar" title="No recent notices">
             None of your companies has published a results, board meeting or dividend notice lately.
           </EmptyState>
         )}

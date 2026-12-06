@@ -118,7 +118,7 @@ export function NeedsAttention({ overview }: { overview: Overview | null }) {
             <Skeleton className="h-14 rounded-xl" />
           </div>
         ) : !overview.has_holdings ? (
-          <EmptyState icon={ShieldCheck} title="Nothing to review yet">
+          <EmptyState icon={ShieldCheck} art="emptyBox" title="Nothing to review yet">
             Once you add holdings, only <em>unusual</em> moves show up here, at most three.
           </EmptyState>
         ) : attention && attention.items.length > 0 ? (
@@ -130,7 +130,7 @@ export function NeedsAttention({ overview }: { overview: Overview | null }) {
             </ul>
           </LayoutGroup>
         ) : (
-          <EmptyState icon={ShieldCheck} title={attention?.message ?? 'Nothing unusual today.'}>
+          <EmptyState icon={ShieldCheck} art="calm" title={attention?.message ?? 'Nothing unusual today.'}>
             <p>{attention?.coverage.note}</p>
             {/* Recognition over recall: say what "nothing unusual" is based on, or what is still waiting. */}
             {(attention?.coverage.checks_waiting_for_history.length ?? 0) > 0 ? (

@@ -12,7 +12,7 @@
 | History source | Done 5 Dec: PSX daily market summary files (`HISTORY_SOURCE=psx_file`, PLAN §9) |
 | 4b History-based rules | Done on branch `proposal-features` (not merged yet) |
 | 11 Camera gestures | Done on branch `proposal-features` (not merged yet) |
-| 12 Look and feel: motion + ASCII art | Planned (figlet.js) |
+| 12 Look and feel: ASCII art | Done on branch `proposal-features` (not merged yet) |
 | 13 Interface that evolves with the user | Planned (proposal §8) |
 | 10 3D market terrain | Planned (proposal §9) |
 | Whole-project review (5 Dec) | Done, pushed: 13 fixes, see `docs/review-2026-12-05.md` |
@@ -26,7 +26,7 @@
 | `@axe-core/playwright` 4.14.1 | frontend (dev) | Finds accessibility problems (tests only) | 9 |
 | `lighthouse` 13.7.0 | frontend (dev) | Measures speed and accessibility (tests only) | 9 |
 | `@mediapipe/tasks-vision` 1.3.0 (Apache-2.0) | frontend | Hand tracking for camera gestures, in the browser. `npm run dev` / `npm run build` copy its program file to `public/mediapipe/` and download Google's gesture model there once (8.4 MB, Apache-2.0); both are git-ignored | 11 |
-| `figlet` 1.13.0 (MIT) | frontend | ASCII lettering for the look-and-feel phase | 12 |
+| `figlet` 1.13.0 (MIT) | frontend (dev) | ASCII lettering, made at build time by `scripts/make-ascii.mjs` (the browser never loads it) | 12 |
 
 ## Left for the student
 
@@ -94,6 +94,16 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
    "tell me about this one" for that stock.
 5. Tab to a button, give a thumbs up and hold: the button is pressed.
 6. Press Stop in the chip: the camera light goes off. Deny the camera permission once: the card explains how to fix it.
+
+### Phase 12: ASCII art (quick checks)
+1. Sidebar (desktop): the "PSX Briefing" brand is ASCII lettering. A screen reader still says "PSX Briefing".
+2. Clear site data (or a private window) and open the app: the welcome dialog opens with a violet ASCII candlestick
+   picture that appears character by character.
+3. Empty states show small ASCII scenes: Home with no holdings (an empty box), a stock with no headlines (a newspaper),
+   "Nothing unusual" (a calm sea).
+4. Go to /nowhere: a big ASCII "404" and a wandering chart line.
+5. Let the briefing play to the end: "that's all" appears in ASCII under the player.
+6. Settings → Motion → Reduce motion: the art appears at once, with no animation. Text size 130%: the art still fits.
 
 ### Phase 6: audio briefing
 1. Clear the site's data and reload. Does the 3-step intro appear? Skip it, then reopen it in Settings.

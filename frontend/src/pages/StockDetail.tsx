@@ -282,7 +282,7 @@ export default function StockDetail() {
               </ul>
             ) : (
               <div className="mt-3">
-                <EmptyState icon={ShieldCheck} title="Nothing stands out right now">
+                <EmptyState icon={ShieldCheck} art="calm" title="Nothing stands out right now">
                   None of the running checks found a price limit, a 52-week extreme, a volume spike or a recent notice for {s.symbol}.
                 </EmptyState>
               </div>
@@ -317,7 +317,7 @@ export default function StockDetail() {
               </ul>
             ) : (
               <div className="mt-3">
-                <EmptyState icon={CalendarClock} title="No announcements saved yet">
+                <EmptyState icon={CalendarClock} art="calendar" title="No announcements saved yet">
                   PSX notices for {s.symbol} are read in the background for companies you hold. None is saved for this one.
                 </EmptyState>
               </div>
@@ -346,7 +346,7 @@ export default function StockDetail() {
               </ul>
             ) : (
               <div className="mt-3">
-                <EmptyState icon={Newspaper} title="No linked headlines yet">
+                <EmptyState icon={Newspaper} art="newspaper" title="No linked headlines yet">
                   Headlines come from Business Recorder, Dawn and ProPakistani, read in the background. None of the saved ones names {s.symbol}.
                 </EmptyState>
               </div>

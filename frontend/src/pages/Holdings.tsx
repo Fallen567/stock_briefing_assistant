@@ -115,6 +115,7 @@ export default function Holdings() {
             <Card>
               <EmptyState
                 icon={ListPlus}
+                art="emptyBox"
                 title="No holdings yet"
                 action={
                   <div className="mt-1 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">

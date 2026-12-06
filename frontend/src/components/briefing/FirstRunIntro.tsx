@@ -1,6 +1,8 @@
 import { ArrowLeft, ArrowRight, Check, Headphones, Info, Monitor, Moon, ShieldCheck, Sun, Volume2, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { AsciiArt } from '@/components/ascii/AsciiArt'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
+import { heroAscii } from '@/lib/ascii/hero'
 import { VoiceSelect } from '@/components/briefing/VoiceSelect'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -47,6 +49,7 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
       title="Welcome to PSX Briefing"
       description={`Step ${step + 1} of 3`}
     >
+      {step === 0 && <IntroHero />}
       {step === 0 && (
         <Step icon={Headphones} title="Your day in one minute">
           <p>
@@ -128,4 +131,14 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
       </div>
     </Dialog>
   )
+}
+
+/**
+ * A small candlestick picture drawn on a canvas and turned into ASCII characters in the browser (PLAN phase 12),
+ * revealed character by character. Decoration only (the candles are a made-up shape, not data).
+ */
+function IntroHero() {
+  const [lines] = useState(() => heroAscii(44))
+  if (!lines?.length) return null
+  return <AsciiArt lines={lines} tone="accent" maxFontPx={9} className="mb-3" testId="ascii-hero" />
 }

@@ -3,7 +3,9 @@ import { useState, type KeyboardEvent } from 'react'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { SpeakingBars } from '@/components/briefing/SpeakingBars'
 import { Transcript } from '@/components/briefing/Transcript'
+import { AsciiArt } from '@/components/ascii/AsciiArt'
 import { Button } from '@/components/ui/button'
+import { LETTERING } from '@/lib/ascii/lettering'
 import { RATES } from '@/lib/briefingSettings'
 import type { PlayerStatus } from '@/lib/briefingPlayer'
 import { formatUtcAsPkt } from '@/lib/format'
@@ -105,6 +107,10 @@ export function BriefingPanel() {
         </div>
       )}
       {!error && note && <p className="mx-1 mt-2 text-sm text-muted">{note}</p>}
+      {/* Peak-end rule: the briefing ends with a small, friendly flourish (decoration; the status already says Finished). */}
+      {status === 'ended' && !error && (
+        <AsciiArt lines={LETTERING.thatsAll.lines} maxFontPx={11} tone="accent" className="mx-1 mt-2 max-w-[16rem]" testId="briefing-end-art" />
+      )}
       {hasBrief && brief.data.stale && !error && (
         <p className="mx-1 mt-2 text-xs text-muted">These prices may be out of date{brief.data.as_of ? ` (saved ${formatUtcAsPkt(brief.data.as_of)})` : ''}.</p>
       )}

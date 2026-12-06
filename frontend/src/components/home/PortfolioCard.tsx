@@ -102,6 +102,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
         <div className="mt-4">
           <EmptyState
             icon={Wallet}
+            art="emptyBox"
             title="Add your first holding"
             action={
               <div className="mt-1 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">

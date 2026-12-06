@@ -14,11 +14,21 @@
       p { margin: 8px 0; color: var(--muted); }
       button { margin-top: 16px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font: 600 1rem system-ui, sans-serif; cursor: pointer; }
       button:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+      pre { margin: 0 0 12px; color: var(--accent); font: 12px/1.15 ui-monospace, Consolas, monospace; overflow: hidden; }
       @media (prefers-color-scheme: dark) { button { color: #1e1b4b; } }
     </style>
   </head>
   <body>
     <main role="alert">
+      <!-- ASCII art (decoration; made with figlet, see scripts/make-ascii.mjs) -->
+      <pre aria-hidden="true">       __  __ _ _
+  ___ / _|/ _| (_)_ _  ___
+ / _ \  _|  _| | | ' \/ -_)
+ \___/_| |_| |_|_|_||_\___|
+
+   .----.            .----.
+   |    |===-    -===|    |
+   '----'            '----'</pre>
       <h1>You are offline</h1>
       <p>PSX Briefing could not reach the network, and it does not keep old prices to show you as if they were current.</p>
       <p>Connect to the internet and try again. Your holdings are stored safely on the data service and will be there when you are back.</p>

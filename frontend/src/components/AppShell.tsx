@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
 import { AskSheet } from '@/components/ask/AskSheet'
+import { AsciiArt } from '@/components/ascii/AsciiArt'
+import { LETTERING } from '@/lib/ascii/lettering'
 import { GestureIndicator } from '@/components/gestures/GestureIndicator'
 import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { CommandPalette } from '@/components/CommandPalette'
@@ -47,7 +49,10 @@ export const useAppContext = () => useOutletContext<AppContext>()
 function SideNav({ showHelp }: { showHelp: () => void }) {
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-border bg-surface p-4 md:flex">
-      <div className="mb-6 px-3 pt-2 text-lg font-bold tracking-tight">PSX Briefing</div>
+      {/* The brand as ASCII lettering (figlet, PLAN phase 12); screen readers hear "PSX Briefing". */}
+      <div className="mb-6 px-3 pt-2">
+        <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} testId="ascii-wordmark" />
+      </div>
       {NAV.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
