@@ -1,5 +1,5 @@
 import { ArrowRight, ExternalLink, Mic, MicOff, Pencil, RotateCcw, Send, Square, Volume2, VolumeX } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { useAsk } from '@/components/ask/AskProvider'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { askQuestion, errorMessage, type AskReply } from '@/lib/api'
+import { getAppSettings, voiceFirst } from '@/lib/appSettings'
 import { MAX_QUESTION, SUGGESTED_QUESTIONS } from '@/lib/askSettings'
 import { formatDay } from '@/lib/format'
 import { parseNavigation } from '@/lib/nav'
@@ -160,6 +161,9 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
 
   const [voice] = useState(() => new VoiceInput(voiceDeps ?? browserVoiceDeps(), voiceDeps ? voiceDeps.createRecognition() !== null : voiceSupported()))
   const voiceState = useSyncExternalStore(voice.subscribe, voice.getState)
+  // Start-up mode Voice or Hands-free: Ask listens as soon as it opens (opening it is the user's own act: a tap, the A key
+  // or the point-up gesture). Not when a question was handed over, which is asked straight away instead.
+  const [listenFirst] = useState(() => voiceFirst(getAppSettings().inputMode) && !initialQuestion)
 
   const ask = useCallback(
     (raw: string, source: Source, symbol?: string) => {
@@ -249,6 +253,21 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
     voice.start()
   }
 
+  const startMicRef = useRef(startMic)
+  useLayoutEffect(() => {
+    startMicRef.current = startMic
+  })
+  const autoMic = useRef(listenFirst)
+  useEffect(() => {
+    if (!autoMic.current || !voice.getState().supported) return
+    // One tick later, and cancelled by the cleanup, so React's development double-mount opens the microphone once.
+    const t = window.setTimeout(() => {
+      autoMic.current = false
+      startMicRef.current()
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [voice])
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     voice.cancel()
@@ -262,6 +281,11 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
   return (
       <div className="flex flex-col gap-5">
         <MicButton voice={voice} onStart={startMic} onStop={() => voice.stop()} />
+        {listenFirst && voiceState.supported && (
+          <p className="text-center text-xs text-muted" data-testid="voice-first-note">
+            Listening straight away, because your start-up mode is voice (Settings). You can type instead at any time.
+          </p>
+        )}
         {voiceState.supported && (
           <p className="-mt-3 text-xs text-muted" data-testid="speech-privacy">
             Voice input uses your browser&rsquo;s speech service, which may send what you say to its maker&rsquo;s servers (Chrome and Edge do). Typing never does.
@@ -303,7 +327,12 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
             className="field"
             value={text}
             maxLength={MAX_QUESTION}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              // Typing means the person chose the keyboard: stop listening so the two don't fight.
+              const st = voice.getState().status
+              if (st === 'listening' || st === 'starting') voice.cancel()
+            }}
             placeholder={contextSymbol ? `Ask about ${contextSymbol}` : 'Type your question'}
             autoComplete="off"
             enterKeyHint="send"

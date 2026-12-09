@@ -5,6 +5,7 @@ import { useAppContext } from '@/components/AppShell'
 import { useAsk } from '@/components/ask/AskProvider'
 import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
 import { GestureSettingsCard } from '@/components/gestures/GestureSettingsCard'
+import { useGestures } from '@/components/gestures/GestureProvider'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/components/Toast'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { useAppSettings } from '@/hooks/useAppSettings'
-import { SENSITIVITIES, TEXT_SIZES } from '@/lib/appSettings'
+import { gesturesOnStart, SENSITIVITIES, TEXT_SIZES, type InputMode } from '@/lib/appSettings'
 import type { ThemePref } from '@/hooks/useTheme'
 import { formatUtcAsPkt } from '@/lib/format'
 import { getPwaState, promptInstall, subscribePwa } from '@/lib/pwa'
@@ -37,6 +38,40 @@ const JOB_LABELS: Record<string, string> = {
   refresh_profiles: 'Company details',
   after_close: 'End-of-day update',
   refresh_news: 'News',
+}
+
+const INPUT_MODES: { value: InputMode; label: string; hint: string }[] = [
+  { value: 'standard', label: 'Touch, mouse and keys', hint: 'Nothing starts by itself' },
+  { value: 'voice', label: 'Voice', hint: 'Ask starts listening as soon as it opens' },
+  { value: 'gestures', label: 'Camera gestures', hint: 'The camera turns on when the app opens' },
+  { value: 'handsfree', label: 'Hands-free', hint: 'Both: camera on at the start, Ask listens at once' },
+]
+
+/**
+ * The main way this person controls the app, remembered between visits (Nielsen #7: flexibility and efficiency of use;
+ * WCAG adaptable): someone who always uses gestures or voice shouldn't have to switch them on every time.
+ */
+function InputModeCard() {
+  const { settings: app, set: setApp } = useAppSettings()
+  const gestures = useGestures()
+  const choose = (mode: InputMode) => {
+    setApp({ inputMode: mode })
+    // Choosing a camera mode starts the camera now too, so the choice shows its effect straight away.
+    if (gesturesOnStart(mode) && (gestures.status === 'off' || gestures.status === 'denied' || gestures.status === 'error')) gestures.start()
+  }
+  return (
+    <Card aria-labelledby="input-title">
+      <CardTitle id="input-title">How you use the app</CardTitle>
+      <p className="mt-2 max-w-prose text-sm text-muted">
+        Pick the way you mostly control the app and it is ready that way every time you open it. Every other way keeps working.
+      </p>
+      <Choice id="input-mode-label" label="Start-up mode" value={app.inputMode} onChange={choose} columns="sm:grid-cols-2" options={INPUT_MODES} />
+      <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5 text-xs text-muted" data-testid="input-mode-notes">
+        <li>Ask opens with the Ask button, the A key or the point-up gesture. Browsers don&rsquo;t let a page listen all the time, so voice starts when Ask opens, never in the background.</li>
+        <li>When the camera is on, the header always shows it, with a Stop button. Stopping it lasts until your next visit.</li>
+      </ul>
+    </Card>
+  )
 }
 
 function DataStatus() {
@@ -166,7 +201,7 @@ export default function Settings() {
             <Choice
               id="motion-label"
               label="Motion"
-              hint="Animations are short and never loop. Choose reduced to remove them completely."
+              hint="Animations are short and never loop (the Expressive art's scenes are the one exception, and each can be paused). Choose reduced to remove them completely."
               value={app.motion}
               onChange={(v) => setApp({ motion: v })}
               columns="sm:grid-cols-2"
@@ -175,7 +210,43 @@ export default function Settings() {
                 { value: 'reduced', label: 'Reduce motion', hint: 'No animation at all' },
               ]}
             />
+            <Choice
+              id="art-label"
+              label="Art"
+              hint="Pictures made of text characters in the app's quiet places: empty lists, the welcome, the end of the briefing. Never inside charts or numbers."
+              value={app.art}
+              onChange={(v) => setApp({ art: v })}
+              options={[
+                { value: 'off', label: 'Off', hint: 'Plain icons and text' },
+                { value: 'calm', label: 'Calm', hint: 'Small still pictures' },
+                { value: 'expressive', label: 'Expressive', hint: 'Animated scenes, each with Pause' },
+              ]}
+            />
+            {app.art === 'expressive' && (
+              <Choice
+                id="art-look-label"
+                label="Characters"
+                hint="Redraw the animated scenes in another set of characters."
+                value={app.artLook}
+                onChange={(v) => setApp({ artLook: v })}
+                columns="grid-cols-2 sm:grid-cols-4"
+                options={[
+                  { value: 'original', label: 'Original' },
+                  { value: 'dots', label: 'Dots' },
+                  { value: 'ascii', label: 'Classic ASCII' },
+                  { value: 'binary', label: 'Binary' },
+                ]}
+              />
+            )}
           </Card>
+        </StaggerItem>
+
+        <StaggerItem>
+          <InputModeCard />
+        </StaggerItem>
+
+        <StaggerItem>
+          <GestureSettingsCard />
         </StaggerItem>
 
         <StaggerItem>
@@ -221,10 +292,6 @@ export default function Settings() {
               </Button>
             </div>
           </Card>
-        </StaggerItem>
-
-        <StaggerItem>
-          <GestureSettingsCard />
         </StaggerItem>
 
         <StaggerItem>
@@ -334,7 +401,7 @@ export default function Settings() {
         open={confirmReset}
         onOpenChange={setConfirmReset}
         title="Reset all settings?"
-        description="Theme, text size, contrast, motion, voice, sensitivity, chart style and sound go back to their defaults. Your holdings stay as they are."
+        description="Theme, text size, contrast, motion, art, start-up mode, voice, sensitivity, chart style and sound go back to their defaults. Your holdings stay as they are."
       >
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button size="lg" onClick={() => setConfirmReset(false)}>Keep my settings</Button>

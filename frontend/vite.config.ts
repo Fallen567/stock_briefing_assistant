@@ -54,6 +54,8 @@ export default defineConfig({
             { name: 'charts', test: /node_modules[/\\]d3-/ },
             // Hand tracking is only fetched when camera gestures are switched on (a dynamic import): keep it out of vendor.
             { name: 'mediapipe', test: /node_modules[/\\]@mediapipe[/\\]/ },
+            // The animated ASCII scenes load only with the Expressive art style (dynamic imports): keep them out of vendor too.
+            { name: 'ascii-magic', test: /node_modules[/\\]ascii-magic-art[/\\]/ },
             { name: 'vendor', test: /node_modules/ },
           ],
         },

@@ -1,9 +1,13 @@
+import { useState } from 'react'
+import { MagicArt } from '@/components/ascii/MagicArt'
 import { NeedsAttention } from '@/components/home/NeedsAttention'
 import { PortfolioCard } from '@/components/home/PortfolioCard'
 import { RecentNotices } from '@/components/home/RecentNotices'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
+import { useAppSettings } from '@/hooks/useAppSettings'
 import { useResource } from '@/hooks/useResource'
+import { HERO_CROP, heroForTime } from '@/lib/ascii/magic/catalog'
 import { getMarket, getOverview, getPortfolioHistory } from '@/lib/api'
 
 const loadTrend = () => getPortfolioHistory(30)
@@ -12,14 +16,19 @@ const loadTrend = () => getPortfolioHistory(30)
   Hick's law: Home has exactly FOUR things: (1) Play / Ask (the dock, on every screen), (2) the portfolio
   card, (3) Needs attention, (4) Recent notices. The market summary lives inside the portfolio card; all
   other detail is one step deeper (Portfolio, Stock). Everything on this page comes from the backend.
+  The Expressive art style adds a slim animated banner to the page header (decoration, not a fifth block: it holds no
+  information and no controls apart from its own Pause button). It follows the trading day: see heroForTime.
 */
 export default function Home() {
   const overview = useResource(getOverview)
   const market = useResource(getMarket)
   const trend = useResource(loadTrend)
+  const art = useAppSettings().settings.art
+  const [hero] = useState(() => heroForTime(new Date()))
   return (
     <>
       <PageHeader title="Today">How your money did, why, and whether anything needs your attention.</PageHeader>
+      {art === 'expressive' && <MagicArt piece={hero} maxHeight={168} maxFontPx={20} keepRows={HERO_CROP[hero]?.keepRows} align={HERO_CROP[hero]?.align} className="mb-4 w-full" testId="magic-hero" />}
       <Stagger className="grid gap-4">
         <StaggerItem>
           <PortfolioCard

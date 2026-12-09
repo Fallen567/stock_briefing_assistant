@@ -13,6 +13,7 @@
 | 4b History-based rules | Done on branch `proposal-features` (not merged yet) |
 | 11 Camera gestures | Done on branch `proposal-features` (not merged yet) |
 | 12 Look and feel: ASCII art | Done on branch `proposal-features` (not merged yet) |
+| 12b Art styles (ascii-magic-art) + start-up modes | Done 6 Dec on branch `proposal-features` (not merged yet) |
 | 13 Interface that evolves with the user | Planned (proposal §8) |
 | 10 3D market terrain | Planned (proposal §9) |
 | Whole-project review (5 Dec) | Done, pushed: 13 fixes, see `docs/review-2026-12-05.md` |
@@ -27,6 +28,7 @@
 | `lighthouse` 13.7.0 | frontend (dev) | Measures speed and accessibility (tests only) | 9 |
 | `@mediapipe/tasks-vision` 1.3.0 (Apache-2.0) | frontend | Hand tracking for camera gestures, in the browser. `npm run dev` / `npm run build` copy its program file to `public/mediapipe/` and download Google's gesture model there once (8.4 MB, Apache-2.0); both are git-ignored | 11 |
 | `figlet` 1.13.0 (MIT) | frontend (dev) | ASCII lettering, made at build time by `scripts/make-ascii.mjs` (the browser never loads it) | 12 |
+| `ascii-magic-art` 1.1.0 (MIT) | frontend | Animated ASCII scenes for the Expressive art style. Only 5 of its 734 pieces are used, fetched only when that style is on (own 33 KB file). Two pieces are copied and changed to spell PSX, in `src/lib/ascii/magic/` with the licence | 12b |
 
 ## Left for the student
 
@@ -86,7 +88,7 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
 
 ### Phase 11: camera gestures (needs a webcam, Chrome or Edge)
 1. Settings → Camera gestures → switch on. Allow the camera. A "Camera on" chip with your mirrored picture and a ring
-   appears in the header (on a phone: the ring only). The switch is off again after a reload: it never starts by itself.
+   appears in the header (on a phone: the ring only). The switch is off again after a reload: it never starts by itself, unless you choose a camera start-up mode (see "Art styles and start-up modes").
 2. Hold an open palm still for about half a second: the ring fills, a tone plays, the briefing starts. Again: it pauses.
    Wave a hand past the camera: nothing happens (a pose must be held).
 3. Swipe your hand to your right / left: next / previous page; while the briefing is open, next / previous section.
@@ -104,6 +106,22 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
 4. Go to /nowhere: a big ASCII "404" and a wandering chart line.
 5. Let the briefing play to the end: "that's all" appears in ASCII under the player.
 6. Settings → Motion → Reduce motion: the art appears at once, with no animation. Text size 130%: the art still fits.
+
+### Art styles and start-up modes (6 Dec): quick checks
+1. Settings → Appearance → Art: three choices. **Off**: no art anywhere (the sidebar brand is plain text, empty states
+   show icons). **Calm** (default): yesterday's still ASCII pictures. **Expressive**: animated scenes from ascii-magic-art.
+2. Expressive, then Home: a dark banner above the portfolio card that follows the trading day (Karachi time): a sunrise
+   before 09:30, the stars joining up to spell **PSX** while the market is open, northern lights after 15:30 and at weekends.
+   The round button pauses it. Settings → Characters: Dots, Classic ASCII or Binary redraw it.
+3. Expressive: /nowhere shows a floating astronaut; "Nothing unusual" shows a moonlit sea; the briefing shows a pulsing
+   line while it plays (desktop); a private window shows **PSX** in embers in the welcome dialog.
+4. Reduce motion (Settings or the device): every scene is one still frame and has no Pause button.
+5. Settings → **How you use the app** (second card) → Start-up mode:
+   - **Camera gestures**: the camera starts at once, and again every time the app opens. Stop in the header chip ends it
+     for this visit. Switching to another tab lets go of the camera; coming back takes it back.
+   - **Voice**: press A (or Ask): Ask opens already listening, with a line saying why. Start typing: listening stops.
+   - **Hands-free**: both. Point a finger up (gesture) → Ask opens listening → speak → the answer is read out.
+6. The header has a **Gestures** button (camera icon on a phone) that turns the camera on from any page.
 
 ### Phase 6: audio briefing
 1. Clear the site's data and reload. Does the 3-step intro appear? Skip it, then reopen it in Settings.

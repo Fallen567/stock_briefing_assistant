@@ -42,7 +42,7 @@ test.describe('settings', () => {
     await page.getByTestId('sonify-switch').click()
     await page.getByRole('button', { name: 'Dark' }).click()
     await page.getByRole('switch', { name: /Spoken answers/ }).click()
-    expect(await stored(page)).toEqual({ textSize: 115, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false })
+    expect(await stored(page)).toEqual({ textSize: 115, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard' })
 
     await page.reload()
     await expect(page.getByRole('button', { name: /^115%/ })).toHaveAttribute('aria-pressed', 'true')
@@ -78,7 +78,7 @@ test.describe('settings', () => {
     expect(await html(page)).toMatchObject({ text: '100', contrast: 'normal', motion: 'device' })
     await expect(page.getByRole('button', { name: /^100%/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Match device' })).toHaveAttribute('aria-pressed', 'true')
-    expect(await stored(page)).toEqual({ textSize: 100, contrast: false, motion: 'device', sensitivity: 'normal', chartStyle: 'line', sonify: true })
+    expect(await stored(page)).toEqual({ textSize: 100, contrast: false, motion: 'device', sensitivity: 'normal', chartStyle: 'line', sonify: true, art: 'calm', artLook: 'original', inputMode: 'standard' })
   })
 
   test('with storage blocked the app still loads, settings still apply for the visit, and nothing is logged as an error', async ({ page }) => {

@@ -47,11 +47,16 @@ export interface AppContext {
 export const useAppContext = () => useOutletContext<AppContext>()
 
 function SideNav({ showHelp }: { showHelp: () => void }) {
+  const artStyle = useAppSettings().settings.art
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-border bg-surface p-4 md:flex">
       {/* The brand as ASCII lettering (figlet, PLAN phase 12); screen readers hear "PSX Briefing". */}
       <div className="mb-6 px-3 pt-2">
-        <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} testId="ascii-wordmark" />
+        {artStyle === 'off' ? (
+          <span className="text-lg font-bold tracking-tight">PSX Briefing</span>
+        ) : (
+          <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} testId="ascii-wordmark" />
+        )}
       </div>
       {NAV.map(({ to, label, icon: Icon }) => (
         <NavLink

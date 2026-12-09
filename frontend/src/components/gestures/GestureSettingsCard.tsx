@@ -11,7 +11,8 @@ const HOW_TO_FIX: Record<string, string> = {
   error: 'Close other apps that use the camera, check the setup step in the README (npm run dev copies the model), then try again.',
 }
 
-/** Settings card: switch camera gestures on (opt-in, every visit), what each gesture does, and the privacy facts. */
+/** Settings card: switch camera gestures on now, what each gesture does, and the privacy facts. (Starting them with the app is the
+ * start-up mode, in the card above.) */
 export function GestureSettingsCard() {
   const { status, message, start, stop } = useGestures()
   const on = status === 'on' || status === 'starting'
@@ -59,8 +60,8 @@ export function GestureSettingsCard() {
         </tbody>
       </table>
       <p className="mt-3 max-w-prose text-xs text-muted">
-        Privacy: the camera starts only when you switch this on, and is off again on your next visit. Hand tracking runs in this browser; no
-        picture is stored or sent anywhere. A pose counts only after you hold it still for a moment, so a passing hand does nothing.
+        Privacy: the camera starts only when you switch this on, or when the app opens if you chose a camera start-up mode above. The header
+        shows whenever it is on. Hand tracking runs in this browser; no picture is stored or sent anywhere. A pose counts only after you hold it still for a moment, so a passing hand does nothing.
       </p>
     </Card>
   )

@@ -236,9 +236,12 @@ Every UI decision below cites a principle from the course notes. Keep this table
 | **Consider situation** (situational disability) | Audio briefing for busy hands/eyes. High-contrast toggle for sunlight. Works on a phone at breakfast |
 | **Be consistent** | Play/Ask buttons are always in the same spot on every screen |
 | **Give control** | Speech rate slider, pause anytime, reduced-motion, choice of voice |
-| **Multimodal input: gestures** (phase 11) | Camera gestures for busy hands, noisy rooms or limited speech/dexterity; each gesture equals an existing key or button (redundancy), opt-in every visit, visible camera indicator (privacy, visibility of system status) |
+| **Multimodal input: gestures** (phase 11) | Camera gestures for busy hands, noisy rooms or limited speech/dexterity; each gesture equals an existing key or button (redundancy), opt-in (every visit, unless the user picks a camera start-up mode), visible camera indicator (privacy, visibility of system status) |
 | **Midas touch** (phase 11) | A pose acts only after a 600 ms still hold with a filling ring, then a 1.2 s cooldown; a passing hand does nothing |
 | **Feedback, three channels** (phase 11) | Every gesture action: hold ring + short tone + written message |
+| **Flexibility and efficiency of use; adaptable** (Nielsen #7, WCAG) (phase 12b) | Settings → "How you use the app": a start-up mode (touch, voice, gestures, hands-free) so someone who always uses voice or gestures doesn't switch them on at every visit. Voice still starts only when Ask opens (no background listening); the camera indicator and Stop are always visible |
+| **Visibility, discoverability** (phase 12b) | A labelled Gestures button in the header turns the camera on from any page; failures say why in a toast |
+| **Personalisation of decoration; WCAG 2.2.2 pause** (phase 12b) | Art style Off / Calm / Expressive. Expressive scenes (ascii-magic-art) sit on their own dark panel, have a Pause button, become one still frame under reduced motion, play only on screen, and never appear in data views or show made-up prices |
 | **Aesthetic-usability, peak-end, emotional design** (phase 12) | ASCII lettering and small hand-drawn scenes in quiet moments (empty states, intro, 404, offline, the briefing's end) give the app a human, crafted feel without adding to data views; all `aria-hidden` with text equivalents, still under reduced motion |
 | **Offer choice** | Same info by reading, listening or asking. Holdings by manual entry or CSV |
 | **Prioritize content** | The most important info is first: value, today's move, what needs attention |

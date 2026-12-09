@@ -6,10 +6,13 @@ import { useToast } from '@/components/Toast'
 import { CameraError, defaultSource, type CameraStatus, type FrameSource } from '@/lib/gestures/camera'
 import { GestureEngine, type GestureAction, type GestureName, type GestureState } from '@/lib/gestures/engine'
 import { logStudyEvent } from '@/lib/study'
+import { gesturesOnStart, getAppSettings } from '@/lib/appSettings'
 
 /**
- * Camera gestures for the whole app (PLAN phase 11, proposal §6). Off until the user switches them on in Settings,
- * and off again on every new visit: the camera never starts by itself.
+ * Camera gestures for the whole app (PLAN phase 11, proposal §6). Off until the user switches them on. Someone who
+ * always uses gestures can pick the "Camera gestures" or "Hands-free" start-up mode in Settings: then the camera starts
+ * when the app opens (their own standing choice; the header shows it with a Stop button). Otherwise it never starts
+ * by itself. A hidden tab lets go of the camera and takes it back when the tab returns; Stop ends it for the visit.
  *
  * Each gesture does what a key or a button already does (they are equivalents, never the only way):
  *   open palm, held    -> Play / pause the briefing          (B key, Play button)
@@ -134,7 +137,10 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
     logStudyEvent('gesture', action, 'gesture')
   }, [])
 
-  const stop = useCallback(() => {
+  /** Does the user want the camera on? (Stop and the switch change it; hiding the tab does not.) */
+  const wanted = useRef(false)
+
+  const release = useCallback(() => {
     sourceRef.current?.stop()
     sourceRef.current = null
     engine.current.reset()
@@ -144,7 +150,7 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
     setMessage(null)
   }, [])
 
-  const start = useCallback(() => {
+  const begin = useCallback(() => {
     if (sourceRef.current) return
     const src = makeSource()
     sourceRef.current = src
@@ -171,20 +177,38 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
         const e = err instanceof CameraError ? err : new CameraError('The camera could not be started.', 'error')
         setStatus(e.status)
         setMessage(e.message)
+        live.current.notify(e.message) // started from the header or at start-up, the Settings card's message isn't on screen
       })
   }, [makeSource, perform])
 
-  // Leaving the app or the tab being hidden: let go of the camera.
+  const start = useCallback(() => {
+    wanted.current = true
+    begin()
+  }, [begin])
+  const stop = useCallback(() => {
+    wanted.current = false
+    release()
+  }, [release])
+
+  // The tab hidden: let go of the camera. Back again: take it back if the user still wants it.
   useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') stop()
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') release()
+      else if (wanted.current) begin()
     }
-    document.addEventListener('visibilitychange', onHide)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      document.removeEventListener('visibilitychange', onHide)
+      document.removeEventListener('visibilitychange', onVisibility)
       sourceRef.current?.stop()
+      sourceRef.current = null
     }
-  }, [stop])
+  }, [release, begin])
+
+  // The user's start-up mode: open the app with the camera on. (Runs once; React's development double-mount stops
+  // and restarts it cleanly, because the cleanup above forgets the old camera.)
+  useEffect(() => {
+    if (gesturesOnStart(getAppSettings().inputMode)) start()
+  }, [start])
 
   const value = useMemo(() => ({ status, message, start, stop, hold, stream, lastAction }), [status, message, start, stop, hold, stream, lastAction])
   return <GestureContext.Provider value={value}>{children}</GestureContext.Provider>

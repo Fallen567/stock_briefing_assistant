@@ -15,6 +15,16 @@ export type TextSize = (typeof TEXT_SIZES)[number]
 export type MotionPref = 'device' | 'reduced'
 export type Sensitivity = 'low' | 'normal' | 'high'
 export type ChartStyle = 'line' | 'candles'
+/** How much decoration: none, the quiet ASCII touches, or animated ASCII scenes (ascii-magic-art). Never in data views. */
+export type ArtStyle = 'off' | 'calm' | 'expressive'
+/** Characters the animated scenes are redrawn in ('original' keeps each scene's own). */
+export type ArtLook = 'original' | 'dots' | 'ascii' | 'binary'
+/**
+ * The main way this person controls the app, so they don't have to switch it on every visit (Nielsen #7 flexibility and
+ * efficiency; WCAG 2.1 "adaptable"). 'voice': Ask starts listening as soon as it opens. 'gestures': the camera starts when
+ * the app opens. 'handsfree': both. 'standard': nothing starts by itself.
+ */
+export type InputMode = 'standard' | 'voice' | 'gestures' | 'handsfree'
 
 export interface AppSettings {
   textSize: TextSize
@@ -23,6 +33,9 @@ export interface AppSettings {
   sensitivity: Sensitivity
   chartStyle: ChartStyle
   sonify: boolean
+  art: ArtStyle
+  artLook: ArtLook
+  inputMode: InputMode
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -32,6 +45,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   sensitivity: 'normal',
   chartStyle: 'line',
   sonify: true,
+  art: 'calm',
+  artLook: 'original',
+  inputMode: 'standard',
 }
 
 export const SETTINGS_KEY = 'app.settings'
@@ -41,6 +57,14 @@ export const SENSITIVITIES: { value: Sensitivity; label: string; hint: string }[
   { value: 'normal', label: 'Normal', hint: 'Unusual moves (2 times the typical daily move)' },
   { value: 'high', label: 'High', hint: 'Smaller unusual moves too (1.5 times the typical daily move)' },
 ]
+
+const ARTLOOKS: ArtLook[] = ['original', 'dots', 'ascii', 'binary']
+const INPUT_MODES: InputMode[] = ['standard', 'voice', 'gestures', 'handsfree']
+
+/** Does this mode start listening as soon as Ask opens? */
+export const voiceFirst = (m: InputMode) => m === 'voice' || m === 'handsfree'
+/** Does this mode switch the camera on when the app opens? */
+export const gesturesOnStart = (m: InputMode) => m === 'gestures' || m === 'handsfree'
 
 /** Reads whatever is stored and keeps only valid values, so a hand-edited or old value can never break the app. */
 export function parseSettings(raw: string | null): AppSettings {
@@ -55,6 +79,9 @@ export function parseSettings(raw: string | null): AppSettings {
       sensitivity: o.sensitivity === 'low' || o.sensitivity === 'normal' || o.sensitivity === 'high' ? o.sensitivity : d.sensitivity,
       chartStyle: o.chartStyle === 'candles' || o.chartStyle === 'line' ? o.chartStyle : d.chartStyle,
       sonify: typeof o.sonify === 'boolean' ? o.sonify : d.sonify,
+      art: o.art === 'off' || o.art === 'calm' || o.art === 'expressive' ? o.art : d.art,
+      artLook: ARTLOOKS.includes(o.artLook as ArtLook) ? (o.artLook as ArtLook) : d.artLook,
+      inputMode: INPUT_MODES.includes(o.inputMode as InputMode) ? (o.inputMode as InputMode) : d.inputMode,
     }
   } catch {
     return DEFAULT_APP_SETTINGS

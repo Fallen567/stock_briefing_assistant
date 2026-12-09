@@ -475,7 +475,7 @@ describe('settings page', () => {
     await user.click(screen.getByTestId('sonify-switch'))
     const html = document.documentElement
     expect(html.dataset).toMatchObject({ text: '130', contrast: 'more', motion: 'reduced' })
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false })
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard' })
     expect(screen.getByRole('button', { name: /130%/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('contrast-switch')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('sens-note')).toHaveTextContent('60 earlier trading days')

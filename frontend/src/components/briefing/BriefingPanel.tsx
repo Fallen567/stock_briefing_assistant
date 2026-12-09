@@ -4,6 +4,8 @@ import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { SpeakingBars } from '@/components/briefing/SpeakingBars'
 import { Transcript } from '@/components/briefing/Transcript'
 import { AsciiArt } from '@/components/ascii/AsciiArt'
+import { MagicArt } from '@/components/ascii/MagicArt'
+import { useAppSettings } from '@/hooks/useAppSettings'
 import { Button } from '@/components/ui/button'
 import { LETTERING } from '@/lib/ascii/lettering'
 import { RATES } from '@/lib/briefingSettings'
@@ -46,6 +48,7 @@ function Control({ icon: Icon, label, onClick, disabled, shown }: { icon: Lucide
 export function BriefingPanel() {
   const { player, state } = useBriefing()
   const { status, brief, index, error, note, speaking, charIndex, settings } = state
+  const artStyle = useAppSettings().settings.art
   const [pick, setPick] = useState<boolean | null>(null) // null = automatic: open when sound is impossible
 
   // When sound is impossible the text is the briefing, so show it without being asked.
@@ -108,7 +111,12 @@ export function BriefingPanel() {
       )}
       {!error && note && <p className="mx-1 mt-2 text-sm text-muted">{note}</p>}
       {/* Peak-end rule: the briefing ends with a small, friendly flourish (decoration; the status already says Finished). */}
-      {status === 'ended' && !error && (
+      {/* Expressive art: a soft pulse runs along a line while the briefing speaks (decoration; the status says Playing).
+          The briefing's own Pause stops it, so it needs no Pause of its own; left out on phones, where the player is full. */}
+      {artStyle === 'expressive' && status === 'playing' && !error && (
+        <MagicArt piece="pulse-line" maxHeight={30} pausable={false} className="mx-1 mt-2 hidden border-0 sm:block" testId="magic-briefing" />
+      )}
+      {artStyle !== 'off' && status === 'ended' && !error && (
         <AsciiArt lines={LETTERING.thatsAll.lines} maxFontPx={11} tone="accent" className="mx-1 mt-2 max-w-[16rem]" testId="briefing-end-art" />
       )}
       {hasBrief && brief.data.stale && !error && (

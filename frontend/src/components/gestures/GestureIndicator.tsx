@@ -11,12 +11,12 @@ const POSE_NAMES: Partial<Record<GestureName, string>> = {
 }
 
 /**
- * Visible whenever the camera is live (proposal §7: "a visible indicator shows when it is active"). Shows the
+ * When the camera is off: a "Gestures" button that turns it on. When it is live: visible all the time (proposal §7: "a visible indicator shows when it is active"). Shows the
  * small mirrored camera picture (so the user can see their hand is in view), the hold ring filling up (Norman:
  * feedback before the action happens), and a Stop button that always works.
  */
 export function GestureIndicator() {
-  const { status, stop, hold, stream } = useGestures()
+  const { status, start, stop, hold, stream } = useGestures()
   const preview = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -26,7 +26,16 @@ export function GestureIndicator() {
     if (stream) void el.play().catch(() => {})
   }, [stream])
 
-  if (status === 'off' || status === 'denied' || status === 'unavailable' || status === 'error') return null
+  // Off: one click turns gestures on from any page (visibility of system status, and no hunting through Settings).
+  if (status === 'off' || status === 'denied' || status === 'unavailable' || status === 'error') {
+    return (
+      <Button size="md" variant="ghost" onClick={start} data-testid="gesture-header-start">
+        <Camera aria-hidden="true" size={18} />
+        <span className="sr-only sm:not-sr-only">Gestures</span>
+        <span className="sr-only">: turn the camera on</span>
+      </Button>
+    )
+  }
   const pose = hold.holding ? POSE_NAMES[hold.holding] : null
   const r = 15
   const c = 2 * Math.PI * r
