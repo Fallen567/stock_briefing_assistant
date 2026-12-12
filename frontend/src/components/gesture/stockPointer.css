@@ -1,0 +1,37 @@
+[data-tile][data-gesture-hovered] .tile-ring,
+[data-tile][data-gesture-selected] .tile-ring {
+  stroke: #b49aff !important;
+  stroke-width: 4px;
+}
+[data-tile][data-gesture-selected] .tile-ring {
+  stroke: #fff !important;
+  stroke-dasharray: 6 3;
+}
+[data-gesture-stock][data-gesture-hovered],
+[data-gesture-stock][data-gesture-selected] {
+  outline: 3px solid #b49aff;
+  outline-offset: 2px;
+}
+[data-gesture-stock][data-gesture-selected] {
+  outline: 3px dashed var(--foreground, #fff);
+}
+.psx-gesture-pointer {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border: 3px solid #b49aff;
+  background: #b49aff33;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #161320, inset 0 0 0 1px #161320;
+}
+.psx-gesture-pointer::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px #161320;
+}

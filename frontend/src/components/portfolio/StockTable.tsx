@@ -71,7 +71,11 @@ function SortHead({ k, sort, onSort }: { k: SortKey; sort: { key: SortKey; dir: 
 
 function Name({ p }: { p: Position }) {
   return (
-    <Link to={`/stock/${p.symbol}`} className="group flex min-h-11 min-w-0 items-center gap-1 rounded-lg">
+    <Link
+  to={`/stock/${p.symbol}`}
+  data-gesture-stock={p.symbol}
+  className="group flex min-h-11 min-w-0 items-center gap-1 rounded-lg"
+>
       <span className="min-w-0">
         <span className="block font-bold group-hover:underline">{p.symbol}</span>
         <span className="block break-words text-xs text-muted sm:truncate">{p.name}</span>

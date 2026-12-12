@@ -1,3 +1,4 @@
+import { GestureControl } from '@/components/gesture/GestureControl'
 import { ChartPie, House, Keyboard, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -209,6 +210,7 @@ export function AppShell() {
             Search
             {enabled && <kbd aria-hidden="true" className="hidden rounded-md border border-border px-1.5 text-xs text-muted sm:inline">Ctrl K</kbd>}
           </Button>
+          <GestureControl />
           </div>
           <StudyBar />
         </header>
