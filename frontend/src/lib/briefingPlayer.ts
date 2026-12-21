@@ -13,6 +13,7 @@
  *   works the same in Chrome, Edge and Android, where native pause/resume is unreliable.
  * - Never autoplays: speech only begins from a user's action (start, play, seek, test).
  */
+import { learn, period } from './learning'
 import type { Briefing } from '@/lib/api'
 import { errorMessage } from '@/lib/api'
 import { DEFAULT_SETTINGS, type BriefingSettings } from '@/lib/briefingSettings'
@@ -58,6 +59,7 @@ export interface PlayerDeps {
 const TEST_SENTENCE = 'This is how the briefing will sound. Information only, not investment advice.'
 
 export class BriefingPlayer {
+  private awaitingStart = false
   private state: PlayerState
   private listeners = new Set<() => void>()
   private token = 0
@@ -146,6 +148,7 @@ export class BriefingPlayer {
     }
     if (token !== this.token) return
     this.set({ brief, index: Math.min(Math.max(from, 0), Math.max(brief.sentences.length - 1, 0)) })
+    this.awaitingStart = true
     await this.speakFrom(token)
   }
 
@@ -315,6 +318,10 @@ export class BriefingPlayer {
       onStart: () => {
         started = true
         window.clearTimeout(this.watchdog)
+        if (this.awaitingStart) {
+          this.awaitingStart = false
+          learn('time', period())
+        }
         this.set({ status: 'playing', speaking: true, error: null })
       },
       onBoundary: (charIndex) => this.set({ charIndex }),
@@ -326,6 +333,7 @@ export class BriefingPlayer {
           this.set({ index: index + 1, charIndex: null, speaking: false })
           this.speakCurrent(token)
         } else {
+          learn('duration', 'complete')
           this.set({ status: 'ended', speaking: false, charIndex: null })
         }
       },

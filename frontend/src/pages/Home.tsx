@@ -1,3 +1,4 @@
+import { preference, period, useLearning } from '@/lib/learning'
 import { useState } from 'react'
 import { MagicArt } from '@/components/ascii/MagicArt'
 import { NeedsAttention } from '@/components/home/NeedsAttention'
@@ -27,6 +28,7 @@ export default function Home() {
   const art = useAppSettings().settings.art
   const [hero] = useState(() => heroForTime(new Date()))
   const name = useProfileName()
+  const usual = preference(useLearning()?.time)
   return (
     <>
       {/* A personal greeting (Make it yours, PLAN phase A). The page's heading stays "Today". */}
@@ -34,7 +36,7 @@ export default function Home() {
         {greeting()}
         {name ? `, ${name}` : ''}.
       </p>
-      <PageHeader title="Today">How your money did, why, and whether anything needs your attention.</PageHeader>
+      <PageHeader title="Today">{usual === period() ? `You often listen in the ${usual}. Choose Play briefing to hear today?s update.` : 'How your money did, why, and whether anything needs your attention.'}</PageHeader>
       {art === 'expressive' && <MagicArt piece={hero} maxHeight={168} maxFontPx={20} keepRows={HERO_CROP[hero]?.keepRows} align={HERO_CROP[hero]?.align} className="mb-4 w-full" testId="magic-hero" />}
       {/* Bento layout on wide screens: the portfolio across the top, attention and notices side by side below. */}
       <Stagger className="grid gap-4 lg:grid-cols-2">

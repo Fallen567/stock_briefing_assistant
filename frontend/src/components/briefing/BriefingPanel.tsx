@@ -1,3 +1,4 @@
+import { learn } from '@/lib/learning'
 import { ChevronDown, ChevronUp, CircleAlert, Pause, Play, RotateCcw, SkipBack, SkipForward, Square, type LucideIcon } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
@@ -64,6 +65,9 @@ export function BriefingPanel() {
   const hasBrief = !!brief && brief.sentences.length > 0
 
   const stop = () => {
+    if (brief && settings.length !== 'short' && (status === 'playing' || status === 'paused') && index < brief.sentences.length / 2) {
+      learn('duration', 'early')
+    }
     setPick(null)
     player.stop()
     document.getElementById(PLAY_BUTTON_ID)?.focus()

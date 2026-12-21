@@ -1,3 +1,4 @@
+import { learn, preference, readLearning, topics } from '@/lib/learning'
 import { ArrowRight, ExternalLink, Mic, MicOff, Pencil, RotateCcw, Send, Square, Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -194,6 +195,8 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
             notify(`Opened ${reply.link.label.replace(/^Open /, '')}.`)
             return
           }
+          if (topics.includes(reply.intent)) learn('topic', reply.intent)
+          learn('input', source)
           setView({ kind: 'answer', q, source, reply })
           if (speakAnswers && speaker.supported) speaker.speak(reply.sentences.map((s) => s.speech))
         })
@@ -276,7 +279,10 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
 
   const speakingIndex = speakerState.status === 'speaking' ? speakerState.index : null
   const reply = view.kind === 'answer' ? view.reply : null
-  const chips = contextSymbol ? [{ label: `How is ${contextSymbol} doing?`, q: `how is ${contextSymbol.toLowerCase()} doing` }, ...SUGGESTED_QUESTIONS] : SUGGESTED_QUESTIONS
+  const [favorite] = useState(() => preference(readLearning()?.topic))
+  const first = favorite && SUGGESTED_QUESTIONS[topics.indexOf(favorite)]
+  const suggestions = first ? [first, ...SUGGESTED_QUESTIONS.filter(c => c !== first)] : SUGGESTED_QUESTIONS
+  const chips = contextSymbol ? [{ label: `How is ${contextSymbol} doing?`, q: `how is ${contextSymbol.toLowerCase()} doing` }, ...suggestions] : suggestions
 
   return (
       <div className="flex flex-col gap-5">
@@ -344,7 +350,7 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
 
         {view.kind === 'idle' && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Try asking</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{first ? 'Frequently asked first' : 'Try asking'}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {chips.map((c) => (
                 <li key={c.q}>

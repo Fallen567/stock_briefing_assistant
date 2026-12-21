@@ -1,3 +1,4 @@
+import { learn, preference, personalize, readLearning } from '@/lib/learning'
 import { ArrowRight, ChevronDown, ShieldCheck } from 'lucide-react'
 import { LayoutGroup, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -59,7 +60,10 @@ function AttentionCard({ item }: { item: AttentionItem }) {
       <button
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) learn('insight', item.category)
+          setOpen(!open)
+        }}
         className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left"
       >
         <Badge className="shrink-0 bg-warning-bg font-bold">{item.subject}</Badge>
@@ -106,6 +110,7 @@ function AttentionCard({ item }: { item: AttentionItem }) {
 }
 
 export function NeedsAttention({ overview }: { overview: Overview | null }) {
+  const [favorite] = useState(() => preference(readLearning()?.insight))
   const attention = overview?.needs_attention
   return (
     <Card aria-labelledby="attention-title">
@@ -124,7 +129,7 @@ export function NeedsAttention({ overview }: { overview: Overview | null }) {
         ) : attention && attention.items.length > 0 ? (
           <LayoutGroup>
             <ul className="grid gap-3">
-              {attention.items.map((item) => (
+              {personalize(attention.items, favorite).map((item) => (
                 <AttentionCard key={item.id} item={item} />
               ))}
             </ul>

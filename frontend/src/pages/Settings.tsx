@@ -1,3 +1,5 @@
+import { categories, preference, setLearning, topics, useLearning } from '@/lib/learning'
+import { SUGGESTED_QUESTIONS } from '@/lib/askSettings'
 import { Check, CircleAlert, CircleCheck, ClipboardList, Keyboard, Monitor, Moon, RotateCcw, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
@@ -52,6 +54,58 @@ const INPUT_MODES: { value: InputMode; label: string; hint: string }[] = [
  * The main way this person controls the app, remembered between visits (Nielsen #7: flexibility and efficiency of use;
  * WCAG adaptable): someone who always uses gestures or voice shouldn't have to switch them on every time.
  */
+function LearningCard() {
+  const profile = useLearning()
+  const notify = useToast()
+  const { player, state } = useBriefing()
+  const { settings, set } = useAppSettings()
+  const input = preference(profile?.input)
+  const topic = preference(profile?.topic)
+  const time = preference(profile?.time)
+  const insight = preference(profile?.insight)
+  const duration = preference(profile?.duration)
+  const change = (enabled: boolean) => {
+    if (!setLearning(enabled)) notify('Unable to update browser storage.')
+    else notify(!enabled ? 'Learning off. History cleared.' : profile ? 'Learning history cleared.' : 'Learning enabled.')
+  }
+  const rows = [
+    ['Frequent question', topic && SUGGESTED_QUESTIONS[topics.indexOf(topic)].label],
+    ['Ask input', input === 'chip' ? 'Question buttons' : input === 'typed' ? 'Keyboard' : input === 'voice' ? 'Voice' : null],
+    ['Often opened', insight && categories[insight as keyof typeof categories]],
+    ['Briefing time', time && `Usually in the ${time}`],
+    ['Playback', duration === 'early' ? 'Often stopped early' : duration === 'complete' ? 'Usually finished' : null],
+  ]
+  return (
+    <Card aria-labelledby="learning-title">
+      <CardTitle id="learning-title">Personalization</CardTitle>
+      <p className="mt-2 max-w-prose text-sm text-muted">Learn from Ask, opened alerts and briefing habits on this browser. Anyone using it can see these preferences. No question text, audio or stock names are saved by this feature.</p>
+      <Button className="mt-4 min-h-11" onClick={() => change(!profile)}>{profile ? 'Turn off and clear history' : 'Enable learning'}</Button>
+      {profile && (
+        <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+          <h3 className="font-semibold">What the app has learned</h3>
+          <p className="max-w-prose text-muted">A pattern needs at least three matches and a majority of the last ten actions in its group. Frequent questions appear first. Opened topics break ties between equally ranked alerts. Home can suggest your usual briefing time.</p>
+          <dl className="divide-y divide-border rounded-xl bg-surface-muted px-4">
+            {rows.map(([label, value]) => (
+              <div key={label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+                <dt className="text-muted">{label}</dt><dd className="font-medium">{value || 'Still learning'}</dd>
+              </div>
+            ))}
+          </dl>
+          {input === 'voice' && settings.inputMode === 'standard' && (
+            <div>You often use voice. Voice mode starts listening when Ask opens.
+              <Button className="mt-2 block min-h-11" onClick={() => set({ inputMode: 'voice' })}>Use voice mode</Button>
+            </div>
+          )}
+          {duration === 'early' && state.settings.length !== 'short' && (
+            <Button className="min-h-11" onClick={() => player.setLength('short')}>Use short briefings</Button>
+          )}
+          <Button className="min-h-11" onClick={() => change(true)}>Reset learned preferences</Button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function InputModeCard() {
   const { settings: app, set: setApp } = useAppSettings()
   const gestures = useGestures()
@@ -147,6 +201,7 @@ export default function Settings() {
   const { pref, set } = theme
 
   const resetAll = () => {
+    setLearning(false)
     resetApp()
     theme.set('system')
     shortcuts.set(true)
@@ -245,6 +300,9 @@ export default function Settings() {
           </Card>
         </StaggerItem>
 
+        <StaggerItem>
+          <LearningCard />
+        </StaggerItem>
         <StaggerItem>
           <InputModeCard />
         </StaggerItem>
@@ -405,7 +463,7 @@ export default function Settings() {
         open={confirmReset}
         onOpenChange={setConfirmReset}
         title="Reset all settings?"
-        description="Theme, text size, contrast, motion, art, start-up mode, voice, sensitivity, chart style and sound go back to their defaults. Your holdings stay as they are."
+        description="Theme, text size, contrast, motion, art, start-up mode, voice, sensitivity, chart style and sound go back to their defaults. Learning turns off and its history is cleared. Your holdings stay as they are."
       >
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button size="lg" onClick={() => setConfirmReset(false)}>Keep my settings</Button>
