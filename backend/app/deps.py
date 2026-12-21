@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import Request
+from fastapi import Request, Response
+from .visitors import bind_visitor
 
 from functools import lru_cache
 
@@ -12,10 +13,12 @@ from .db import connect
 from .settings import get_settings, load_insights_config
 
 
-def get_db():
+def get_db(request: Request, response: Response):
     """One short-lived connection per request (SQLite connections aren't shared across threads)."""
     conn = connect(get_settings().resolved_db_path())
     try:
+        if get_settings().public_portfolios:
+            bind_visitor(conn, request, response)
         yield conn
     finally:
         conn.close()

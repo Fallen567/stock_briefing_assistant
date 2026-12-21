@@ -515,6 +515,7 @@ async function request<T>(
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
+      credentials: 'include',
       signal,
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),

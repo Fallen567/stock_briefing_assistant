@@ -276,7 +276,7 @@ def fingerprint(conn: sqlite3.Connection, cal: MarketCalendar, now: datetime, le
     q = conn.execute("SELECT COUNT(*), MAX(fetched_at), ROUND(SUM(index_points), 2), ROUND(SUM(price), 4) FROM quotes").fetchone()
     held = conn.execute(
         "SELECT h.id, h.symbol, h.shares, h.buy_price, h.buy_date, h.is_sample, q.price, q.change, q.fetched_at "
-        "FROM holdings h LEFT JOIN quotes q ON q.symbol = h.symbol WHERE h.deleted_at IS NULL ORDER BY h.id").fetchall()
+        "FROM my_holdings h LEFT JOIN quotes q ON q.symbol = h.symbol WHERE h.deleted_at IS NULL ORDER BY h.id").fetchall()
     hist = conn.execute("SELECT COUNT(*), MAX(date) FROM price_history").fetchone()
     notes = conn.execute("SELECT COUNT(*), MAX(date) FROM announcements").fetchone()
     newest = _parse_utc(q[1])
@@ -317,6 +317,9 @@ def get_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, lengt
     """(briefing, source). The standard briefing comes from the stored copy when nothing has changed since
     it was built, else it is rebuilt and stored again. Other lengths are built on the spot (cheap, SQLite only)."""
     now = (now or cal.now()).astimezone(cal.tz)
+    # The scheduler's date-only cache belongs exclusively to the local portfolio.
+    if conn.execute("SELECT portfolio_owner()").fetchone()[0] != "local":
+        return build_briefing(conn, cfg, cal, length, now, sensitivity), "built"
     # the stored copy is the English, Normal-sensitivity one
     if length == "standard" and sensitivity == "normal" and engine.current_language() == "en":
         old = stored(conn, now.date().isoformat())

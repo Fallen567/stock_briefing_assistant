@@ -26,6 +26,7 @@ from .data.psxdata_provider import PsxdataProvider
 from .db import connect, init_db
 from .deps import get_db
 from .health import build_health
+from .visitors import purge_expired
 from .jobs import Jobs
 from .market_hours import MarketCalendar
 from .scheduler import build_scheduler
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
     db_path = settings.resolved_db_path()
     conn = connect(db_path)
     init_db(conn)
+    purge_expired(conn)
     conn.close()
 
     market_cfg = load_market_config()
@@ -58,6 +60,14 @@ async def lifespan(app: FastAPI):
             closing_files=settings.history_source == "psx_file",
         )
         scheduler = build_scheduler(jobs, calendar, market_cfg)
+        if settings.public_portfolios:
+            def cleanup():
+                db = connect(db_path)
+                try:
+                    purge_expired(db)
+                finally:
+                    db.close()
+            scheduler.add_job(cleanup, "interval", hours=1, max_instances=1)
         scheduler.start()
         # Lets API routes ask for fresh data without ever contacting PSX themselves.
         app.state.sync_symbols = lambda symbols: scheduler.add_job(
@@ -78,9 +88,22 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[o.strip() for o in get_settings().frontend_origin.split(",") if o.strip()],  # one or several, comma-separated
+        allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def privacy(request: Request, call_next):
+        if get_settings().public_portfolios:
+            if request.method not in {"GET", "HEAD", "OPTIONS"}:
+                origins = {o.strip() for o in get_settings().frontend_origin.split(",")}
+                if request.headers.get("origin") not in origins:
+                    return JSONResponse(status_code=403, content={"detail": "Open the app to make changes."})
+            response = await call_next(request)
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+        return await call_next(request)
 
     @app.exception_handler(RequestValidationError)
     async def readable_validation_error(request: Request, exc: RequestValidationError):

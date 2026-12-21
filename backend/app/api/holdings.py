@@ -9,6 +9,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ..visitors import COOKIE
+from ..settings import get_settings
 from ..deps import get_db, request_sync, session_dates, today_pkt
 from ..services import portfolio as svc
 
@@ -45,7 +47,7 @@ def symbols(q: str = Query("", max_length=60), limit: int = Query(10, ge=1, le=5
 def list_holdings(request: Request, conn=Depends(get_db)):
     """All lots and totals, plus the trading day the saved prices belong to (for the "Latest day" label)."""
     _, session = session_dates(request, conn)
-    return {**svc.portfolio_view(conn), "session_date": session.isoformat() if session else None}
+    return {"public_portfolios": get_settings().public_portfolios, **svc.portfolio_view(conn), "session_date": session.isoformat() if session else None}
 
 
 @router.post("/holdings", status_code=201)
@@ -127,3 +129,14 @@ def create_sample(request: Request, conn=Depends(get_db), today: date = Depends(
 @router.delete("/sample-portfolio")
 def delete_sample(conn=Depends(get_db)):
     return {"removed": svc.remove_sample(conn)}
+
+
+@router.delete("/visitor-portfolio")
+def erase_visitor(response: Response, conn=Depends(get_db)):
+    if not get_settings().public_portfolios:
+        raise HTTPException(404)
+    with conn:
+        conn.execute("DELETE FROM holdings WHERE owner=portfolio_owner()")
+        conn.execute("DELETE FROM visitors WHERE owner=portfolio_owner()")
+    response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="strict")
+    return {"deleted": True}

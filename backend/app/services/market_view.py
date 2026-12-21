@@ -155,7 +155,7 @@ def portfolio_calendar(conn: sqlite3.Connection, today: date, days: int = 365) -
     days, so buying more shares never shows up as a "gain". A day is left out when any of those stocks has no
     saved close on either day."""
     start = (today - timedelta(days=days)).isoformat()
-    lots = conn.execute("SELECT symbol, shares, buy_date FROM holdings WHERE deleted_at IS NULL").fetchall()
+    lots = conn.execute("SELECT symbol, shares, buy_date FROM my_holdings WHERE deleted_at IS NULL").fetchall()
     out = {"days": [], "months": [], "summary": None, "sentences": [], "stocks": len({l["symbol"] for l in lots})}
     if not lots:
         return out

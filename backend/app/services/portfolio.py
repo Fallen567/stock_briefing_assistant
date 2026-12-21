@@ -61,8 +61,8 @@ def add_lot(
     is_sample: bool = False, price_basis: str = "user", commit: bool = True,
 ) -> int:
     cur = conn.execute(
-        "INSERT INTO holdings(symbol, shares, buy_price, buy_date, created_at, is_sample, price_basis) "
-        "VALUES (?,?,?,?,?,?,?)",
+        "INSERT INTO holdings(owner, symbol, shares, buy_price, buy_date, created_at, is_sample, price_basis) "
+        "VALUES (portfolio_owner(),?,?,?,?,?,?,?)",
         (symbol, shares, buy_price, buy_date.isoformat(), utc_now(), int(is_sample), price_basis),
     )
     if commit:
@@ -74,7 +74,7 @@ def update_lot(conn: sqlite3.Connection, lot_id: int, symbol: str, shares: float
     """Editing a sample lot makes it the user's own (it is no longer a real-price sample)."""
     cur = conn.execute(
         "UPDATE holdings SET symbol=?, shares=?, buy_price=?, buy_date=?, is_sample=0, price_basis='user' "
-        "WHERE id=? AND deleted_at IS NULL",
+        "WHERE owner=portfolio_owner() AND id=? AND deleted_at IS NULL",
         (symbol, shares, buy_price, buy_date.isoformat(), lot_id),
     )
     conn.commit()
@@ -83,13 +83,13 @@ def update_lot(conn: sqlite3.Connection, lot_id: int, symbol: str, shares: float
 
 def delete_lot(conn: sqlite3.Connection, lot_id: int) -> bool:
     """Soft delete, so the Undo button can bring it back."""
-    cur = conn.execute("UPDATE holdings SET deleted_at=? WHERE id=? AND deleted_at IS NULL", (utc_now(), lot_id))
+    cur = conn.execute("UPDATE holdings SET deleted_at=? WHERE owner=portfolio_owner() AND id=? AND deleted_at IS NULL", (utc_now(), lot_id))
     conn.commit()
     return cur.rowcount == 1
 
 
 def restore_lot(conn: sqlite3.Connection, lot_id: int) -> bool:
-    cur = conn.execute("UPDATE holdings SET deleted_at=NULL WHERE id=? AND deleted_at IS NOT NULL", (lot_id,))
+    cur = conn.execute("UPDATE holdings SET deleted_at=NULL WHERE owner=portfolio_owner() AND id=? AND deleted_at IS NOT NULL", (lot_id,))
     conn.commit()
     return cur.rowcount == 1
 
@@ -126,7 +126,7 @@ def portfolio_view(conn: sqlite3.Connection) -> dict:
     rows = conn.execute(
         "SELECT h.id, h.symbol, h.shares, h.buy_price, h.buy_date, h.is_sample, h.price_basis, "
         "s.name, s.sector, s.shariah_compliant, q.price, q.change, q.change_pct "
-        "FROM holdings h LEFT JOIN symbols s ON s.symbol = h.symbol LEFT JOIN quotes q ON q.symbol = h.symbol "
+        "FROM my_holdings h LEFT JOIN symbols s ON s.symbol = h.symbol LEFT JOIN quotes q ON q.symbol = h.symbol "
         "WHERE h.deleted_at IS NULL ORDER BY h.symbol, h.buy_date, h.id"
     ).fetchall()
     lots = [_value_lot(r) for r in rows]
@@ -327,7 +327,7 @@ def create_sample(conn: sqlite3.Connection, today: date) -> list[int]:
             "Market data hasn't loaded yet, so there are no real prices to build a sample from. "
             "Wait about a minute and try again."
         )
-    conn.execute("UPDATE holdings SET deleted_at=? WHERE is_sample=1 AND deleted_at IS NULL", (utc_now(),))
+    conn.execute("UPDATE holdings SET deleted_at=? WHERE owner=portfolio_owner() AND is_sample=1 AND deleted_at IS NULL", (utc_now(),))
     ids = [
         add_lot(conn, symbol, shares, price, when, is_sample=True, price_basis=basis, commit=False)
         for symbol, shares, price, when, basis in plan
@@ -337,6 +337,6 @@ def create_sample(conn: sqlite3.Connection, today: date) -> list[int]:
 
 
 def remove_sample(conn: sqlite3.Connection) -> int:
-    cur = conn.execute("UPDATE holdings SET deleted_at=? WHERE is_sample=1 AND deleted_at IS NULL", (utc_now(),))
+    cur = conn.execute("UPDATE holdings SET deleted_at=? WHERE owner=portfolio_owner() AND is_sample=1 AND deleted_at IS NULL", (utc_now(),))
     conn.commit()
     return cur.rowcount

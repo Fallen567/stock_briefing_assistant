@@ -194,6 +194,8 @@ def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
     # Writes are short, and WAL mode lets readers continue while a write happens.
     conn = sqlite3.connect(str(path), check_same_thread=False, timeout=15)
     conn.row_factory = sqlite3.Row
+    # Local installations and background tasks never inherit a browser's portfolio.
+    conn.create_function("portfolio_owner", 0, lambda: "local")
     conn.execute("PRAGMA foreign_keys = ON")
     if str(path) != ":memory:":
         conn.execute("PRAGMA journal_mode = WAL")
@@ -205,6 +207,7 @@ def connect(path: str | Path = ":memory:") -> sqlite3.Connection:
 _ADDED_COLUMNS = {
     "symbols": {"listed_in": "TEXT", "company_fetched_at": "TEXT"},
     "holdings": {
+        "owner": "TEXT NOT NULL DEFAULT 'local'",
         "deleted_at": "TEXT",
         "is_sample": "INTEGER NOT NULL DEFAULT 0",
         "price_basis": "TEXT NOT NULL DEFAULT 'user'",
@@ -237,4 +240,15 @@ def _migrate(conn: sqlite3.Connection) -> None:
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     _migrate(conn)
+    conn.executescript("""
+        CREATE INDEX IF NOT EXISTS idx_owner ON holdings(owner, deleted_at);
+        CREATE TABLE IF NOT EXISTS visitors(owner TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_visitor_expiry ON visitors(expires);
+        CREATE VIEW IF NOT EXISTS my_holdings AS
+            SELECT * FROM holdings WHERE owner = portfolio_owner();
+        CREATE TRIGGER IF NOT EXISTS visitor_expiry AFTER INSERT ON holdings
+        WHEN NEW.owner <> 'local' BEGIN
+            INSERT OR IGNORE INTO visitors VALUES(NEW.owner, unixepoch() + 90 * 86400);
+        END;
+    """)
     conn.commit()

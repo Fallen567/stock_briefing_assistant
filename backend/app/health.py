@@ -33,7 +33,12 @@ def build_health(
     jobs = storage.last_job_runs(conn)
 
     session_end = calendar.last_session_end(now)
-    tracked = storage.tracked_symbols(conn)
+    tracked = [r[0] for r in conn.execute(
+        "SELECT DISTINCT symbol FROM my_holdings WHERE deleted_at IS NULL ORDER BY symbol")]
+    if conn.execute("SELECT portfolio_owner()").fetchone()[0] != "local":
+        # Scheduler messages can name symbols requested by other visitors.
+        for job in jobs.values():
+            job["message"] = None
     missing = storage.symbols_needing_history(conn, tracked)
     quotes_job = jobs.get("refresh_quotes")
 

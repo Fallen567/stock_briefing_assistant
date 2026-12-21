@@ -402,6 +402,11 @@ PLAN.md  CLAUDE.md  README.md
 
 17. **Advanced Home statistics.** The existing impact area adds unrealized change since purchase, largest sector weight, effective holdings, historical daily volatility and percentage leaders in Advanced mode. Reuse the portfolio calculations in ?4 and ?4b, including the anomaly window and minimum. Keep ties and omit comparisons when data is incomplete.
 
+18. **Anonymous portfolio isolation.** Optional PUBLIC_PORTFOLIOS mode on HTTPS. Browser credentials are opaque, expire after 90 days and isolate lots, history, reports, health and cache access. Local mode preserves the original portfolio and existing database. Shared quote collection remains scheduler-only.
+19. **Public hosting preparation.** Explain the browser boundary and retention, provide permanent deletion, bound workloads and verify isolation in real browsers before exposing a site.
+20. **Desktop distribution.** Package a Windows launch experience with the local backend.
+21. **Mobile distribution.** Prepare an Android client for the hosted site. The production hostname is supplied by the student.
+
 ## 9. Open questions for the student
 - **History source: decided 2026-12-05.** `HISTORY_SOURCE=psx_file` (default): PSX's public daily market summary download, `https://dps.psx.com.pk/download/mkt_summary/YYYY-MM-DD.Z` (a ZIP with one `closing11.lis` text file: `day|symbol|sector|name|open|high|low|close|volume|previous close` for every share that traded). A plain GET with the app's honest User-Agent, no token, no spoofing; checked 2026-12-05 for 4 Dec 2026 and 4 Dec 2025. Job `fill_history` (every 30 min and at startup) reads missing trading days newest first, up to 120 per run, 2 s apart, and remembers holidays (no file) so they are not asked again. psxdata stays opt-in (`HISTORY_SOURCE=psxdata`) and is not used.
 - The file has **no KSE-100 level**. The index keeps the levels the app saves itself (derived/estimated after each close, see `storage.save_daily_closes`); days the app was off have no index point. Optional later: an EODHD free key for the index only.

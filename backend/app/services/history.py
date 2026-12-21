@@ -41,7 +41,7 @@ def portfolio_history(conn: sqlite3.Connection, days: int, today: date) -> dict:
     """
     start = window_start(today, days)
     lots = conn.execute(
-        "SELECT symbol, shares, buy_date FROM holdings WHERE deleted_at IS NULL").fetchall()
+        "SELECT symbol, shares, buy_date FROM my_holdings WHERE deleted_at IS NULL").fetchall()
     out = {"points": [], "stocks": len({l["symbol"] for l in lots}), "days_saved": 0, "skipped_days": 0}
     if not lots:
         return out

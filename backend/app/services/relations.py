@@ -71,7 +71,7 @@ def _load(conn: sqlite3.Connection, symbol: str, today: date) -> list[tuple[str,
 
 def _held(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in conn.execute(
-        "SELECT h.symbol, COALESCE(s.name, h.symbol) AS name FROM holdings h LEFT JOIN symbols s ON s.symbol = h.symbol "
+        "SELECT h.symbol, COALESCE(s.name, h.symbol) AS name FROM my_holdings h LEFT JOIN symbols s ON s.symbol = h.symbol "
         "WHERE h.deleted_at IS NULL GROUP BY h.symbol ORDER BY h.symbol")]
 
 
@@ -203,14 +203,14 @@ def notices_for_month(conn: sqlite3.Connection, cfg: dict, month: str) -> dict:
     rows = conn.execute(
         "SELECT a.symbol, a.date, a.title, a.url, a.kind, COALESCE(s.name, a.symbol) AS name FROM announcements a "
         "LEFT JOIN symbols s ON s.symbol=a.symbol "
-        "WHERE a.symbol IN (SELECT symbol FROM holdings WHERE deleted_at IS NULL) AND a.date>=? AND a.date<=? "
+        "WHERE a.symbol IN (SELECT symbol FROM my_holdings WHERE deleted_at IS NULL) AND a.date>=? AND a.date<=? "
         "ORDER BY a.date, a.symbol, a.id LIMIT ?", (first.isoformat(), last.isoformat(), limit)).fetchall()
     items = [{"symbol": r["symbol"], "name": r["name"], "date": r["date"], "title": r["title"], "url": r["url"],
               "label": notice_label(r["kind"], r["title"])} for r in rows]
     span = conn.execute(
         "SELECT MIN(date), MAX(date), COUNT(*) FROM announcements "
-        "WHERE symbol IN (SELECT symbol FROM holdings WHERE deleted_at IS NULL)").fetchone()
+        "WHERE symbol IN (SELECT symbol FROM my_holdings WHERE deleted_at IS NULL)").fetchone()
     return {"month": month, "first": first.isoformat(), "last": last.isoformat(), "items": items,
-            "held_count": conn.execute("SELECT COUNT(DISTINCT symbol) FROM holdings WHERE deleted_at IS NULL").fetchone()[0],
+            "held_count": conn.execute("SELECT COUNT(DISTINCT symbol) FROM my_holdings WHERE deleted_at IS NULL").fetchone()[0],
             "saved_total": span[2], "earliest": span[0], "latest": span[1],
             "note": "Dates are the days PSX published each notice. A notice may mention a meeting or payout on a later day; this app does not read that date."}

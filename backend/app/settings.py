@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     database_path: Path = BACKEND_DIR / "data" / "app.db"
     frontend_origin: str = "http://localhost:5173"  # allowed by CORS
     log_level: str = "INFO"
+    public_portfolios: bool = False
     run_scheduler: bool = True  # false = API only (handy while working on the UI)
     eodhd_api_key: str = ""  # optional history source, unused until chosen
     # Daily price history source (PLAN section 9, decided 2026-12-05):
