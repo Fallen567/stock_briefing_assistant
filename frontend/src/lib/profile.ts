@@ -30,7 +30,7 @@ export function greeting(now: Date = new Date()): string {
   return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-/** The landing page has been passed in this tab (Get started or Open dashboard), so the dashboard may open. */
+/** The landing page has been passed in this tab (Open my portfolio), so the dashboard may open. */
 const PASSED = 'welcome.passed'
 export function markWelcomePassed(): void {
   try {

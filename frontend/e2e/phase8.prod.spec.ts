@@ -22,7 +22,7 @@ test('the manifest is valid and its icons are real images', async ({ page, reque
   await page.goto('/')
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
   const manifest = await (await request.get('/manifest.webmanifest')).json()
-  expect(manifest).toMatchObject({ name: 'PSX Briefing', short_name: 'PSX Briefing', display: 'standalone', start_url: '/', scope: '/' })
+  expect(manifest).toMatchObject({ name: 'PSX Briefing', short_name: 'PSX Briefing', display: 'standalone', start_url: '/welcome', scope: '/' })
   expect(manifest.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes}:${i.purpose}`).sort()).toEqual(['192x192:any', '512x512:any', '512x512:maskable'])
   for (const icon of manifest.icons as { src: string }[]) {
     const res = await request.get(icon.src)

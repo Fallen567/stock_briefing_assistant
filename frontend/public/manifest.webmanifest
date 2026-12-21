@@ -3,7 +3,7 @@
   "short_name": "PSX Briefing",
   "description": "A calm daily briefing for your Pakistan Stock Exchange portfolio. Information only, not investment advice.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/welcome",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

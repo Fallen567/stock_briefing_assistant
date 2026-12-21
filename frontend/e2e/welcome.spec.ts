@@ -13,6 +13,20 @@ async function presetSettings(page: Page, s: Record<string, unknown>) {
   }, s)
 }
 
+test.describe('new tab', () => {
+test.use({ introSeen: false })
+test('fresh launch after setup and persistent art switch', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('intro.done', '1'))
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/welcome$/)
+  await page.getByRole('button', { name: 'Background art on' }).click()
+  await page.reload()
+  await expect(page.getByTestId('welcome-art')).toHaveCount(0)
+  await page.getByTestId('welcome-enter').click()
+  await expect(page.getByTestId('greeting')).toBeVisible()
+})
+
+})
 test.describe('first visit', () => {
   test.use({ introSeen: false })
   test.beforeEach(async ({ page, request }) => {
@@ -23,7 +37,7 @@ test.describe('first visit', () => {
     await request.delete(`${API}/api/sample-portfolio`)
   })
 
-  test('lands on the front door, sets up with a name, and is greeted on Home; the next visit goes straight in', async ({ page }) => {
+  test('lands on the front door, sets up with a name, and is greeted on Home; the same tab goes straight in', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/welcome$/)
     await expect(page.getByRole('heading', { level: 1 })).toContainText('explained in a minute')
@@ -45,7 +59,7 @@ test.describe('first visit', () => {
     await expect(page.getByTestId('greeting')).toContainText('Aimen')
   })
 
-  test('a deep link on a first visit comes back to that page after Get started', async ({ page }) => {
+  test('a deep link on a first visit comes back to that page after opening the portfolio', async ({ page }) => {
     await page.goto('/holdings')
     await expect(page).toHaveURL(/\/welcome$/)
     await page.getByTestId('welcome-enter').click()
@@ -59,7 +73,7 @@ test.describe('returning visitor', () => {
     await page.goto('/')
     await page.getByTestId('about-link').click()
     await expect(page).toHaveURL(/\/welcome$/)
-    await expect(page.getByTestId('welcome-enter')).toHaveText(/Open my dashboard/)
+    await expect(page.getByTestId('welcome-enter')).toHaveText(/Open my portfolio/)
     await page.getByTestId('welcome-enter').click()
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole('dialog')).toHaveCount(0)

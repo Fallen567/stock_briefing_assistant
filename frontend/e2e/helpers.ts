@@ -29,6 +29,7 @@ export const test = base.extend<{ clean: void; introSeen: boolean; allowConsole:
         await page.addInitScript(() => {
           try {
             localStorage.setItem('intro.done', '1')
+            sessionStorage.setItem('welcome.passed', '1')
           } catch {
             /* storage blocked: the intro then shows, which is the app's own fallback */
           }

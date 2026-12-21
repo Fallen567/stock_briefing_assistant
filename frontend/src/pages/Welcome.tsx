@@ -1,9 +1,9 @@
 import { motion } from 'motion/react'
-import { Accessibility, ArrowRight, AudioLines, Hand, Lightbulb, Lock, MessageCircleQuestion, Moon, Sun } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
+import { Accessibility, ArrowRight, AudioLines, Hand, Image, Lightbulb, Lock, MessageCircleQuestion, Moon, Sun } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AsciiArt } from '@/components/ascii/AsciiArt'
-import { MagicArt } from '@/components/ascii/MagicArt'
+import { Harbour } from '@/components/ascii/Harbour'
 import { Delta } from '@/components/Delta'
 import { Disclaimer } from '@/components/Disclaimer'
 import { Button } from '@/components/ui/button'
@@ -14,15 +14,15 @@ import { useTheme } from '@/hooks/useTheme'
 import { getMarket } from '@/lib/api'
 import { LETTERING } from '@/lib/ascii/lettering'
 import { SUGGESTED_QUESTIONS } from '@/lib/askSettings'
-import { introSeen } from '@/lib/briefingSettings'
+import { introSeen, readStored, writeStored } from '@/lib/briefingSettings'
 import { formatDay } from '@/lib/format'
 import { GESTURE_GUIDE } from '@/lib/gestures/guide'
 import { DURATION, EASE } from '@/lib/motion'
 import { markWelcomePassed } from '@/lib/profile'
 
 /**
- * The front door (PLAN phase A): what the app is, before the dashboard. Shown to first-time visitors and from
- * "About this app"; returning users go straight to their dashboard (efficiency of use: never a forced detour).
+ * The front door (PLAN phase A): what the app is, before the dashboard. Shown on launch and from
+ * "About this app". Navigation within the dashboard stays uninterrupted.
  * Honest by design: the only numbers on it are today's real KSE-100 figures from the app's own saved data, and every
  * feature shown is a real one. Motion: one gentle reveal per section on first scroll; none with reduced motion.
  */
@@ -58,7 +58,7 @@ function LiveStrip() {
           {st.advancers} of {st.count} stocks rose, {st.decliners} fell
         </span>
       )}
-      <span className="text-xs text-muted">(saved PSX data, real numbers)</span>
+
     </p>
   )
 }
@@ -93,7 +93,8 @@ export default function Welcome() {
     markWelcomePassed()
     void navigate(state?.from && state.from !== '/welcome' ? state.from : '/')
   }
-  const cta = returning ? 'Open my dashboard' : 'Get started'
+  const cta = 'Open my portfolio'
+  const [showArt, setShowArt] = useState(() => (readStored('welcome.art') ?? art) !== 'off')
   const dark = theme.pref === 'dark' || (theme.pref === 'system' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches)
 
   return (
@@ -106,14 +107,20 @@ export default function Welcome() {
           {art === 'off' ? (
             <span className="text-lg font-bold tracking-tight">PSX Briefing</span>
           ) : (
-            <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} className="max-w-[11rem]" />
+            <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} className="max-w-[7rem] sm:max-w-[11rem]" />
           )}
           <div className="flex items-center gap-2">
+            <Button className="min-h-11" aria-pressed={showArt} aria-label={showArt ? 'Background art on' : 'Background art off'} onClick={() => {
+              writeStored('welcome.art', showArt ? 'off' : 'on')
+              setShowArt(!showArt)
+            }}>
+              <Image aria-hidden="true" size={18} />{showArt ? 'Art on' : 'Art off'}
+            </Button>
             <Button variant="ghost" size="md" onClick={() => theme.set(dark ? 'light' : 'dark')} aria-label={dark ? 'Use the light theme' : 'Use the dark theme'}>
               {dark ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
               <span className="hidden sm:inline">{dark ? 'Light' : 'Dark'}</span>
             </Button>
-            <Button variant="primary" size="md" onClick={enter} data-testid="welcome-enter-top">
+            <Button variant="primary" size="md" className="hidden md:inline-flex" onClick={enter} data-testid="welcome-enter-top">
               {cta}
             </Button>
           </div>
@@ -123,10 +130,9 @@ export default function Welcome() {
       <main id="welcome-main" tabIndex={-1} className="outline-none">
         {/* Hero */}
         <section aria-labelledby="welcome-title" className="relative overflow-hidden">
-          <div aria-hidden="true" className="welcome-mesh" />
-          {/* the colour field fades into the page instead of stopping at a hard line */}
-          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-background" />
-          <div className="relative mx-auto flex max-w-6xl flex-col items-center px-4 pb-16 pt-14 text-center md:px-8 md:pb-24 md:pt-20">
+          {showArt && <Harbour dark={dark} />}
+
+          <div className={`relative mx-auto flex max-w-6xl flex-col items-center px-4 pt-10 text-center md:px-8 md:pt-16 ${showArt ? 'pb-52' : 'pb-16'}`}>
             <motion.p
               initial={reduced ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -150,8 +156,7 @@ export default function Welcome() {
               transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
               className="mt-5 max-w-2xl text-balance text-base text-muted sm:text-lg"
             >
-              Each day PSX Briefing turns your holdings into a short briefing you can read or listen to: how the market did, how your
-              money did, why it moved, and anything unusual. Facts and context, never advice.
+              Read or listen to your daily PSX briefing. See what moved your portfolio, how it compares with the market and what stood out.
             </motion.p>
             <motion.div
               initial={reduced ? false : { opacity: 0, y: 14 }}
@@ -167,14 +172,11 @@ export default function Welcome() {
                 <a href="#features">See what it does</a>
               </Button>
             </motion.div>
-            <div className="mt-8">
+            <div className="mt-6 rounded-2xl border border-border bg-surface px-4 py-3 shadow-sm">
               <LiveStrip />
+              <p className="mt-1 text-xs text-muted">Information only, not investment advice.</p>
             </div>
-            {art !== 'off' && (
-              <div className="mt-10 w-full max-w-3xl">
-                <MagicArt piece="psx-constellation" maxHeight={190} maxFontPx={20} keepRows={18} className="w-full shadow-lg" testId="welcome-art" />
-              </div>
-            )}
+
           </div>
         </section>
 

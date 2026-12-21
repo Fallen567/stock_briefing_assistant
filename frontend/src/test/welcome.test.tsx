@@ -36,13 +36,13 @@ describe('the front door', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/welcome from /stock/LUCK')
   })
 
-  it('someone who has set the app up goes straight to the dashboard (no forced detour)', () => {
+  it('a fresh launch shows About even after setup', () => {
     localStorage.setItem(INTRO_KEY, '1')
     app('/')
-    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/)
+    expect(screen.getByTestId('where')).toHaveTextContent('/welcome from /')
   })
 
-  it('after Get started in this tab, the dashboard opens even before setup is finished', () => {
+  it('after opening the portfolio in this tab, the dashboard opens even before setup is finished', () => {
     markWelcomePassed()
     app('/portfolio')
     expect(screen.getByTestId('where')).toHaveTextContent('/portfolio')

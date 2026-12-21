@@ -18,7 +18,7 @@ const Portfolio = lazy(() => import('@/pages/Portfolio'))
 const StockDetail = lazy(() => import('@/pages/StockDetail'))
 // Study mode is a researcher's tool: it loads only when someone opens it from Settings.
 const Study = lazy(() => import('@/pages/Study'))
-// The landing page is only for first visits and "About this app": its code loads only then.
+// Load the landing page on launch or when someone opens About.
 const Welcome = lazy(() => import('@/pages/Welcome'))
 
 export default function App() {
