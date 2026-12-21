@@ -1,3 +1,4 @@
+import { Impact } from './Impact'
 import { Plus, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -190,12 +191,18 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
       </div>
 
       <SinceLastVisit overview={overview} />
+      {overview.impact && <Impact data={overview.impact} />}
 
-      <Button asChild variant="ghost" size="lg" className="-mx-3 -mb-2 mt-3">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <Button asChild variant="ghost" size="lg" className="-mx-3">
         <Link to="/holdings">
           <Wallet aria-hidden="true" size={20} /> View your holdings
         </Link>
       </Button>
+      <Button asChild variant="ghost" size="lg">
+        <Link to="/market">Explore market in 3D</Link>
+      </Button>
+      </div>
     </Card>
   )
 }

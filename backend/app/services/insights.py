@@ -16,8 +16,10 @@ When the saved history cannot support a rule, it returns an honest "insufficient
 
 from __future__ import annotations
 
+import contextvars
 import sqlite3
 import string
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
@@ -91,9 +93,33 @@ FORMATS = {
 }
 
 
+# ------------------------------------------------------------------ language (PLAN phase D)
+# The language for everything rendered in this request: set by the API with `with language("ur"):`. A context
+# variable keeps two requests in different languages apart, even when they run at the same time.
+_LANG: contextvars.ContextVar[str] = contextvars.ContextVar("briefing_language", default="en")
+LANGUAGES = ("en", "ur")
+
+
+@contextmanager
+def language(lang: str):
+    token = _LANG.set(lang if lang in LANGUAGES else "en")
+    try:
+        yield
+    finally:
+        _LANG.reset(token)
+
+
+def current_language() -> str:
+    return _LANG.get()
+
+
 class _Formatter(string.Formatter):
     def format_field(self, value, format_spec):
-        fn = FORMATS.get(format_spec)
+        fn = None
+        if _LANG.get() == "ur":
+            from .i18n_ur import FORMATS_UR
+            fn = FORMATS_UR.get(format_spec)
+        fn = fn or FORMATS.get(format_spec)
         return fn(value) if fn else super().format_field(value, format_spec)
 
 
@@ -130,6 +156,16 @@ TEMPLATES: dict[str, str] = {
     "drivers_up": "The biggest contributors to the rise were {drivers:drivers}.",
     "drivers_down": "The biggest contributors to the fall were {drivers:drivers}.",
     "drivers_flat": "The stocks that moved the index most were {drivers:drivers}.",
+    # the whole market (Market page)
+    "market_all_breadth": "Across all listed shares with a price, {up:n0} rose and {down:n0} fell, out of {count:n0}.",
+    "sector_best": "The sector that rose most was {sector}, up {change_pct:pcta} on average, weighted by company size.",
+    "sector_worst": "The sector that fell most was {sector}, down {change_pct:pcta} on average, weighted by company size.",
+    "breadth_history": "Over the last {days:n0} saved trading days, at least two in three shares that moved rose on {broad_up:n0} days, and at least two in three fell on {broad_down:n0} days.",
+    # the portfolio's year (calendar)
+    "calendar_updown": "Of {count:n0} saved trading days, your holdings rose on {up:n0} and fell on {down:n0}.",
+    "calendar_best": "The best day was {date:date}: {change_pct:pct} ({change:rs}).",
+    "calendar_worst": "The worst day was {date:date}: {change_pct:pct} ({change:rs}).",
+    "calendar_streak": "The longest run of rising days was {run:n0} trading days in a row, ending on {end:date}.",
     # portfolio
     "portfolio_day_up": "Your portfolio is up {day_abs:rsu} ({day_change_pct:pct}) {when}.",
     "portfolio_day_down": "Your portfolio is down {day_abs:rsu} ({day_change_pct:pct}) {when}.",
@@ -250,11 +286,17 @@ HOW: dict[str, str] = {
 
 
 def render(template_key: str, facts: dict) -> str:
+    if _LANG.get() == "ur":
+        from .i18n_ur import TEMPLATES_UR, localize_facts
+        return _fmt.format(TEMPLATES_UR[template_key], **localize_facts(facts))
     return _fmt.format(TEMPLATES[template_key], **facts)
 
 
 def render_text(template: str, facts: dict) -> str:
     """Fill any template string with the same number formats (used by the Ask answers)."""
+    if _LANG.get() == "ur":
+        from .i18n_ur import localize_facts
+        facts = localize_facts(facts)
     return _fmt.format(template, **facts)
 
 
@@ -291,13 +333,16 @@ def _make(cfg: dict, rule: str, scope: str, subject: str | None, severity: str, 
     )
 
 
-def _when(session: date | None, today: date) -> str:
+def _when(session: date | None, today: date) -> str:  # English; render() turns it into Urdu when needed
     if session is None or session == today:
         return "today"
     return f"on {_date(session)}"
 
 
 def _history_reason(h: dict) -> str:
+    if _LANG.get() == "ur":
+        from .i18n_ur import HISTORY_REASONS_UR
+        return _fmt.format(HISTORY_REASONS_UR[h["reason"]], **h)
     return _fmt.format(HISTORY_REASONS[h["reason"]], **h)
 
 

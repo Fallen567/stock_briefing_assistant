@@ -11,7 +11,9 @@ from ..deps import get_db, get_insights_cfg, session_dates
 from ..services import portfolio as pf_svc
 from ..services import history as hist
 from ..services import insights as engine
+from ..services import market_view as mv
 from ..services import relations as rel
+from ..services.analytics import daily_impact
 
 router = APIRouter(prefix="/api", tags=["analytics"])
 
@@ -53,6 +55,7 @@ def overview(request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Dep
             "missing_quotes": totals.get("missing_quotes"),
             "has_sample": pf.get("has_sample", False),
         },
+        "impact": daily_impact(pf, cfg["portfolio"]["impact_preview"]),
         "portfolio_insights": report["portfolio"]["insights"],
         "needs_attention": report["needs_attention"],
         "upcoming": report["upcoming"],
@@ -153,3 +156,36 @@ def notices_calendar(request: Request, month: str | None = Query(None, pattern=r
     """PSX notices (results, board meeting, dividend, other) for held companies in one month, by PUBLICATION date."""
     today, _ = session_dates(request)
     return rel.notices_for_month(conn, cfg, month or today.strftime("%Y-%m"))
+
+
+# ------------------------------------------------------------------ the whole market and the portfolio's year
+@router.get("/market/sectors")
+def market_sectors(conn=Depends(get_db)):
+    """Every sector's move today (market-value-weighted), with its companies, and the up/down tally of all shares."""
+    return mv.sectors_today(conn)
+
+
+@router.get("/market/movers")
+def market_movers(conn=Depends(get_db)):
+    """The KSE-100 stocks that moved most today, by % and by index points. Facts, not a recommendation."""
+    return mv.movers(conn)
+
+
+@router.get("/market/breadth")
+def market_breadth(request: Request, days: int = Query(365, ge=5, le=mv.MAX_BREADTH_DAYS), conn=Depends(get_db)):
+    """How many listed shares rose and fell on each saved trading day."""
+    today, _ = session_dates(request)
+    return mv.breadth_history(conn, days, today)
+
+
+@router.get("/history/portfolio/calendar")
+def portfolio_calendar(request: Request, conn=Depends(get_db)):
+    """The portfolio's % move on each saved trading day of the past year, plus best, worst and longest rise."""
+    today, _ = session_dates(request)
+    return mv.portfolio_calendar(conn, today)
+
+
+@router.get("/market/terrain")
+def market_terrain(conn=Depends(get_db)):
+    """Companies with a known market value, by sector, for the 3D market terrain (height = size, colour = today's move)."""
+    return mv.terrain(conn)

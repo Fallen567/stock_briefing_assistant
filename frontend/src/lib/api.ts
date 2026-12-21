@@ -144,6 +144,12 @@ export interface Overview {
     missing_quotes: number | null
     has_sample: boolean
   }
+  impact?: {
+    stocks: {label: string; amount: number; shares: number; move: number | null; weight: number}[]
+    sectors: {label: string; amount: number}[]
+    partial: boolean
+    preview: number
+  }
   portfolio_insights: Insight[]
   needs_attention: {
     items: AttentionItem[]
@@ -540,3 +546,11 @@ export const removeSample = () => request<{ removed: number }>('/api/sample-port
 export const TEMPLATE_URL = `${API_URL}/api/holdings/template.csv`
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.')
+
+export const getMarketSectors = (signal?: AbortSignal) => request<import('./market').MarketSectors>(`/api/market/sectors`, { signal })
+
+export const getMarketMovers = (signal?: AbortSignal) => request<import('./market').MarketMovers>(`/api/market/movers`, { signal })
+
+export const getMarketTerrain = (signal?: AbortSignal) => request<import('./market').MarketTerrain>(`/api/market/terrain`, { signal })
+
+export const getMarketBreadth = (days: number, signal?: AbortSignal) => request<import('./market').MarketBreadth>(`/api/market/breadth?days=${days}`, { signal })

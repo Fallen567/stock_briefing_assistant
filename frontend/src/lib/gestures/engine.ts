@@ -79,6 +79,9 @@ export class GestureEngine {
   private holdPose: GestureName | null = null
   private holdStart = 0
   private holdAt: { x: number; y: number } | null = null
+  private latched = false
+  private neutralSince: number | null = null
+  private lastFrame = -Infinity
   private cooldownUntil = -Infinity
   private trail: { t: number; x: number; y: number }[] = []
 
@@ -91,6 +94,13 @@ export class GestureEngine {
   }
 
   reset(): void {
+    this.latched = false
+    this.neutralSince = null
+    this.lastFrame = this.cooldownUntil = -Infinity
+    this.clearMotion()
+  }
+
+  private clearMotion(): void {
     this.holdPose = null
     this.holdAt = null
     this.trail = []
@@ -106,32 +116,41 @@ export class GestureEngine {
       hand: f.hand,
     })
 
-    if (!f.hand || !f.wrist) {
-      this.reset()
+    // Aimen's release gate: a continuous pose cannot trigger again after cooldown.
+    // A stalled camera is neither evidence of a steady hand nor evidence of release.
+    if (f.t - this.lastFrame > 200 || f.t < this.lastFrame) {
+      this.clearMotion()
+      this.neutralSince = null
+    }
+    this.lastFrame = f.t
+    const pose = f.score >= o.minScore ? f.gesture : 'none'
+    const action = POSE_ACTIONS[pose]
+    if (!f.hand || !f.wrist || !action) {
+      this.clearMotion()
+      this.neutralSince ??= f.t
+      if (f.t - this.neutralSince >= 250) this.latched = false
       return { action: null, cause: null, state: state(null, 0) }
     }
 
+    this.neutralSince = null
+    if (this.latched || coolingDown) return { action: null, cause: null, state: state(null, 0) }
+
+    // Only an open palm can swipe. Moving a pointing finger must not navigate.
+    if (pose !== 'open_palm') this.trail = []
     // 1. Swipe: the wrist travelled far enough sideways, quickly, and mostly horizontally.
-    this.trail.push({ t: f.t, x: f.wrist.x, y: f.wrist.y })
+    if (pose === 'open_palm') this.trail.push({ t: f.t, x: f.wrist.x, y: f.wrist.y })
     this.trail = this.trail.filter((p) => f.t - p.t <= o.swipeWindowMs)
-    const first = this.trail[0]
+    const first = this.trail[0] ?? f.wrist
     const dx = f.wrist.x - first.x
     const dy = f.wrist.y - first.y
     // (three or more frames: a hand that just appeared at the side is a jump, not a swipe)
-    if (!coolingDown && this.trail.length >= 3 && Math.abs(dx) >= o.swipeDistance && Math.abs(dx) > 2 * Math.abs(dy)) {
+    if (this.trail.length >= 3 && Math.abs(dx) >= o.swipeDistance && Math.abs(dx) > 2 * Math.abs(dy)) {
       this.fired(f.t)
       // camera x falls when the hand moves to the user's right
       return { action: dx < 0 ? 'next' : 'previous', cause: 'swipe', state: state(null, 0) }
     }
 
     // 2. Hold: the same confident pose, kept still.
-    const pose = f.score >= o.minScore ? f.gesture : 'none'
-    const action = POSE_ACTIONS[pose]
-    if (!action || coolingDown) {
-      this.holdPose = null
-      this.holdAt = null
-      return { action: null, cause: null, state: state(null, 0) }
-    }
     const moved = this.holdAt ? Math.hypot(f.wrist.x - this.holdAt.x, f.wrist.y - this.holdAt.y) : 0
     if (pose !== this.holdPose || moved > o.stillness) {
       this.holdPose = pose
@@ -149,7 +168,8 @@ export class GestureEngine {
 
   private fired(t: number): void {
     this.cooldownUntil = t + this.opts.cooldownMs
-    this.reset()
+    this.latched = true
+    this.clearMotion()
   }
 }
 

@@ -2,6 +2,12 @@
 
 A calm daily briefing for a Pakistan Stock Exchange portfolio. Information only, not investment advice.
 
+## HCI and Computer Graphics
+
+Home ranks daily changes in rupees by stock or sector. Switch between Beginner, Standard and Advanced in the impact panel. Try Wind trails or Tidal flow in Settings > Appearance > Background, or choose Plain. Explore market in 3D opens the interactive WebGL terrain.
+
+See [implementation notes and release checklist](docs/product-review.md). This is a local single-portfolio app. Do not expose the writable API publicly.
+
 ## Run it (two terminals)
 
 **Terminal 1: backend** (needs Python 3.11+)

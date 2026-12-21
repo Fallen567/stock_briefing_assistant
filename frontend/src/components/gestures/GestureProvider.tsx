@@ -27,7 +27,9 @@ const PAGES = ['/', '/portfolio', '/holdings', '/settings']
 const PAGE_NAMES: Record<string, string> = { '/': 'Home', '/portfolio': 'Portfolio', '/holdings': 'Holdings', '/settings': 'Settings' }
 
 
+type Swipe = (direction: 'next' | 'previous') => string
 interface GestureContextValue {
+  setSwipeHandler: (handler: Swipe | null) => void
   status: CameraStatus
   message: string | null
   start: () => void
@@ -83,6 +85,8 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
     live.current = { player, openAsk, askNow, contextSymbol, speaker, navigate, pathname, notify }
   })
 
+  const swipe = useRef<Swipe | null>(null)
+  const setSwipeHandler = useCallback((handler: Swipe | null) => { swipe.current = handler }, [])
   const perform = useCallback((action: GestureAction, cause: GestureName | 'swipe') => {
     const { player: p, openAsk: open, askNow: askQ, contextSymbol: sym, speaker: sp, navigate: go, pathname: path, notify: say } = live.current
     let label = ''
@@ -102,6 +106,8 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
           if (action === 'next') p.nextSection()
           else p.prevSection()
           label = action === 'next' ? 'Next briefing section' : 'Previous briefing section'
+        } else if (cause === "swipe" && swipe.current) {
+          label = swipe.current(action)
         } else {
           const i = Math.max(PAGES.indexOf(path), 0)
           const to = PAGES[(i + (action === 'next' ? 1 : PAGES.length - 1)) % PAGES.length]
@@ -210,7 +216,7 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
     if (gesturesOnStart(getAppSettings().inputMode)) start()
   }, [start])
 
-  const value = useMemo(() => ({ status, message, start, stop, hold, stream, lastAction }), [status, message, start, stop, hold, stream, lastAction])
+  const value = useMemo(() => ({ setSwipeHandler, status, message, start, stop, hold, stream, lastAction }), [setSwipeHandler, status, message, start, stop, hold, stream, lastAction])
   return <GestureContext.Provider value={value}>{children}</GestureContext.Provider>
 }
 

@@ -62,8 +62,14 @@ export class MediaPipeSource implements FrameSource {
     video.muted = true
     video.playsInline = true
     video.srcObject = this.stream
-    await video.play()
     this.video = video
+    try {
+      await video.play()
+    } catch {
+      this.release()
+      throw new CameraError('The camera preview could not start.', 'error')
+    }
+    if (this.stopped) return this.release()
 
     try {
       const { FilesetResolver, GestureRecognizer } = await import('@mediapipe/tasks-vision')
@@ -85,10 +91,12 @@ export class MediaPipeSource implements FrameSource {
     if (this.stopped) return this.release()
 
     let last = 0
+    let lastVideoTime = -1
     const loop = (now: number) => {
       if (this.stopped) return
       this.raf = requestAnimationFrame(loop)
-      if (now - last < FRAME_MS || video.readyState < 2) return
+      if (now - last < FRAME_MS || video.readyState < 2 || video.currentTime === lastVideoTime) return
+      lastVideoTime = video.currentTime
       last = now
       const result = this.recognizer.recognizeForVideo(video, now)
       const top = result.gestures?.[0]?.[0]

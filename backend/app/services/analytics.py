@@ -206,6 +206,27 @@ def attribution(stock_pct: float | None, market_pct: float | None, sector_avg_pc
 
 
 # ------------------------------------------------------------------ portfolio
+def daily_impact(pf: dict, preview: int) -> dict:
+    """A small price move on many shares can matter more than a big move on a few."""
+    stocks, sectors = [], {}
+    partial = bool(pf.get("totals", {}).get("missing_quotes"))
+    for p in pf["positions"]:
+        if p["day_change"] is None:
+            partial = True
+            continue
+        amount = round(p["day_change"], 2)
+        stocks.append(dict(label=p["symbol"], amount=amount, shares=p["shares"],
+                           move=p["change_pct"], weight=p["weight_pct"]))
+        sector = p["sector"]
+        sectors[sector] = sectors.get(sector, 0) + amount
+
+    def ranked(rows):
+        return sorted(rows, key=lambda r: (-abs(r["amount"]), r["label"]))
+
+    return dict(stocks=ranked(stocks), partial=partial, preview=preview,
+                sectors=ranked(dict(label=k, amount=round(v, 2)) for k, v in sectors.items()))
+
+
 def portfolio_state(conn: sqlite3.Connection, index_change_pct: float | None) -> dict:
     """Value, day change, gain and how concentrated the portfolio is. Money figures come from
     portfolio.portfolio_view (lots without a price yet are left out and counted in missing_quotes)."""

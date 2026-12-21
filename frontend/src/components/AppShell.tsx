@@ -1,8 +1,10 @@
-import { ChartPie, House, Keyboard, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { ChartPie, House, Info, Keyboard, Pause, Play, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { Backdrop } from '@/components/Backdrop'
+import { useBackgroundMoving } from '@/hooks/useBackground'
 import { ActionDock } from '@/components/ActionDock'
 import { AskSheet } from '@/components/ask/AskSheet'
 import { AsciiArt } from '@/components/ascii/AsciiArt'
@@ -74,12 +76,39 @@ function SideNav({ showHelp }: { showHelp: () => void }) {
           {label}
         </NavLink>
       ))}
-      <Button variant="ghost" className="mt-auto justify-start gap-2 px-2 font-medium text-muted" onClick={showHelp}>
+      <BackgroundPause />
+      <Button asChild variant="ghost" className="justify-start gap-2 px-2 font-medium text-muted">
+        <Link to="/welcome" data-testid="about-link">
+          <Info aria-hidden="true" size={20} className="shrink-0" />
+          About this app
+        </Link>
+      </Button>
+      <Button variant="ghost" className="justify-start gap-2 px-2 font-medium text-muted" onClick={showHelp}>
         <Keyboard aria-hidden="true" size={20} className="shrink-0" />
         <span className="whitespace-nowrap">Keyboard shortcuts</span>
         <kbd aria-hidden="true" className="ml-auto rounded-md border border-border px-1.5 text-xs">?</kbd>
       </Button>
     </nav>
+  )
+}
+
+/** WCAG 2.2.2: a moving background can always be paused, right where it is seen. Shown only while it moves (or is paused). */
+function BackgroundPause() {
+  const { settings, set } = useAppSettings()
+  const moving = useBackgroundMoving()
+  const animatable = settings.background !== 'none' && settings.background !== 'photo'
+  if (!animatable || (!moving && settings.backgroundMotion)) return <span className="mt-auto" />
+  return (
+    <Button
+      variant="ghost"
+      className="mt-auto justify-start gap-2 px-2 font-medium text-muted"
+      aria-pressed={!settings.backgroundMotion}
+      onClick={() => set({ backgroundMotion: !settings.backgroundMotion })}
+      data-testid="background-pause"
+    >
+      {settings.backgroundMotion ? <Pause aria-hidden="true" size={20} className="shrink-0" /> : <Play aria-hidden="true" size={20} className="shrink-0" />}
+      {settings.backgroundMotion ? 'Pause background' : 'Play background'}
+    </Button>
   )
 }
 
@@ -207,6 +236,7 @@ export function AppShell() {
         >
           Skip to main content
         </a>
+        <Backdrop />
         <SideNav showHelp={() => setHelpOpen(true)} />
         <header ref={header} className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
           <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 md:justify-end md:px-8">

@@ -6,9 +6,13 @@ import { useAppSettings } from '@/hooks/useAppSettings'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { heroAscii } from '@/lib/ascii/hero'
 import { VoiceSelect } from '@/components/briefing/VoiceSelect'
+import { BackgroundPicker } from '@/components/BackgroundPicker'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import type { ThemePref, useTheme } from '@/hooks/useTheme'
+import { gesturesOnStart, type ArtStyle, type InputMode } from '@/lib/appSettings'
+import { useGesturesOptional } from '@/components/gestures/GestureProvider'
+import { cleanName, getName, MAX_NAME, setName } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 
 const THEMES: { value: ThemePref; label: string; icon: LucideIcon }[] = [
@@ -16,6 +20,34 @@ const THEMES: { value: ThemePref; label: string; icon: LucideIcon }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'system', label: 'Match device', icon: Monitor },
 ]
+
+const ARTS: { value: ArtStyle; label: string }[] = [
+  { value: 'off', label: 'Off' },
+  { value: 'calm', label: 'Calm' },
+  { value: 'expressive', label: 'Expressive' },
+]
+const MODES: { value: InputMode; label: string }[] = [
+  { value: 'standard', label: 'Touch and keys' },
+  { value: 'voice', label: 'Voice' },
+  { value: 'gestures', label: 'Gestures' },
+  { value: 'handsfree', label: 'Hands-free' },
+]
+
+/** A row of small toggle buttons (one choice). */
+function Pick<T extends string>({ label, value, options, onChange, cols }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; cols: string }) {
+  return (
+    <div>
+      <p className="mb-1.5 font-semibold">{label}</p>
+      <div role="group" aria-label={label} className={cn('grid gap-2', cols)}>
+        {options.map((o) => (
+          <Button key={o.value} aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cn('px-2 text-xs', value === o.value && 'border-accent ring-2 ring-accent')}>
+            {o.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function Step({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
@@ -32,7 +64,9 @@ function Step({ icon: Icon, title, children }: { icon: LucideIcon; title: string
 }
 
 /**
- * First-run intro (PLAN 5e): three short steps, skippable at any time, reopenable from Settings.
+ * First-run intro (PLAN 5e), now also the "Make it yours" setup (PLAN phase A): three short steps, skippable at any
+ * time, reopenable from Settings. Step 1 asks for a name for the greeting (optional, kept in this browser); step 3 sets
+ * the look (theme, background, art) and the start-up mode, with the briefing voice. Every choice applies at once.
  * Radix traps keyboard focus inside and closes on Esc (= skip). It never starts any sound by itself.
  */
 export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> }) {
@@ -41,7 +75,13 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
   const last = step === 2
   // Focus starts on "Skip intro", as it always has: the Expressive art's Pause button comes first in the page order.
   const skip = useRef<HTMLButtonElement>(null)
+  const { settings, set } = useAppSettings()
+  const [name, setNameDraft] = useState(getName)
+  const gestures = useGesturesOptional()
   const finish = () => {
+    setName(name)
+    // A camera start-up mode chosen here takes effect now, not only from the next visit.
+    if (gestures && gesturesOnStart(settings.inputMode) && gestures.status === 'off') gestures.start()
     setStep(0)
     intro.close()
   }
@@ -62,6 +102,22 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
             market did, how your portfolio did, and anything that needs a closer look.
           </p>
           <p className="text-muted">Press the Play briefing button, or the B key, whenever you want to hear it. Nothing ever plays by itself.</p>
+          <div>
+            <label htmlFor="intro-name" className="mb-1.5 block font-semibold">
+              What should we call you? <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <input
+              id="intro-name"
+              className="field w-full"
+              value={name}
+              maxLength={MAX_NAME}
+              autoComplete="given-name"
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={() => setNameDraft(cleanName(name))}
+              placeholder="Your first name"
+            />
+            <p className="mt-1 text-xs text-muted">Only used to greet you on Home. It stays in this browser.</p>
+          </div>
         </Step>
       )}
       {step === 1 && (
@@ -91,6 +147,9 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
               </Button>
             ))}
           </div>
+          <BackgroundPicker compact />
+          <Pick label="Art" value={settings.art} options={ARTS} onChange={(v) => set({ art: v })} cols="grid-cols-3" />
+          <Pick label="How you mostly use the app" value={settings.inputMode} options={MODES} onChange={(v) => set({ inputMode: v })} cols="grid-cols-2 sm:grid-cols-4" />
           <div>
             <label htmlFor="intro-voice" className="mb-1.5 block font-semibold">
               Briefing voice

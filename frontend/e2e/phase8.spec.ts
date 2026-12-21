@@ -42,7 +42,7 @@ test.describe('settings', () => {
     await page.getByTestId('sonify-switch').click()
     await page.getByRole('button', { name: 'Dark' }).click()
     await page.getByRole('switch', { name: /Spoken answers/ }).click()
-    expect(await stored(page)).toEqual({ textSize: 115, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard' })
+    expect(await stored(page)).toEqual({ textSize: 115, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard', background: 'none', backgroundMotion: true })
 
     await page.reload()
     await expect(page.getByRole('button', { name: /^115%/ })).toHaveAttribute('aria-pressed', 'true')
@@ -78,7 +78,7 @@ test.describe('settings', () => {
     expect(await html(page)).toMatchObject({ text: '100', contrast: 'normal', motion: 'device' })
     await expect(page.getByRole('button', { name: /^100%/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Match device' })).toHaveAttribute('aria-pressed', 'true')
-    expect(await stored(page)).toEqual({ textSize: 100, contrast: false, motion: 'device', sensitivity: 'normal', chartStyle: 'line', sonify: true, art: 'calm', artLook: 'original', inputMode: 'standard' })
+    expect(await stored(page)).toEqual({ textSize: 100, contrast: false, motion: 'device', sensitivity: 'normal', chartStyle: 'line', sonify: true, art: 'calm', artLook: 'original', inputMode: 'standard', background: 'none', backgroundMotion: true })
   })
 
   test('with storage blocked the app still loads, settings still apply for the visit, and nothing is logged as an error', async ({ page }) => {
@@ -91,7 +91,9 @@ test.describe('settings', () => {
       Storage.prototype.removeItem = refuse
     })
     await page.goto('/settings')
-    await page.getByRole('button', { name: 'Skip intro' }).click() // storage is blocked, so the intro shows again: the app's own fallback
+    // storage is blocked, so this counts as a first visit: the landing page, then back to Settings with the intro
+    await page.getByTestId('welcome-enter').click()
+    await page.getByRole('button', { name: 'Skip intro' }).click()
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
     await page.getByRole('button', { name: /^130%/ }).click()
     expect((await html(page)).text).toBe('130')

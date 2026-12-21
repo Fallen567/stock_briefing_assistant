@@ -201,6 +201,8 @@ test.describe('first-run intro', () => {
   test('three steps, focus stays inside, theme and voice can be chosen, and it can be skipped or reopened', async ({ page }) => {
     await installFakeSpeech(page, { voices: VOICES })
     await page.goto('/')
+    await expect(page).toHaveURL(/\/welcome$/) // a first visit starts at the landing page
+    await page.getByTestId('welcome-enter').click()
     const dialog = page.getByRole('dialog', { name: 'Welcome to PSX Briefing' })
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText('Step 1 of 3')
@@ -242,7 +244,9 @@ test.describe('first-run intro', () => {
 
   test('it never plays anything by itself', async ({ page }) => {
     await installFakeSpeech(page, { voices: VOICES })
-    await page.goto('/')
+    await page.goto('/welcome')
+    await page.waitForTimeout(500)
+    await page.getByTestId('welcome-enter').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.waitForTimeout(800)
     expect((await speechLog(page)).spoken).toHaveLength(0)

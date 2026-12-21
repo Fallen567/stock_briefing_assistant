@@ -78,7 +78,8 @@ for (const { device, theme, size } of VARIANTS) {
       test.use({ introSeen: false })
       test('first run', async ({ page }) => {
         await installFakeSpeech(page, { voices: VOICES })
-        await page.goto('/')
+        await page.goto('/welcome')
+        await page.getByTestId('welcome-enter').click()
         const dialog = page.getByRole('dialog', { name: 'Welcome to PSX Briefing' })
         await expect(dialog).toBeVisible()
         await shoot(page, device, theme, 'b7-intro-1')

@@ -209,7 +209,8 @@ test.describe('first-run intro in Expressive', () => {
   test.use({ introSeen: false, viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })
   test('shows PSX in embers', async ({ page }) => {
     await presetSettings(page, { art: 'expressive' })
-    await page.goto('/')
+    await page.goto('/welcome')
+    await page.getByTestId('welcome-enter').click()
     await expect(page.getByTestId('magic-intro')).toBeVisible()
     await expect.poll(() => inkedPixels(page, 'magic-intro'), { timeout: 10_000 }).toBeGreaterThan(500)
     await shot(page, 'intro', 'desktop-dark')

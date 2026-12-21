@@ -29,7 +29,28 @@ describe('gesture engine', () => {
   it('fires once per hold, then cools down', () => {
     const e = new GestureEngine({ holdMs: 600, cooldownMs: 1200 })
     expect(run(e, pose('open_palm', 60))).toEqual(['toggle_play:open_palm']) // two seconds of holding: one action
+    run(e, frames(12, 2100, () => ({ hand: false })))
     expect(run(e, pose('open_palm', 25, 2600))).toEqual(['toggle_play:open_palm']) // a fresh hold after the pause
+  })
+
+  it('requires a release even after several cooldowns', () => {
+    const e = new GestureEngine()
+    expect(run(e, pose('open_palm', 151))).toEqual(['toggle_play:open_palm'])
+    run(e, frames(3, 5100, () => ({ hand: false })))
+    expect(run(e, pose('open_palm', 30, 5200))).toEqual([])
+  })
+
+  it('does not count a camera stall as dwell time', () => {
+    const e = new GestureEngine()
+    run(e, pose('thumb_up', 6))
+    expect(run(e, pose('thumb_up', 5, 1200))).toEqual([])
+  })
+
+  it('rejects pointing and uncertain swipes', () => {
+    for (const gesture of ['pointing_up', 'open_palm'] as const) {
+      const motion = frames(8, 0, i => ({ gesture, score: gesture === 'open_palm' ? 0.3 : 0.9, wrist: { x: i * 0.06, y: 0.5 } }))
+      expect(run(new GestureEngine(), motion)).toEqual([])
+    }
   })
 
   it('maps each pose to its action', () => {

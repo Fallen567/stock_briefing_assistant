@@ -264,7 +264,11 @@ class _Reply:
         self.sentences.append({"id": f"s{len(self.sentences) + 1}", "text": text, "speech": bf.speechify(text), "key": key})
 
     def tpl(self, key: str, facts: dict | None = None) -> None:
-        self.say(engine.render_text(ASK_TEMPLATES[key], facts or {}), key)
+        template = ASK_TEMPLATES[key]
+        if engine.current_language() == "ur":
+            from .i18n_ur import ASK_TEMPLATES_UR
+            template = ASK_TEMPLATES_UR[key]
+        self.say(engine.render_text(template, facts or {}), key)
 
     def engine_tpl(self, key: str, facts: dict | None = None) -> None:
         self.say(engine.render(key, facts or {}), key)

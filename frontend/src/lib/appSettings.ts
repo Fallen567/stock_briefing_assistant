@@ -25,6 +25,12 @@ export type ArtLook = 'original' | 'dots' | 'ascii' | 'binary'
  * the app opens. 'handsfree': both. 'standard': nothing starts by itself.
  */
 export type InputMode = 'standard' | 'voice' | 'gestures' | 'handsfree'
+/**
+ * The page background behind the cards (PLAN phase A). Cards stay solid, so the numbers keep their contrast; a dimming
+ * layer sits between the picture and the page. 'scene-*' are animated ascii-magic-art wallpapers; 'photo' is the user's own.
+ */
+export const BACKGROUNDS = ['none', 'dawn', 'ocean', 'forest', 'dusk', 'scene-lights', 'scene-sea', 'scene-stars', 'wind', 'water', 'photo'] as const
+export type Background = (typeof BACKGROUNDS)[number]
 
 export interface AppSettings {
   textSize: TextSize
@@ -33,9 +39,13 @@ export interface AppSettings {
   sensitivity: Sensitivity
   chartStyle: ChartStyle
   sonify: boolean
+  depth: 'Beginner' | 'Standard' | 'Advanced'
   art: ArtStyle
   artLook: ArtLook
   inputMode: InputMode
+  background: Background
+  /** Animated wallpapers move (true) or hold one still frame (false). Reduced motion always holds them still. */
+  backgroundMotion: boolean
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -45,9 +55,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   sensitivity: 'normal',
   chartStyle: 'line',
   sonify: true,
+  depth: 'Standard',
   art: 'calm',
   artLook: 'original',
   inputMode: 'standard',
+  background: 'none',
+  backgroundMotion: true,
 }
 
 export const SETTINGS_KEY = 'app.settings'
@@ -79,9 +92,12 @@ export function parseSettings(raw: string | null): AppSettings {
       sensitivity: o.sensitivity === 'low' || o.sensitivity === 'normal' || o.sensitivity === 'high' ? o.sensitivity : d.sensitivity,
       chartStyle: o.chartStyle === 'candles' || o.chartStyle === 'line' ? o.chartStyle : d.chartStyle,
       sonify: typeof o.sonify === 'boolean' ? o.sonify : d.sonify,
+      depth: o.depth === 'Beginner' || o.depth === 'Advanced' ? o.depth : d.depth,
       art: o.art === 'off' || o.art === 'calm' || o.art === 'expressive' ? o.art : d.art,
       artLook: ARTLOOKS.includes(o.artLook as ArtLook) ? (o.artLook as ArtLook) : d.artLook,
       inputMode: INPUT_MODES.includes(o.inputMode as InputMode) ? (o.inputMode as InputMode) : d.inputMode,
+      background: BACKGROUNDS.includes(o.background as Background) ? (o.background as Background) : d.background,
+      backgroundMotion: typeof o.backgroundMotion === 'boolean' ? o.backgroundMotion : d.backgroundMotion,
     }
   } catch {
     return DEFAULT_APP_SETTINGS

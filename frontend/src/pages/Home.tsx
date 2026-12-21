@@ -6,6 +6,7 @@ import { RecentNotices } from '@/components/home/RecentNotices'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
 import { useAppSettings } from '@/hooks/useAppSettings'
+import { greeting, useProfileName } from '@/lib/profile'
 import { useResource } from '@/hooks/useResource'
 import { HERO_CROP, heroForTime } from '@/lib/ascii/magic/catalog'
 import { getMarket, getOverview, getPortfolioHistory } from '@/lib/api'
@@ -25,12 +26,19 @@ export default function Home() {
   const trend = useResource(loadTrend)
   const art = useAppSettings().settings.art
   const [hero] = useState(() => heroForTime(new Date()))
+  const name = useProfileName()
   return (
     <>
+      {/* A personal greeting (Make it yours, PLAN phase A). The page's heading stays "Today". */}
+      <p className="mb-1 text-sm font-semibold text-accent" data-testid="greeting">
+        {greeting()}
+        {name ? `, ${name}` : ''}.
+      </p>
       <PageHeader title="Today">How your money did, why, and whether anything needs your attention.</PageHeader>
       {art === 'expressive' && <MagicArt piece={hero} maxHeight={168} maxFontPx={20} keepRows={HERO_CROP[hero]?.keepRows} align={HERO_CROP[hero]?.align} className="mb-4 w-full" testId="magic-hero" />}
-      <Stagger className="grid gap-4">
-        <StaggerItem>
+      {/* Bento layout on wide screens: the portfolio across the top, attention and notices side by side below. */}
+      <Stagger className="grid gap-4 lg:grid-cols-2">
+        <StaggerItem className="lg:col-span-2">
           <PortfolioCard
             overview={overview.data}
             market={market.data}

@@ -1,5 +1,5 @@
 import * as Radix from '@radix-ui/react-dialog'
-import { Camera, CalendarDays, ChartPie, CornerDownLeft, Grid3x3, House, Keyboard, LineChart, MessageCircle, Play, Plus, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { Camera, CalendarDays, ChartPie, CornerDownLeft, Grid3x3, House, Info, Keyboard, LineChart, MessageCircle, Play, Plus, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAsk } from '@/components/ask/AskProvider'
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 
 const ICONS: Record<string, LucideIcon> = {
   gestures: Camera,
+  about: Info,
   home: House, portfolio: ChartPie, relations: Grid3x3, calendar: CalendarDays, holdings: Wallet, settings: Settings, play: Play, ask: MessageCircle, keys: Keyboard, add: Plus, stock: LineChart,
 }
 
@@ -78,6 +79,7 @@ function PaletteBody({ onOpenChange, onPlay, onShowShortcuts }: Omit<Props, 'ope
       { id: 'relations', group: 'Pages', label: 'Go to Relationships', keywords: 'correlation heatmap risk return scatter volatility move together', run: go('/portfolio?view=relationships') },
       { id: 'calendar', group: 'Pages', label: 'Go to Notices calendar', keywords: 'earnings board meeting dividend results announcements', run: go('/portfolio?view=notices') },
       { id: 'holdings', group: 'Pages', label: 'Go to Holdings', keywords: 'add shares lots import', keys: 'G O', run: go('/holdings') },
+      { id: 'about', group: 'Pages', label: 'About this app', keywords: 'welcome landing what is features help intro', run: go('/welcome') },
       { id: 'settings', group: 'Pages', label: 'Go to Settings', keywords: 'theme voice speed shortcuts text size contrast motion sensitivity', keys: 'G S', run: go('/settings') },
       { id: 'play', group: 'Actions', label: 'Play the briefing', keywords: 'listen audio', keys: 'B', run: onPlay },
       { id: 'ask', group: 'Actions', label: 'Ask a question', keywords: 'voice speak type mic', keys: 'A', run: openAsk },

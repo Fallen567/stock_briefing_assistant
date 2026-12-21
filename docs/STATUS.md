@@ -1,5 +1,7 @@
 # Build status
 
+See [phase 13 changes and release dependencies](product-review.md) for the current HCI and Computer Graphics scope.
+
 ## Phases
 
 | Phase | Status |
@@ -14,8 +16,9 @@
 | 11 Camera gestures | Done on branch `proposal-features` (not merged yet) |
 | 12 Look and feel: ASCII art | Done on branch `proposal-features` (not merged yet) |
 | 12b Art styles (ascii-magic-art) + start-up modes | Done 6 Dec on branch `proposal-features` (not merged yet) |
+| 13a Landing page, "Make it yours", backgrounds | Done 9 Dec on branch `proposal-features` (not merged yet) |
 | 13 Interface that evolves with the user | Planned (proposal §8) |
-| 10 3D market terrain | Planned (proposal §9) |
+| 10 3D market terrain | Connected to Home and /market |
 | Whole-project review (5 Dec) | Done, pushed: 13 fixes, see `docs/review-2026-12-05.md` |
 
 ## Packages installed since 2026-12-03
@@ -106,6 +109,18 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
 4. Go to /nowhere: a big ASCII "404" and a wandering chart line.
 5. Let the briefing play to the end: "that's all" appears in ASCII under the player.
 6. Settings → Motion → Reduce motion: the art appears at once, with no animation. Text size 130%: the art still fits.
+
+### Landing page and "Make it yours" (9 Dec): quick checks
+1. Open a private window (or clear site data) and go to the app: you land on the front page, not the dashboard. Scroll:
+   the sections slide in once. The KSE-100 line shows today's real saved figures.
+2. Get started: the setup dialog opens over the dashboard. Type a name on step 1, pick a background and art on step 3,
+   Done. Home says "Good evening, <name>." and shows the background around (never behind) the cards.
+3. Reload: you go straight to the dashboard. Sidebar → About this app (or Ctrl K → "About") shows the front page again
+   with "Open my dashboard".
+4. Settings → Appearance → Background: try Dawn/Ocean/Forest/Dusk, an animated scene (the sidebar shows "Pause
+   background"), and Your photo (pick any picture; it stays in this browser; "Remove my photo" deletes it).
+5. Reduce motion (Settings or the device): the landing page shows everything at once and backgrounds hold still.
+   On a phone the backgrounds never move.
 
 ### Art styles and start-up modes (6 Dec): quick checks
 1. Settings → Appearance → Art: three choices. **Off**: no art anywhere (the sidebar brand is plain text, empty states

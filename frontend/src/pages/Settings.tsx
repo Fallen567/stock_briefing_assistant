@@ -5,6 +5,7 @@ import { useAppContext } from '@/components/AppShell'
 import { useAsk } from '@/components/ask/AskProvider'
 import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard'
 import { GestureSettingsCard } from '@/components/gestures/GestureSettingsCard'
+import { BackgroundPicker } from '@/components/BackgroundPicker'
 import { useGestures } from '@/components/gestures/GestureProvider'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
@@ -222,6 +223,9 @@ export default function Settings() {
                 { value: 'expressive', label: 'Expressive', hint: 'Animated scenes, each with Pause' },
               ]}
             />
+            <div className="mt-5">
+              <BackgroundPicker />
+            </div>
             {app.art === 'expressive' && (
               <Choice
                 id="art-look-label"

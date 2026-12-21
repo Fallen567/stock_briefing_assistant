@@ -46,6 +46,9 @@ def speechify(text: str) -> str:
 
     "+Rs 12,400 (+0.9%)" -> "plus 12,400 rupees, plus 0.9 percent";  "KSE-100" -> "K S E 100".
     """
+    if engine.current_language() == "ur":
+        from .i18n_ur import speechify_ur
+        return speechify_ur(text)
     t = re.sub(rf"([+−])?Rs\s({_NUM})", lambda m: f"{_SIGN.get(m.group(1), '')}{m.group(2)} rupees", text)
     t = re.sub(r"([+−])(?=\d)", lambda m: _SIGN[m.group(1)], t)
     t = re.sub(rf"({_NUM})%", r"\1 percent", t)
@@ -235,6 +238,9 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
         group = [c for c in chosen if c.section == sid]
         if not group:
             continue
+        if engine.current_language() == "ur":
+            from .i18n_ur import SECTIONS_UR
+            title = SECTIONS_UR[sid]
         sections.append({"id": sid, "title": title, "first": len(sentences), "count": len(group)})
         for c in group:
             sentences.append({"id": f"{sid[0]}{len(sentences) + 1}", "section": sid, "text": c.text,
@@ -244,6 +250,7 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
     return {
         "date": today.isoformat(),
         "length": length,
+        "lang": engine.current_language(),
         "sensitivity": sensitivity,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "session_date": session.isoformat() if session else None,
@@ -310,7 +317,8 @@ def get_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, lengt
     """(briefing, source). The standard briefing comes from the stored copy when nothing has changed since
     it was built, else it is rebuilt and stored again. Other lengths are built on the spot (cheap, SQLite only)."""
     now = (now or cal.now()).astimezone(cal.tz)
-    if length == "standard" and sensitivity == "normal":  # the stored copy is the Normal-sensitivity one
+    # the stored copy is the English, Normal-sensitivity one
+    if length == "standard" and sensitivity == "normal" and engine.current_language() == "en":
         old = stored(conn, now.date().isoformat())
         if old and old.get("fingerprint") == fingerprint(conn, cal, now, "standard"):
             return old, "stored"
