@@ -83,7 +83,13 @@ export function summarizeChart(symbol: string, points: ChartPoint[], range: stri
   const last = points[points.length - 1]
   const hi = points.reduce((a, p) => (p.stock > a.stock ? p : a))
   const lo = points.reduce((a, p) => (p.stock < a.stock ? p : a))
-  const idx = last.index == null ? 'The KSE-100 line is missing.' : `The KSE-100 ended ${since(last.index)}.`
+  const withIndex = points.filter((p) => p.index != null)
+  const lastIdx = withIndex[withIndex.length - 1]
+  const gaps = points.length - withIndex.length
+  const idx = !lastIdx
+    ? 'The KSE-100 line is missing.'
+    : `The KSE-100 ended ${since(lastIdx.index as number)}${lastIdx === last ? '' : ` on ${formatDay(lastIdx.date)}, its last saved day`}.` +
+      (gaps > 0 ? ` The KSE-100 has no saved level on ${gaps} of these days, so its line has gaps.` : '')
   return (
     `${symbol} against the KSE-100 over ${range}: ${points.length} saved days from ${formatDay(first.date)} to ${formatDay(last.date)}, ` +
     `both lines rebased to 100 on the first day. ${symbol} ended ${since(last.stock)}. ${idx} ` +

@@ -170,6 +170,15 @@ CREATE TABLE IF NOT EXISTS job_runs (
     message      TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_job_runs_job ON job_runs(job, id);
+
+-- Which days of PSX's daily market summary file were read, so a day is never downloaded twice.
+-- status: 'ok' (saved), 'none' (PSX has no file: a holiday), 'bad' (the file could not be read).
+CREATE TABLE IF NOT EXISTS history_files (
+    date        TEXT PRIMARY KEY,
+    status      TEXT NOT NULL,
+    rows        INTEGER NOT NULL DEFAULT 0,
+    fetched_at  TEXT NOT NULL
+);
 """
 
 
@@ -211,7 +220,8 @@ _ADDED_COLUMNS = {
     },
     # Where a stored close came from: 'history' (a history provider, full OHLC), 'portal' (our own
     # after-close snapshot of the portal pages: close only), 'derived' / 'estimated' (KSE-100 level
-    # worked out from index points, see storage.save_daily_closes).
+    # worked out from index points, see storage.save_daily_closes), 'psx_file' (PSX's daily market summary
+    # file: the official open/high/low/close/volume, see storage.save_closing_file).
     "price_history": {"source": "TEXT NOT NULL DEFAULT 'history'"},
 }
 

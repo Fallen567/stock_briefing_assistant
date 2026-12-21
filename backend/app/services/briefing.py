@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
 from ..market_hours import MarketCalendar
+from . import analytics
 from . import insights as engine
 
 LENGTHS = ("short", "standard", "detailed")
@@ -80,8 +81,11 @@ def data_state(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, now: da
         last_close = cal.last_session_end(now)
         if last_close is not None and saved < last_close:
             stale, reason = True, "close"
+            # Older than the session before that close too: the app was off for one or more whole trading days.
+            if cal.latest_session_date(saved) and cal.latest_session_date(saved) < last_close.astimezone(cal.tz).date():
+                reason = "days"
     return {"state": "live" if is_open else "closed", "as_of": newest, "saved_pkt": saved, "age_minutes": age,
-            "market_open": is_open, "stale": bool(stale), "stale_reason": reason}
+            "market_open": is_open, "stale": bool(stale), "stale_reason": reason, "prices_day": cal.latest_session_date(saved)}
 
 
 # ------------------------------------------------------------------ choosing sentences
@@ -115,6 +119,12 @@ class _Plan:
         return chosen
 
 
+def _stale_line(ds: dict) -> tuple[str, dict]:
+    if ds["stale_reason"] == "days":
+        return "briefing_stale_days", {"day": ds["prices_day"]}
+    return ("briefing_stale_open" if ds["stale_reason"] == "open" else "briefing_stale_close"), {}
+
+
 def _market_part(plan: _Plan, report: dict, ds: dict, when: str, detailed: bool) -> None:
     if ds["state"] == "none":
         plan.add("market", "briefing_no_prices", mandatory=True)
@@ -125,12 +135,13 @@ def _market_part(plan: _Plan, report: dict, ds: dict, when: str, detailed: bool)
     else:
         plan.add("market", "briefing_closed", {"time": saved.strftime("%H:%M"), "saved": saved.date()}, mandatory=True)
     if ds["stale"]:
-        plan.add("market", "briefing_stale_open" if ds["stale_reason"] == "open" else "briefing_stale_close", mandatory=True)
+        plan.add("market", *_stale_line(ds), mandatory=True)
     ins = {i["category"]: i for i in report["market"]["insights"]}
     if not ins:
         plan.add("market", "briefing_market_none", mandatory=True)
         return
-    for cat, prio in (("market_day", 1), ("market_breadth", 4), ("market_drivers", 5)):
+    for cat, prio in (("market_day", 1), ("market_trend", 3), ("market_breadth", 4), ("market_drivers", 5),
+                      ("market_volatility", 6), ("market_peak", 7)):
         if cat in ins:
             plan.add("market", ins[cat]["template_key"], priority=prio, text=ins[cat]["text"])
     if detailed and "insufficient_history" in ins:
@@ -149,7 +160,7 @@ def _portfolio_part(plan: _Plan, report: dict, when: str, detailed: bool) -> Non
     if totals["missing_quotes"]:
         plan.add("portfolio", "briefing_missing_prices", {"count": totals["missing_quotes"], "total": totals["lots"]}, mandatory=True)
     prio = {"portfolio_day": 1, "sample_note": 2, "vs_market": 3, "total_gain": 3, "concentration_stock": 6,
-            "concentration_sector": 6, "effective_holdings": 8}
+            "concentration_sector": 6, "portfolio_beta": 7, "moves_together": 7, "effective_holdings": 8}
     for i in report["portfolio"]["insights"]:
         if i["category"] in prio:
             plan.add("portfolio", i["template_key"], priority=prio[i["category"]], text=i["text"])
@@ -170,7 +181,8 @@ def _attention_part(plan: _Plan, report: dict, cfg: dict, length: str, when: str
     items = report["needs_attention"]["items"]
     shown = int(bcfg["attention_items"][length])
     for n, item in enumerate(items[:shown]):
-        plan.add("attention", item["template_key"], priority=2 + 2 * n, text=item["text"])
+        # The top item is one of the briefing's headlines: even the 30-second version keeps it.
+        plan.add("attention", item["template_key"], priority=1 + 2 * n, text=item["text"])
         if length == "detailed":  # the other findings about that stock (move split, volume, ...)
             for extra in item["also"][:2]:
                 plan.add("attention", extra["id"], priority=10, text=extra["text"])
@@ -182,8 +194,13 @@ def _attention_part(plan: _Plan, report: dict, cfg: dict, length: str, when: str
     if length == "detailed":
         for n in report["upcoming"]["items"][: int(bcfg["notices_detailed"])]:
             plan.add("attention", "notice", priority=9, text=n["text"])
-    else:  # Short / Standard: at most ONE sentence about the switched-off checks
+    elif _checks_off(report):  # Short / Standard: at most ONE sentence about the switched-off checks
         plan.add("attention", "checks_off_note", priority=8, mandatory=length == "standard")
+
+
+def _checks_off(report: dict) -> bool:
+    """True while any check that compares today with past days cannot run (too little or too old history)."""
+    return bool(report["needs_attention"]["coverage"]["checks_waiting_for_history"])
 
 
 # ------------------------------------------------------------------ the briefing
@@ -192,7 +209,7 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
     if length not in LENGTHS:
         raise ValueError(f"length must be one of {LENGTHS}")
     now = (now or cal.now()).astimezone(cal.tz)
-    today, session = now.date(), cal.latest_session_date(now)
+    today, session = now.date(), analytics.prices_session(conn, cal, cal.latest_session_date(now))
     report = engine.build_report(conn, cfg, today=today, session=session, sensitivity=sensitivity)
     when = engine._when(session, today)
     ds = data_state(conn, cfg, cal, now)
@@ -234,7 +251,7 @@ def build_briefing(conn: sqlite3.Connection, cfg: dict, cal: MarketCalendar, len
             "state": ds["state"], "as_of": ds["as_of"], "as_of_pkt": saved.strftime("%Y-%m-%d %H:%M") if saved else None,
             "age_minutes": ds["age_minutes"], "market_open": ds["market_open"], "stale": ds["stale"],
         },
-        "checks_off": any(not h["usable"] for h in report["history"].values()),
+        "checks_off": _checks_off(report),
         "sections": sections,
         "sentences": sentences,
         "word_count": spoken_words,

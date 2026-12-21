@@ -1,6 +1,10 @@
 import { ArrowLeft, ArrowRight, Check, Headphones, Info, Monitor, Moon, ShieldCheck, Sun, Volume2, type LucideIcon } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { AsciiArt } from '@/components/ascii/AsciiArt'
+import { MagicArt } from '@/components/ascii/MagicArt'
+import { useAppSettings } from '@/hooks/useAppSettings'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
+import { heroAscii } from '@/lib/ascii/hero'
 import { VoiceSelect } from '@/components/briefing/VoiceSelect'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -35,6 +39,8 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
   const { intro, player, state } = useBriefing()
   const [step, setStep] = useState(0)
   const last = step === 2
+  // Focus starts on "Skip intro", as it always has: the Expressive art's Pause button comes first in the page order.
+  const skip = useRef<HTMLButtonElement>(null)
   const finish = () => {
     setStep(0)
     intro.close()
@@ -46,7 +52,9 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
       onOpenChange={(open) => !open && finish()}
       title="Welcome to PSX Briefing"
       description={`Step ${step + 1} of 3`}
+      initialFocus={skip}
     >
+      {step === 0 && <IntroHero />}
       {step === 0 && (
         <Step icon={Headphones} title="Your day in one minute">
           <p>
@@ -103,7 +111,7 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {!last && (
-          <Button variant="ghost" onClick={finish}>
+          <Button ref={skip} variant="ghost" onClick={finish}>
             Skip intro
           </Button>
         )}
@@ -128,4 +136,18 @@ export function FirstRunIntro({ theme }: { theme: ReturnType<typeof useTheme> })
       </div>
     </Dialog>
   )
+}
+
+/**
+ * A small candlestick picture drawn on a canvas and turned into ASCII characters in the browser (PLAN phase 12),
+ * revealed character by character. Decoration only (the candles are a made-up shape, not data).
+ */
+function IntroHero() {
+  const style = useAppSettings().settings.art
+  const [lines] = useState(() => heroAscii(44))
+  if (style === 'off') return null
+  // Expressive: PSX in glowing embers (ascii-magic-art's "Burning Title", changed to say PSX).
+  if (style === 'expressive') return <MagicArt piece="psx-ignite" maxHeight={150} className="mb-3 w-full" testId="magic-intro" />
+  if (!lines?.length) return null
+  return <AsciiArt lines={lines} tone="accent" maxFontPx={9} className="mb-3" testId="ascii-hero" />
 }

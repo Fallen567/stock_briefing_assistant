@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AskProvider } from '@/components/ask/AskProvider'
+import { GestureProvider } from '@/components/gestures/GestureProvider'
+import { TestSource } from '@/lib/gestures/camera'
 import { BriefingProvider } from '@/components/briefing/BriefingProvider'
 import { HearTrend } from '@/components/charts/HearTrend'
 import { Kmi30Badge, KMI30_EXPLANATION } from '@/components/Kmi30Badge'
@@ -70,7 +72,9 @@ function Mount({ children }: { children: React.ReactNode }) {
     <MemoryRouter>
       <ToastProvider>
         <BriefingProvider engine={new FakeEngine()} fetchBriefing={() => Promise.resolve(makeBriefing())}>
-          <AskProvider>{children}</AskProvider>
+          <AskProvider>
+            <GestureProvider source={() => new TestSource()}>{children}</GestureProvider>
+          </AskProvider>
         </BriefingProvider>
       </ToastProvider>
     </MemoryRouter>
@@ -268,6 +272,14 @@ describe('notices calendar', () => {
     render(<Mount><NoticeCalendar /></Mount>)
     expect(await screen.findByTestId('cal-empty')).toHaveTextContent('No notices were published in December 2026')
   })
+
+  it('offers a one-click way to the latest month that has notices when this month is empty', async () => {
+    api.cal = calendar({ items: [], latest: '2026-11-26' })
+    render(<Mount><NoticeCalendar /></Mount>)
+    await userEvent.click(await screen.findByTestId('cal-jump-latest'))
+    expect(screen.getByTestId('cal-month')).toHaveTextContent('November 2026')
+    expect(screen.queryByTestId('cal-jump-latest')).toBeNull()
+  })
 })
 
 // ------------------------------------------------------------------ Hear trend
@@ -431,11 +443,13 @@ describe('settings page', () => {
         <ToastProvider>
           <BriefingProvider engine={new FakeEngine()} fetchBriefing={() => Promise.resolve(makeBriefing())}>
             <AskProvider>
-              <Routes>
-                <Route element={<Outlet context={ctx} />}>
-                  <Route index element={<Settings />} />
-                </Route>
-              </Routes>
+              <GestureProvider source={() => new TestSource()}>
+                <Routes>
+                  <Route element={<Outlet context={ctx} />}>
+                    <Route index element={<Settings />} />
+                  </Route>
+                </Routes>
+              </GestureProvider>
             </AskProvider>
           </BriefingProvider>
         </ToastProvider>
@@ -461,10 +475,10 @@ describe('settings page', () => {
     await user.click(screen.getByTestId('sonify-switch'))
     const html = document.documentElement
     expect(html.dataset).toMatchObject({ text: '130', contrast: 'more', motion: 'reduced' })
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false })
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard' })
     expect(screen.getByRole('button', { name: /130%/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('contrast-switch')).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByTestId('sens-note')).toHaveTextContent('switched off')
+    expect(screen.getByTestId('sens-note')).toHaveTextContent('60 earlier trading days')
     // a reload remembers all of it
     reloadAppSettings()
     expect(html.dataset.text).toBe('130')

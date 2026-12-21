@@ -139,7 +139,7 @@ describe('storage limits and failures', () => {
     const d = getStudySnapshot().data
     expect(d.events.length).toBe(MAX_EVENTS)
     expect(d.dropped).toBeGreaterThanOrEqual(25)
-  })
+  }, 20_000) // thousands of saves in a row: slow under a full parallel run, not a real-use pattern
   it('keeps working in memory, and says so, when storage is blocked', () => {
     const blocked: StudyStorage = {
       getItem: () => {

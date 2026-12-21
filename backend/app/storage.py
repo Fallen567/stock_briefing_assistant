@@ -283,6 +283,37 @@ def save_daily_closes(conn: sqlite3.Connection, session_date: date, previous_ses
     return out
 
 
+# ---------------------------------------------------------------- PSX daily market summary files
+def save_closing_file(conn: sqlite3.Connection, day: date, rows: list, known: set[str] | None = None) -> int:
+    """Save one day of PSX's market summary file (see psx_parsers.parse_closing_file) to `price_history`.
+
+    These are PSX's official closing prices, so they replace the app's own close-only snapshot ('portal')
+    and a provider row for that day. The KSE-100 level is not in the file and is never touched.
+    `known`: the listed symbols (from the screener); other lines are left out. Returns rows written."""
+    d = day.isoformat()
+    data = [(r.symbol, d, r.open, r.high, r.low, r.close, r.volume) for r in rows
+            if r.symbol != "KSE100" and (not known or r.symbol in known)]
+    conn.executemany(
+        "INSERT INTO price_history(symbol, date, open, high, low, close, volume, source) VALUES (?,?,?,?,?,?,?,'psx_file') "
+        "ON CONFLICT(symbol, date) DO UPDATE SET open=excluded.open, high=excluded.high, low=excluded.low, "
+        "close=excluded.close, volume=excluded.volume, source='psx_file'", data)
+    conn.commit()
+    return len(data)
+
+
+def record_history_file(conn: sqlite3.Connection, day: date, status: str, rows: int = 0) -> None:
+    conn.execute(
+        "INSERT INTO history_files(date, status, rows, fetched_at) VALUES (?,?,?,?) "
+        "ON CONFLICT(date) DO UPDATE SET status=excluded.status, rows=excluded.rows, fetched_at=excluded.fetched_at",
+        (day.isoformat(), status, rows, utc_now()))
+    conn.commit()
+
+
+def history_files_done(conn: sqlite3.Connection) -> set[str]:
+    """Days whose file was read, or that PSX has no file for: never asked for again."""
+    return {r[0] for r in conn.execute("SELECT date FROM history_files")}
+
+
 # ---------------------------------------------------------------- job bookkeeping (/health)
 def record_job_run(conn: sqlite3.Connection, job: str, started_at: str, ok: bool, message: str = "") -> None:
     conn.execute(

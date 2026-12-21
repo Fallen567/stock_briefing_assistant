@@ -11,21 +11,26 @@ Rules from CLAUDE.md:
 from __future__ import annotations
 
 import re
+from datetime import date
 import threading
 import time
 from typing import Callable
 
 import httpx
 
-from .base import CompanyPage, IndexSnapshot, ScreenerRow
-from .psx_parsers import BASE_URL, ParseError, parse_company_page, parse_kse100_page, parse_screener_page
+from .base import CompanyPage, DailyClose, IndexSnapshot, ScreenerRow
+from .psx_parsers import BASE_URL, ParseError, parse_closing_file, parse_company_page, parse_kse100_page, parse_screener_page
 
 USER_AGENT = "PSX-Briefing-Student-Project/0.1 (university coursework; low request rate)"
 _SYMBOL = re.compile(r"^[A-Z0-9]{2,12}$")
 
 
 class PortalError(RuntimeError):
-    """The portal could not be reached or refused the request."""
+    """The portal could not be reached or refused the request. `status` is the HTTP code, if there was one."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class PsxPortalClient:
@@ -68,7 +73,7 @@ class PsxPortalClient:
                 finally:
                     self._last_request = self._clock()
         if resp.status_code != 200:  # a refusal is final: no retry
-            raise PortalError(f"PSX portal returned HTTP {resp.status_code} for {path}")
+            raise PortalError(f"PSX portal returned HTTP {resp.status_code} for {path}", resp.status_code)
         return resp.content
 
     def company(self, symbol: str) -> CompanyPage:
@@ -83,6 +88,18 @@ class PsxPortalClient:
     def screener(self) -> list[ScreenerRow]:
         """Every PSX listing in one page (~700 KB): call every 15 minutes, not more."""
         return parse_screener_page(self._get("/screener"))
+
+    def closing_file(self, day: date) -> list[DailyClose] | None:
+        """Every share's open/high/low/close/volume for one trading day, from PSX's public daily market summary
+        download (~23 KB). None when PSX has no file for that day (HTTP 404: a holiday, or not published yet).
+        Any other refusal raises PortalError, like every other page."""
+        try:
+            content = self._get(f"/download/mkt_summary/{day.isoformat()}.Z")
+        except PortalError as exc:
+            if exc.status == 404:
+                return None
+            raise
+        return parse_closing_file(content, day)
 
     def close(self) -> None:
         self._http.close()

@@ -20,7 +20,7 @@ _SENSITIVITY = Query("normal", description="How easily the unusual-move check fi
 
 
 def _report(request: Request, conn, cfg, sensitivity: str) -> dict:
-    today, session = session_dates(request)
+    today, session = session_dates(request, conn)
     return engine.build_report(conn, cfg, today=today, session=session, sensitivity=sensitivity)
 
 
@@ -71,7 +71,7 @@ def stock(symbol: str, request: Request, sensitivity: Sensitivity = _SENSITIVITY
           cfg=Depends(get_insights_cfg)):
     """One stock: quote, fundamentals explained in plain words, why it moved, notices, linked news, insights."""
     symbol = _symbol_or_404(symbol)
-    today, session = session_dates(request)
+    today, session = session_dates(request, conn)
     view = engine.stock_view(conn, cfg, symbol, today=today, session=session, sensitivity=sensitivity)
     if view is None:
         listed = conn.execute("SELECT name FROM symbols WHERE symbol=?", (symbol,)).fetchone()

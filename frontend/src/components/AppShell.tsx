@@ -6,6 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { ActionDock } from '@/components/ActionDock'
 import { AskSheet } from '@/components/ask/AskSheet'
+import { AsciiArt } from '@/components/ascii/AsciiArt'
+import { LETTERING } from '@/lib/ascii/lettering'
+import { GestureIndicator } from '@/components/gestures/GestureIndicator'
 import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Disclaimer } from '@/components/Disclaimer'
@@ -45,9 +48,17 @@ export interface AppContext {
 export const useAppContext = () => useOutletContext<AppContext>()
 
 function SideNav({ showHelp }: { showHelp: () => void }) {
+  const artStyle = useAppSettings().settings.art
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-border bg-surface p-4 md:flex">
-      <div className="mb-6 px-3 pt-2 text-lg font-bold tracking-tight">PSX Briefing</div>
+      {/* The brand as ASCII lettering (figlet, PLAN phase 12); screen readers hear "PSX Briefing". */}
+      <div className="mb-6 px-3 pt-2">
+        {artStyle === 'off' ? (
+          <span className="text-lg font-bold tracking-tight">PSX Briefing</span>
+        ) : (
+          <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} testId="ascii-wordmark" />
+        )}
+      </div>
       {NAV.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -205,6 +216,7 @@ export function AppShell() {
           <div className="order-last w-full md:order-none md:w-auto">
             <StatusBar state={state} />
           </div>
+          <GestureIndicator />
           <Button size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
             <Search aria-hidden="true" size={18} />
             Search

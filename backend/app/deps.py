@@ -45,7 +45,12 @@ def get_insights_cfg() -> dict:
     return _insights_config()
 
 
-def session_dates(request: Request) -> tuple[date, date | None]:
-    """(today in Karachi, the trading day whose prices are showing)."""
+def session_dates(request: Request, conn=None) -> tuple[date, date | None]:
+    """(today in Karachi, the trading day whose prices are showing). With `conn`, the day is the one the saved prices
+    really belong to (older than the latest session when the app was off for a while)."""
     cal = request.app.state.calendar
-    return cal.now().date(), cal.latest_session_date()
+    session = cal.latest_session_date()
+    if conn is not None:
+        from .services.analytics import prices_session
+        session = prices_session(conn, cal, session)
+    return cal.now().date(), session

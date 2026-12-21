@@ -114,6 +114,7 @@ export default function Portfolio() {
         <Card>
           <EmptyState
             icon={LayoutGrid}
+            art="emptyBox"
             title="Nothing to draw yet"
             action={<Button asChild size="lg"><Link to="/holdings">Go to Holdings</Link></Button>}
           >

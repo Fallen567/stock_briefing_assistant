@@ -66,6 +66,8 @@ export interface Portfolio {
   holdings: Lot[]
   totals: Totals
   has_sample: boolean
+  /** The trading day the saved prices belong to (older than today after a holiday or when fetching was off). */
+  session_date?: string | null
 }
 
 export interface SymbolResult {
@@ -360,6 +362,8 @@ export interface StockChart {
   available: boolean
   reason: string | null
   index_missing: boolean
+  /** Days drawn for the stock that have no saved KSE-100 level: the index line has a gap there. */
+  index_gaps?: number
   index_estimated: boolean
   earliest_saved: string | null
   saved_total: number

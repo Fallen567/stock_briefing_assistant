@@ -21,9 +21,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     run_scheduler: bool = True  # false = API only (handy while working on the UI)
     eodhd_api_key: str = ""  # optional history source, unused until chosen
-    # Daily price history source. "off" (default) fetches none: the psxdata library reuses PSX's
-    # anti-bot token (PLAN section 1), so it is opt-in until the student decides (PLAN section 9).
-    history_source: Literal["off", "psxdata"] = "off"
+    # Daily price history source (PLAN section 9, decided 2026-12-05):
+    # - "psx_file" (default): PSX's public daily market summary file, one plain download per trading day.
+    # - "psxdata": the psxdata library, which reuses PSX's anti-bot token (PLAN section 1); opt-in only.
+    # - "off": no history is fetched; the app only keeps the closes it sees itself.
+    history_source: Literal["off", "psxdata", "psx_file"] = "psx_file"
 
     def resolved_db_path(self) -> Path:
         p = Path(self.database_path)

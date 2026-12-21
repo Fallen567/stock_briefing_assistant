@@ -380,7 +380,7 @@ def test_nothing_unusual_message(conn):
     pf_svc.create_sample(conn, TODAY)
     report = insights.build_report(conn, CFG, today=TODAY, session=SESSION)
     if not report["needs_attention"]["items"]:
-        assert report["needs_attention"]["message"] == "Nothing unusual today."
+        assert report["needs_attention"]["message"] == f"Nothing unusual {insights._when(SESSION, TODAY)}."
     assert "unusual_move" in report["needs_attention"]["coverage"]["checks_waiting_for_history"]
 
 
@@ -480,7 +480,7 @@ def test_market_endpoint(client):
 def test_overview_and_insights_endpoints(client):
     empty = client.get("/api/overview").json()
     assert empty["has_holdings"] is False and empty["kpis"]["value"] is None
-    assert empty["needs_attention"]["message"] == "Nothing unusual today."
+    assert re.fullmatch(r"Nothing unusual (today|on \d{1,2} [A-Z][a-z]{2})\.", empty["needs_attention"]["message"])
     assert client.post("/api/sample-portfolio").status_code == 201
     ov = client.get("/api/overview?sensitivity=high").json()
     assert ov["has_holdings"] and ov["kpis"]["value"] > 0 and ov["kpis"]["has_sample"] is True

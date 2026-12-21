@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { AnswerSpeaker, type SpeakerState } from '@/lib/answerSpeaker'
 import { loadSpeakAnswers, saveSpeakAnswers } from '@/lib/askSettings'
@@ -7,6 +7,11 @@ import { sonifier } from '@/lib/sonify'
 interface AskContextValue {
   open: boolean
   openAsk: () => void
+  /** Open Ask and ask this right away (a camera gesture: "tell me about this one"). */
+  askNow: (question: string) => void
+  /** The question waiting for the sheet to open (read while rendering, so it never changes state). */
+  peekPendingQuestion: () => string | null
+  clearPendingQuestion: () => void
   closeAsk: () => void
   speaker: AnswerSpeaker
   speakerState: SpeakerState
@@ -62,10 +67,19 @@ export function AskProvider({ children }: { children: ReactNode }) {
   )
   const openAsk = useCallback(() => setOpen(true), [])
   const closeAsk = useCallback(() => setOpen(false), [])
+  const pending = useRef<string | null>(null)
+  const askNow = useCallback((question: string) => {
+    pending.current = question
+    setOpen(true)
+  }, [])
+  const peekPendingQuestion = useCallback(() => pending.current, [])
+  const clearPendingQuestion = useCallback(() => {
+    pending.current = null
+  }, [])
 
   const value = useMemo(
-    () => ({ open, openAsk, closeAsk, speaker, speakerState, speakAnswers, setSpeakAnswers, contextSymbol, setContextSymbol }),
-    [open, openAsk, closeAsk, speaker, speakerState, speakAnswers, setSpeakAnswers, contextSymbol],
+    () => ({ open, openAsk, askNow, peekPendingQuestion, clearPendingQuestion, closeAsk, speaker, speakerState, speakAnswers, setSpeakAnswers, contextSymbol, setContextSymbol }),
+    [open, openAsk, askNow, peekPendingQuestion, clearPendingQuestion, closeAsk, speaker, speakerState, speakAnswers, setSpeakAnswers, contextSymbol],
   )
   return <AskContext.Provider value={value}>{children}</AskContext.Provider>
 }

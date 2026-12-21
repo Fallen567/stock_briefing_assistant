@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getSince, type MarketReport, type Overview, type PortfolioHistory, type Since } from '@/lib/api'
-import { formatDay, formatRs, todayPkt } from '@/lib/format'
+import { formatDay, formatRs, latestDayLabel, todayPkt } from '@/lib/format'
 import { baselineFor, loadStore, recordVisit, saveStore, type Visit } from '@/lib/lastVisit'
 import { MIN_TREND_POINTS } from '@/lib/trend'
 
@@ -102,6 +102,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
         <div className="mt-4">
           <EmptyState
             icon={Wallet}
+            art="emptyBox"
             title="Add your first holding"
             action={
               <div className="mt-1 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
@@ -141,7 +142,8 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
           note={k.cost == null ? 'Waiting for prices' : `You paid ${money(k.cost)}`}
         />
         <Tile
-          label="Latest day"
+          // Name the trading day (Ebbinghaus/recognition: "latest" alone hides how old the numbers are).
+          label={latestDayLabel(overview.session_date)}
           value={
             k.day_change == null ? DASH : (
               <FlashOnChange value={k.day_change}>
