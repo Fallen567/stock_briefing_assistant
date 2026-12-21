@@ -802,6 +802,7 @@ def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: d
         "sensitivity": {"level": sensitivity, "z_threshold": cfg["anomaly"]["z_threshold"][sensitivity],
                         "note": "Applies to the unusual-move checks for each stock and for the whole portfolio."},
         "market": {"state": market, "insights": [i.to_dict() for i in market_list]},
+        "portfolio_history_stats": pm["z"] if pm else None,
         "portfolio": {"state": pf, "insights": [i.to_dict() for i in portfolio_list]},
         "holdings": {sym: [i.to_dict() for i in ins] for sym, ins in per_stock.items()},
         "needs_attention": {

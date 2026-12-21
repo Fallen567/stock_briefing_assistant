@@ -162,6 +162,20 @@ export interface Overview {
     missing_quotes: number | null
     has_sample: boolean
   }
+  advanced?: {
+    pl: number
+    pl_pct: number | null
+    effective: number
+    count: number
+    sectors: string[]
+    sector_pct: number
+    rise: { symbols: string[]; move: number } | null
+    fall: { symbols: string[]; move: number } | null
+    moves_complete: boolean
+    swing: number | null
+    days: number | null
+    minimum: number
+  } | null
   impact?: {
     stocks: {label: string; amount: number; shares: number; move: number | null; weight: number; pattern?: RecentPattern | null}[]
     sectors: {label: string; amount: number}[]

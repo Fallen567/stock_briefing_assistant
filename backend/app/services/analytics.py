@@ -206,6 +206,35 @@ def attribution(stock_pct: float | None, market_pct: float | None, sector_avg_pc
 
 
 # ------------------------------------------------------------------ portfolio
+def advanced_summary(pf: dict, history: dict | None, minimum: int) -> dict | None:
+    """Today's percentage leaders differ from the biggest rupee contributions.
+    Suppress portfolio-wide comparisons when even one holding lacks a price."""
+    if not pf.get("positions") or pf["totals"]["missing_quotes"]:
+        return None
+    positions = pf["positions"]
+    moves = [p["change_pct"] for p in positions]
+    complete = all(move is not None for move in moves)
+
+    def leaders(high: bool):
+        if not complete:
+            return None
+        move = max(moves) if high else min(moves)
+        if (high and move <= 0) or (not high and move >= 0):
+            return None
+        return {"symbols": sorted(p["symbol"] for p in positions if p["change_pct"] == move), "move": move}
+
+    # Sigma is the spread of daily percentage changes, using today's share counts.
+    return {
+        "pl": pf["totals"]["pl"], "pl_pct": pf["totals"]["pl_pct"],
+        "effective": pf["effective_holdings"], "count": pf["stock_count"],
+        "sectors": [s["sector"] for s in pf["sectors"] if s["value"] == pf["largest_sector"]["value"]],
+        "sector_pct": pf["largest_sector"]["weight_pct"],
+        "rise": leaders(True), "fall": leaders(False), "moves_complete": complete,
+        "swing": history["sigma"] if history else None,
+        "days": history["n"] if history else None, "minimum": minimum,
+    }
+
+
 def daily_impact(pf: dict, preview: int) -> dict:
     """A small price move on many shares can matter more than a big move on a few."""
     stocks, sectors = [], {}

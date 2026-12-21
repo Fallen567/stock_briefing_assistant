@@ -86,3 +86,20 @@ on a new installation they say "Collecting" (see "Honest limits" below).
 
 1. Run the three Playwright screenshot sets yourself beforehand (`npm run e2e`), and keep `frontend/e2e/screenshots/` open as a slide-style fallback.
 2. Say what failed and why; show the matching test or screenshot; continue with the next step. Do not improvise numbers.
+
+## Demonstrate personalization
+
+1. Enable learning under Settings → Personalization. Start with an empty learning history.
+2. Open Ask, choose “How is the market today?”, wait for the answer and close Ask. Repeat twice. Open Ask again to show how the question moved to the front.
+3. With standard length and working audio, start three briefings in the same part of the day. Stop each during the first half. Home now suggests playback. Settings offers shorter briefings and shows what triggered the suggestion.
+4. Choose Reset learned preferences and show the original question order. Turn off learning to erase the local history and stop recording.
+
+Explain that repeated actions in one session count. This demonstrates a rule-based estimate of the next interaction, not a validated daily routine or a market forecast.
+
+## Show Advanced portfolio statistics
+
+Open Home with a populated portfolio. Under ?What moved your portfolio?? switch from Standard to Advanced. Compare the largest percentage rise with the biggest rupee contribution. A smaller percentage move can have a larger effect when more money is in that stock.
+
+Effective holdings describes the number of equally weighted stocks with the same concentration. Equal weights give the actual stock count. Unequal weights reduce it. This measure ignores how closely the stocks move together.
+
+Daily volatility is the standard deviation of daily percentage changes using current shares at past closing prices. The app waits for enough common trading days. Unrealized gain or loss compares current value with purchase cost and excludes dividends.

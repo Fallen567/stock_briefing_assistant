@@ -196,7 +196,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
       </div>
 
       {!k.missing_quotes && <SinceLastVisit key={overview.position_key} overview={overview} />}
-      {overview.impact && <Impact data={overview.impact} />}
+      {overview.impact && <Impact data={overview.impact} advanced={overview.advanced} />}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
       <Button asChild variant="ghost" size="lg" className="-mx-3">

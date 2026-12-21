@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from .. import storage
+from ..services import analytics
 from ..deps import get_db, get_insights_cfg, session_dates
 from ..services import portfolio as pf_svc
 from ..services import history as hist
@@ -64,6 +65,7 @@ def overview(request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Dep
             "missing_quotes": totals.get("missing_quotes"),
             "has_sample": pf.get("has_sample", False),
         },
+        "advanced": analytics.advanced_summary(pf, report["portfolio_history_stats"], cfg["anomaly"]["min_history_days"]),
         "impact": engine.impact_with_history(conn, pf, cfg, report["session_date"], sensitivity),
         "portfolio_insights": report["portfolio"]["insights"],
         "needs_attention": report["needs_attention"],

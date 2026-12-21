@@ -68,7 +68,37 @@ function Amount({ value }: { value: number }) {
   )
 }
 
-export function Impact({ data }: { data: ImpactData }) {
+type Summary = NonNullable<Overview['advanced']>
+
+function AdvancedSummary({ stats }: { stats: Summary }) {
+  const mover = (item: Summary['rise']) => {
+    if (!stats.moves_complete) return 'Missing daily changes'
+    if (!item) return 'None'
+    return <>{item.symbols.join(', ')} <Delta value={item.move} /></>
+  }
+  const rows = [
+    ['Unrealized gain / loss', <><Delta value={stats.pl} kind="rs" />{stats.pl_pct != null && <Delta value={stats.pl_pct} />}</>, 'Current value minus purchase cost.'],
+    ['Largest sector share', <>{stats.sector_pct.toFixed(1)}%</>, stats.sectors.join(' / ')],
+    ['Effective holdings', <>{stats.effective.toFixed(1)} of {stats.count}</>, 'Equivalent number of equally weighted stocks.'],
+    ['Daily volatility', stats.swing == null ? 'Awaiting history' : stats.swing.toFixed(2) + '%',
+      stats.swing == null ? `Needs ${stats.minimum} daily changes shared by all stocks.` : `Spread of ${stats.days} daily changes using current shares.`],
+    ['Largest daily rise', mover(stats.rise), ''],
+    ['Largest daily fall', mover(stats.fall), ''],
+  ] as const
+  return (
+    <dl aria-label="Advanced portfolio statistics" className="my-4 grid gap-2 min-[375px]:grid-cols-2 lg:grid-cols-3">
+      {rows.map(([label, value, note]) => (
+        <div key={label} className="min-w-0 rounded-xl border border-border bg-surface-muted p-3 [overflow-wrap:anywhere] min-[375px]:max-lg:first:col-span-2 min-[375px]:max-lg:[&:nth-child(4)]:col-span-2 lg:p-4">
+          <dt className="text-xs font-medium text-muted">{label}</dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-x-2 font-semibold tabular-nums">{value}</dd>
+          {note && <dd className="mt-1 text-xs text-muted">{note}</dd>}
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+export function Impact({ data, advanced }: { data: ImpactData; advanced?: Overview['advanced'] }) {
   const { settings: { depth, art }, set } = useAppSettings()
   const [sector, group] = useState(false)
   const [all, expand] = useState(false)
@@ -92,6 +122,7 @@ export function Impact({ data }: { data: ImpactData }) {
           ))}
         </div>
       </div>
+      {depth === 'Advanced' && advanced && <AdvancedSummary stats={advanced} />}
       {data.partial && <p className="mt-2 font-medium">Partial results. Some prices or daily changes are missing.</p>}
       {!count ? <p>Waiting for daily changes.</p> : <>
         <div className="my-2 flex flex-wrap items-center justify-between gap-x-3">
