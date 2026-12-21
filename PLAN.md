@@ -148,7 +148,13 @@ Example output: *"The KSE-100 rose strongly today, up 1.8% (+2,750 points). Gain
 | `dividend_context` | Dividend yield vs sector median | context |
 | `insufficient_history` | <60 trading days of data | Skip z-score rules and say so honestly |
 
+#### B.1 Recent pattern details on Home (phase 14)
+
+Use completed PSX closes strictly before the quote session. Require consecutive trading days ending at the preceding session. Report short and long price returns, distance from the highest closing price over the long window, and the number of rising sessions. Compare sample standard deviation of the most recent long window of returns with the preceding non-overlapping window. Count unusual days over the long window using the existing sensitivity and a separate trailing baseline before each observation. Skip the count when any baseline is missing or flat. Show dates and never treat these price changes as personal returns. Window lengths are in insights.yaml.
+
 ### C. Portfolio rules (Briefing chunk 2: "Your portfolio")
+
+For comparisons across visits, require complete pricing and matching symbols, quantities, costs and sample status. Skip an unverifiable older snapshot.
 
 Personal impact on Home (phase 13). Sum each symbol's daily rupee changes across lots, rank by absolute impact with symbol ties, and group by sector. Skip missing moves and disclose partial coverage. Explain the difference between position size and percentage movement. Beginner shows the leading impact, Standard adds comparisons and Advanced exposes the inputs. Display limits live in insights.yaml.
 
@@ -391,7 +397,7 @@ PLAN.md  CLAUDE.md  README.md
 13. **Personalized Home and graphics.** Explicit depth controls for daily contribution analytics and optional procedural ASCII backgrounds. See docs/product-review.md for subsequent phases.
 
 Deferred idea: **Interface that evolves with the user (proposal §8).** Not built (the student chose other features on 2026-12-09); it stays the next candidate. All learning stays in the browser (localStorage), visible in Settings and resettable: insights the user opens rise in ranking and repeatedly ignored kinds sink (only among equal-severity items; attention items are never hidden); the preferred modality and briefing length are remembered; Ask suggests the user's frequent questions; the existing "since your last visit" line; gesture calibration (hand size, distance, light) feeds phase 11. A "what the app has learned" card in Settings lists each learned preference with a reset button.
-14. **Historical patterns and catch-up.** See docs/product-review.md.
+14. **Historical patterns and catch-up.** Home stock disclosures and portfolio visit checks implemented. See docs/product-review.md for scope, verification and remaining work.
 
 ## 9. Open questions for the student
 - **History source: decided 2026-12-05.** `HISTORY_SOURCE=psx_file` (default): PSX's public daily market summary download, `https://dps.psx.com.pk/download/mkt_summary/YYYY-MM-DD.Z` (a ZIP with one `closing11.lis` text file: `day|symbol|sector|name|open|high|low|close|volume|previous close` for every share that traded). A plain GET with the app's honest User-Agent, no token, no spoofing; checked 2026-12-05 for 4 Dec 2026 and 4 Dec 2025. Job `fill_history` (every 30 min and at startup) reads missing trading days newest first, up to 120 per run, 2 s apart, and remembers holidays (no file) so they are not asked again. psxdata stays opt-in (`HISTORY_SOURCE=psxdata`) and is not used.

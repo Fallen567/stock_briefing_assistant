@@ -113,6 +113,51 @@ def beta(stock: dict[tuple[str, str], float], index: dict[tuple[str, str], float
     return {"beta": cov / var, "n": len(shared)}
 
 
+def recent_pattern(rows: list[tuple[str, float]], changes: dict, session: date, cfg: dict,
+                   cal: MarketCalendar) -> dict | None:
+    """Use a continuous run of completed sessions. A missing close breaks the run."""
+    short = int(cfg["holding"]["pattern_short_days"])
+    long = int(cfg["holding"]["pattern_long_days"])
+    window = int(cfg["anomaly"]["window_days"])
+    if not rows or rows[-1][0] != cal.previous_trading_day(session).isoformat():
+        return None
+    returns = []
+    for i in range(len(rows) - 1, 0, -1):
+        pair = (rows[i - 1][0], rows[i][0])
+        if pair not in changes:
+            break
+        returns.append(changes[pair])
+        if len(returns) >= max(long * 2, long + window):
+            break
+    if len(returns) < short:
+        return None
+    returns.reverse()
+    last = rows[-1][1]
+    result = dict(end=rows[-1][0], start=rows[-short-1][0], short=short, long=long,
+                  short_pct=100 * (last / rows[-short-1][1] - 1), long_pct=None,
+                  peak_pct=None, up=None, recent_sd=None, prior_sd=None, scores=None)
+    if len(returns) < long:
+        return result
+    # The opening reference close precedes the first of the long window's daily changes.
+    peak = max(price for _, price in rows[-long:])
+    result.update(start=rows[-long-1][0], long_pct=100 * (last / rows[-long-1][1] - 1),
+                  peak_pct=100 * (last / peak - 1), up=sum(r > 0 for r in returns[-long:]),
+                  recent_sd=_sd(returns[-long:]))
+    if len(returns) >= 2 * long:
+        result["prior_sd"] = _sd(returns[-2 * long:-long])
+    if len(returns) >= long + window:
+        # Each move is compared only with days already known before that move.
+        scores = []
+        for i in range(len(returns) - long, len(returns)):
+            sigma = _sd(returns[i-window:i])
+            if not sigma:
+                break
+            scores.append(abs(returns[i]) / sigma)
+        if len(scores) == long:
+            result["scores"] = scores
+    return result
+
+
 def stock_metrics(conn: sqlite3.Connection, cfg: dict, symbol: str, *, session: date, quote: dict,
                   index_changes: dict[tuple[str, str], float] | None, cal: MarketCalendar | None = None) -> dict:
     """Everything the per-stock history rules need. `quote` is today's row from analytics.load_stocks (price,

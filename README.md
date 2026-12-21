@@ -4,7 +4,7 @@ A calm daily briefing for a Pakistan Stock Exchange portfolio. Information only,
 
 ## HCI and Computer Graphics
 
-Home ranks daily changes in rupees by stock or sector. Switch between Beginner, Standard and Advanced in the impact panel. Try Wind trails or Tidal flow in Settings > Appearance > Background, or choose Plain. Explore market in 3D opens the interactive WebGL terrain.
+Home ranks daily changes in rupees by stock or sector. Switch between Beginner, Standard and Advanced in the impact panel. Expand a stock row to inspect its recent closing prices, the number of rising days and how often its moves were unusual. The level of detail depends on your selected mode and available history. Try Wind trails or Tidal flow in Settings > Appearance > Background, or choose Plain. Explore market in 3D opens the interactive WebGL terrain.
 
 See [implementation notes and release checklist](docs/product-review.md). This is a local single-portfolio app. Do not expose the writable API publicly.
 

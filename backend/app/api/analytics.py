@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -13,7 +15,6 @@ from ..services import history as hist
 from ..services import insights as engine
 from ..services import market_view as mv
 from ..services import relations as rel
-from ..services.analytics import daily_impact
 
 router = APIRouter(prefix="/api", tags=["analytics"])
 
@@ -33,6 +34,13 @@ def market(request: Request, conn=Depends(get_db), cfg=Depends(get_insights_cfg)
     return {"session_date": report["session_date"], **report["market"]}
 
 
+def position_key(pf: dict) -> str:
+    # Same total cost can conceal an entirely different collection of shares.
+    # Ignore market prices and sorting by value so price movements never change the key.
+    positions = sorted((p["symbol"], p["shares"], p["cost"], p["is_sample"]) for p in pf["positions"])
+    return hashlib.sha256(json.dumps(positions).encode()).hexdigest()
+
+
 @router.get("/overview")
 def overview(request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Depends(get_db), cfg=Depends(get_insights_cfg)):
     """What Home needs: headline numbers, up to three things that need attention, recent notices."""
@@ -43,6 +51,7 @@ def overview(request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Dep
     return {
         "session_date": report["session_date"],
         "has_holdings": bool(pf.get("positions")),
+        "position_key": position_key(pf),
         "kpis": {
             "value": totals.get("value"),
             "cost": totals.get("cost"),
@@ -55,7 +64,7 @@ def overview(request: Request, sensitivity: Sensitivity = _SENSITIVITY, conn=Dep
             "missing_quotes": totals.get("missing_quotes"),
             "has_sample": pf.get("has_sample", False),
         },
-        "impact": daily_impact(pf, cfg["portfolio"]["impact_preview"]),
+        "impact": engine.impact_with_history(conn, pf, cfg, report["session_date"], sensitivity),
         "portfolio_insights": report["portfolio"]["insights"],
         "needs_attention": report["needs_attention"],
         "upcoming": report["upcoming"],

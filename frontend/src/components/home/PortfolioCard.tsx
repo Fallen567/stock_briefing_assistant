@@ -1,6 +1,6 @@
 import { Impact } from './Impact'
 import { Plus, Wallet } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatedNumber, FlashOnChange } from '@/components/charts/Animated'
 import { InfoPopover } from '@/components/charts/InfoPopover'
@@ -23,33 +23,38 @@ const money = (n: number) => formatRs(n, { compact: n >= 1e7 })
 /** "Since Fri 27 Nov: +Rs 2,100 (+0.8%)". The browser only remembers the earlier value; Python does the sums. */
 function SinceLastVisit({ overview }: { overview: Overview }) {
   const [state, setState] = useState<{ before: Visit; since: Since } | null>(null)
-  const done = useRef(false)
+  const positionKey = overview.position_key
   const { value, cost } = overview.kpis
 
   useEffect(() => {
-    if (done.current || value == null || cost == null) return
-    done.current = true
-    const store = recordVisit(loadStore(), { date: todayPkt(), value, cost })
+    if (value == null || cost == null) return
+    const store = recordVisit(loadStore(), { date: todayPkt(), value, cost, positionKey })
     saveStore(store)
     const before = baselineFor(store)
     if (!before) return
-    getSince(before.value, before.cost)
-      .then((since) => setState({ before, since }))
+    const controller = new AbortController()
+    getSince(before.value, before.cost, controller.signal)
+      .then((since) => {
+        if (!controller.signal.aborted && since.value === value) setState({ before, since })
+      })
       .catch(() => undefined) // a missing extra line is better than an error on Home
-  }, [value, cost])
+    return () => controller.abort()
+  }, [value, cost, positionKey])
 
-  if (!state) return null
+  if (!state || state.since.value !== value) return null
   const { before, since } = state
   return (
     <p className="num mt-4 flex flex-wrap items-center gap-x-2 text-sm" data-testid="since-last-visit">
       <span className="font-medium text-muted">Since {formatDay(before.date)}:</span>
-      {since.comparable && since.change != null && since.change_pct != null ? (
+      {before.positionKey === positionKey && since.comparable && since.change != null && since.change_pct != null ? (
         <>
           <Delta kind="rs" value={since.change} />
           <Delta value={since.change_pct} />
         </>
       ) : (
-        <span className="text-muted">your holdings changed, so there is nothing fair to compare.</span>
+        <span className="text-muted">{since.comparable && !before.positionKey
+          ? 'the previous visit lacks position details for a fair comparison.'
+          : 'your holdings changed, so there is nothing fair to compare.'}</span>
       )}
     </p>
   )
@@ -190,7 +195,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
         </div>
       </div>
 
-      <SinceLastVisit overview={overview} />
+      {!k.missing_quotes && <SinceLastVisit key={overview.position_key} overview={overview} />}
       {overview.impact && <Impact data={overview.impact} />}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

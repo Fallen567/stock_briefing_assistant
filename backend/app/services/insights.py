@@ -731,6 +731,38 @@ def history_metrics_for(conn: sqlite3.Connection, cfg: dict, stocks: dict, symbo
     return out, idx
 
 
+def impact_with_history(conn, pf: dict, cfg: dict, session_day: str | None, sensitivity: str) -> dict:
+    """Home only. A short comparison can work before the longer anomaly checks are ready."""
+    impact = analytics.daily_impact(pf, cfg["portfolio"]["impact_preview"])
+    if not session_day:
+        return impact
+    session = date.fromisoformat(session_day)
+    cal = hm.default_calendar()
+    window = int(cfg["anomaly"]["window_days"])
+    long = int(cfg["holding"]["pattern_long_days"])
+    for stock in impact["stocks"]:
+        rows = conn.execute(
+            "SELECT date, close FROM price_history WHERE symbol=? AND date<? AND close>0 ORDER BY date DESC LIMIT ?",
+            (stock["label"], session_day, max(2 * long, long + window) + 1)).fetchall()
+        past = [(r[0], r[1]) for r in reversed(rows)]
+        pattern = hm.recent_pattern(past, hm.daily_changes(past, cal), session, cfg, cal)
+        stock["pattern"] = pattern_summary(pattern, cfg["anomaly"]["z_threshold"][sensitivity], window)
+    return impact
+
+
+def pattern_summary(pattern: dict | None, threshold: float, baseline: int) -> dict | None:
+    if not pattern:
+        return None
+    facts = pattern.copy()
+    scores = facts.pop("scores")
+    count = sum(score >= threshold for score in scores) if scores is not None else None
+    if count is None:
+        line = "Counting unusual days needs a complete history with varying daily moves."
+    else:
+        line = f"{count} of {facts['long']} daily moves reached {threshold:g} times their usual size or more."
+    return dict(**facts, unusual=count, baseline=baseline, threshold=threshold, explanation=line)
+
+
 def build_report(conn: sqlite3.Connection, cfg: dict, *, today: date, session: date | None, sensitivity: str = "normal") -> dict:
     """Everything the endpoints need, computed from SQLite on request."""
     if sensitivity not in SENSITIVITY_LEVELS:

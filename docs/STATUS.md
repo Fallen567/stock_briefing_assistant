@@ -2,6 +2,10 @@
 
 See [phase 13 changes and release dependencies](product-review.md) for the current HCI and Computer Graphics scope.
 
+## Latest changes
+
+Phase 14 adds historical price comparisons to the Home contribution panel. The previous-visit comparison also checks the composition of the portfolio. Read [the implementation record](product-review.md) for details.
+
 ## Phases
 
 | Phase | Status |

@@ -8,6 +8,7 @@ export interface Visit {
   date: string // calendar day of the visit, "YYYY-MM-DD" (Karachi)
   value: number
   cost: number
+  positionKey?: string
 }
 
 export interface VisitStore {

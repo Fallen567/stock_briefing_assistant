@@ -23,13 +23,22 @@ test.describe('Home', () => {
     await sample(request)
     const { totals } = (await (await request.get(`${API}/api/holdings`)).json()) as { totals: { value: number; cost: number } }
     await page.addInitScript(
-      ([value, cost]) => localStorage.setItem('lastVisit', JSON.stringify({ today: { date: '2026-01-02', value: value - 1000, cost } })),
-      [totals.value, totals.cost],
+      ({ value, cost, positionKey }) => localStorage.setItem('lastVisit', JSON.stringify({ today: { date: '2026-01-02', value: value - 1000, cost, positionKey } })),
+      { ...totals, positionKey: (await (await request.get(`${API}/api/overview`)).json()).position_key as string },
     )
     await page.goto('/')
     const since = page.getByTestId('since-last-visit')
     await expect(since).toContainText('Since Fri 2 Jan:')
     await expect(since).toContainText('+Rs 1,000.00')
+  })
+
+  test('rejects a different portfolio even at the same total cost', async ({ page, request }) => {
+    await sample(request)
+    const { kpis } = await (await request.get(`${API}/api/overview`)).json()
+    await page.addInitScript(({ value, cost }) => localStorage.setItem('lastVisit',
+      JSON.stringify({ today: { date: '2026-01-02', value, cost, positionKey: 'different' } })), kpis)
+    await page.goto('/')
+    await expect(page.getByTestId('since-last-visit')).toContainText('your holdings changed')
   })
 
   test('does not compare when the holdings changed in between', async ({ page, request }) => {

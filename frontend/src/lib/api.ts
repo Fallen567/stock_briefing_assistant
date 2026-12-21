@@ -129,7 +129,25 @@ export interface Notice {
   url: string | null
 }
 
+export interface RecentPattern {
+  start: string
+  end: string
+  short: number
+  long: number
+  short_pct: number
+  long_pct: number | null
+  peak_pct: number | null
+  up: number | null
+  recent_sd: number | null
+  prior_sd: number | null
+  unusual: number | null
+  baseline: number
+  threshold: number
+  explanation: string
+}
+
 export interface Overview {
+  position_key?: string
   session_date: string | null
   has_holdings: boolean
   kpis: {
@@ -145,7 +163,7 @@ export interface Overview {
     has_sample: boolean
   }
   impact?: {
-    stocks: {label: string; amount: number; shares: number; move: number | null; weight: number}[]
+    stocks: {label: string; amount: number; shares: number; move: number | null; weight: number; pattern?: RecentPattern | null}[]
     sectors: {label: string; amount: number}[]
     partial: boolean
     preview: number

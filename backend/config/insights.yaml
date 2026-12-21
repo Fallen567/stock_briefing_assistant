@@ -33,6 +33,8 @@ holding:                   # per-stock rules (section 4b-B)
                                # still open, today's volume is partial, so a spike can appear later in the day.
   volume_avg_days: 20          # (4b) our own saved 20-day average replaces PSX's 30-day one once 20 days exist
   near_52w_extreme_pct: 2.0
+  pattern_short_days: 5
+  pattern_long_days: 20
   streak_days: 5
   upcoming_event_days: 7        # (4b) NOT USED YET: PSX notices carry their publication date, not the date of the
   upcoming_event_urgent_days: 2 # event itself, so we cannot count days to a meeting. See recent_notice_days.
