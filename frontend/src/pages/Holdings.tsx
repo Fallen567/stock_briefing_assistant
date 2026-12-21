@@ -15,7 +15,9 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useHoldings } from '@/hooks/useHoldings'
-import { deleteLot, errorMessage, restoreLot, type Lot } from '@/lib/api'
+import { Dialog } from '@/components/ui/dialog'
+import { saveStore } from '@/lib/lastVisit'
+import { deleteLot, erasePortfolio, errorMessage, restoreLot, type Lot } from '@/lib/api'
 import { formatShares } from '@/lib/format'
 
 const TILE = 'rounded-card border border-border bg-surface shadow-card'
@@ -34,6 +36,43 @@ function Loading() {
       </div>
       <Skeleton className="h-72 rounded-card" />
     </div>
+  )
+}
+
+function VisitorNotice() {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const erase = async () => {
+    setBusy(true)
+    try {
+      await erasePortfolio()
+      saveStore({})
+      window.location.replace('/holdings')
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="mb-4 flex flex-wrap items-center justify-between gap-3" aria-labelledby="visitor-title">
+      <div className="max-w-prose">
+        <h2 id="visitor-title" className="font-semibold">No account required</h2>
+        <p className="mt-1 text-sm text-muted">
+          The server keeps this portfolio for 90 days from the first entry. A cookie gives anyone using this browser profile access.
+          Clearing cookies loses access. Delete the portfolio here first if you want it erased.
+        </p>
+      </div>
+      <Button onClick={() => { setError(''); setOpen(true) }}>Delete my portfolio</Button>
+      <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v) }} title="Delete this portfolio?"
+        description="This permanently removes all holdings, including deleted lots, and clears the portfolio history in this browser. Your settings stay. This cannot be undone.">
+        {error && <p role="alert" className="mb-3">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
+          <Button disabled={busy} onClick={erase}>{busy ? 'Deleting...' : 'Delete permanently'}</Button>
+        </div>
+      </Dialog>
+    </Card>
   )
 }
 
@@ -96,6 +135,7 @@ export default function Holdings() {
       >
         The stocks you own. Everything else in the app is built from this list.
       </PageHeader>
+      {data?.public_portfolios && <VisitorNotice />}
 
       {error && (
         <Card role="alert" className="mb-4 border-error">
@@ -130,7 +170,7 @@ export default function Holdings() {
                 }
               >
                 Add a stock by picking its company name, or import a list copied from your broker statement. Just looking? The sample
-                portfolio uses real companies and prices. Everything is saved only on your own computer.
+                portfolio uses real companies and prices. {data.public_portfolios ? 'You can add up to 100 lots.' : 'Everything is saved only on your own computer.'}
               </EmptyState>
             </Card>
           </StaggerItem>

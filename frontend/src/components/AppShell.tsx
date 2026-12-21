@@ -144,8 +144,8 @@ function ConnectionNotice({ state, retry }: { state: HealthState; retry: () => v
       <Card role="alert" className="mb-6 border-error">
         <h2 className="font-semibold">Can&rsquo;t reach the data service</h2>
         <p className="mt-1 text-sm text-muted">
-          This app reads its numbers from a small service on your computer, and it isn&rsquo;t answering. To start it, run{' '}
-          <code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs">python -m uvicorn app.main:app</code> in the backend folder, then try again.
+          Check your connection and try again. If you run the app locally, start the service with{' '}
+          <code className="rounded bg-surface-muted px-1.5 py-0.5 text-xs">python -m uvicorn app.main:app</code> in the backend folder.
         </p>
         <Button className="mt-3" onClick={retry}>
           Try again

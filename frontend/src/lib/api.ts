@@ -63,6 +63,7 @@ export interface Totals {
 }
 
 export interface Portfolio {
+  public_portfolios?: boolean
   holdings: Lot[]
   totals: Totals
   has_sample: boolean
@@ -570,6 +571,7 @@ export const searchSymbols = (q: string, signal?: AbortSignal) =>
   request<{ results: SymbolResult[] }>(`/api/symbols?q=${encodeURIComponent(q)}&limit=8`, { signal }).then((r) => r.results)
 export const addLot = (lot: LotInput) => request<{ id: number }>('/api/holdings', { method: 'POST', body: lot })
 export const updateLot = (id: number, lot: LotInput) => request<{ id: number }>(`/api/holdings/${id}`, { method: 'PUT', body: lot })
+export const erasePortfolio = () => request<unknown>('/api/visitor-portfolio', { method: 'DELETE', changesHoldings: false })
 export const deleteLot = (id: number) => request<unknown>(`/api/holdings/${id}`, { method: 'DELETE' })
 export const restoreLot = (id: number) => request<unknown>(`/api/holdings/${id}/restore`, { method: 'POST' })
 export const importCsv = (csv: string, dryRun: boolean) =>

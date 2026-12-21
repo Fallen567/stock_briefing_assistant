@@ -246,6 +246,14 @@ def init_db(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_visitor_expiry ON visitors(expires);
         CREATE VIEW IF NOT EXISTS my_holdings AS
             SELECT * FROM holdings WHERE owner = portfolio_owner();
+        CREATE TRIGGER IF NOT EXISTS visitor_insert_cap BEFORE INSERT ON holdings
+        WHEN NEW.owner <> 'local' AND
+             (SELECT count(*) FROM holdings WHERE owner=NEW.owner AND deleted_at IS NULL) >= 100
+        BEGIN SELECT RAISE(ABORT, 'visitor_limit'); END;
+        CREATE TRIGGER IF NOT EXISTS visitor_restore_cap BEFORE UPDATE OF deleted_at ON holdings
+        WHEN NEW.owner <> 'local' AND NEW.deleted_at IS NULL AND OLD.deleted_at IS NOT NULL AND
+             (SELECT count(*) FROM holdings WHERE owner=NEW.owner AND deleted_at IS NULL) >= 100
+        BEGIN SELECT RAISE(ABORT, 'visitor_limit'); END;
         CREATE TRIGGER IF NOT EXISTS visitor_expiry AFTER INSERT ON holdings
         WHEN NEW.owner <> 'local' BEGIN
             INSERT OR IGNORE INTO visitors VALUES(NEW.owner, unixepoch() + 90 * 86400);

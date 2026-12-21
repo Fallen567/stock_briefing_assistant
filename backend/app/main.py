@@ -26,7 +26,7 @@ from .data.psxdata_provider import PsxdataProvider
 from .db import connect, init_db
 from .deps import get_db
 from .health import build_health
-from .visitors import purge_expired
+from .visitors import RefreshQueue, WriteLimit, purge_expired
 from .jobs import Jobs
 from .market_hours import MarketCalendar
 from .scheduler import build_scheduler
@@ -68,11 +68,16 @@ async def lifespan(app: FastAPI):
                 finally:
                     db.close()
             scheduler.add_job(cleanup, "interval", hours=1, max_instances=1)
+            queue = RefreshQueue(jobs.sync_symbols)
+            scheduler.add_job(queue.flush, "interval", seconds=10, max_instances=1, coalesce=True)
         scheduler.start()
         # Lets API routes ask for fresh data without ever contacting PSX themselves.
-        app.state.sync_symbols = lambda symbols: scheduler.add_job(
-            jobs.sync_symbols, args=[symbols], misfire_grace_time=600
-        )
+        if settings.public_portfolios:
+            app.state.sync_symbols = queue.add
+        else:
+            app.state.sync_symbols = lambda symbols: scheduler.add_job(
+                jobs.sync_symbols, args=[symbols], misfire_grace_time=600
+            )
         log.info("scheduler started with %d jobs", len(scheduler.get_jobs()))
     else:
         log.info("scheduler disabled (RUN_SCHEDULER=false)")
@@ -93,6 +98,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    limit = WriteLimit()
+
     @app.middleware("http")
     async def privacy(request: Request, call_next):
         if get_settings().public_portfolios:
@@ -100,6 +107,8 @@ def create_app() -> FastAPI:
                 origins = {o.strip() for o in get_settings().frontend_origin.split(",")}
                 if request.headers.get("origin") not in origins:
                     return JSONResponse(status_code=403, content={"detail": "Open the app to make changes."})
+                if not limit.allow(request.client.host if request.client else "unknown"):
+                    return JSONResponse(status_code=429, content={"detail": "Too many requests. Try again in a minute."})
             response = await call_next(request)
             response.headers["Cache-Control"] = "private, no-store"
             return response

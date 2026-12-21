@@ -84,3 +84,29 @@ def test_expiry_samples_and_cookie_replacement(visitors):
     assert not symbols(a)
     purge_expired(db)
     assert db.execute("SELECT COUNT(*) FROM holdings").fetchone()[0] == 1
+
+
+def test_public_limits_are_atomic(visitors):
+    a, b, _ = visitors
+    lines = csv_template().splitlines()
+    csv = "\n".join([lines[0]] + [lines[1]] * 101)
+    response = a.post("/api/holdings/import", json={"csv": csv, "dry_run": False})
+    assert response.status_code == 422
+    assert not symbols(a)
+    assert b.post("/api/holdings", json=LOT).status_code == 201
+
+
+def test_refresh_queue_and_rate_limit():
+    from app.visitors import RefreshQueue, WriteLimit
+    calls = []
+    queue = RefreshQueue(calls.append)
+    queue.add(["HBL", "HBL"])
+    queue.add(["OGDC", "HBL"])
+    queue.flush()
+    queue.add(["HBL"])
+    queue.flush()
+    assert calls == [["HBL", "OGDC"]]
+    limit = WriteLimit()
+    assert all(limit.allow("one") for _ in range(60))
+    assert not limit.allow("one")
+    assert limit.allow("two")

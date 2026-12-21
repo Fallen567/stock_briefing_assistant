@@ -221,9 +221,9 @@ export default function Welcome() {
               Works with a screen reader and the keyboard alone. Every chart has a table and a spoken summary; text size, high contrast and
               reduced motion are one tap away.
             </Feature>
-            <Feature icon={Lock} title="Your data stays here" delay={0.1}>
-              No account and no password: the app runs on your own computer. Hand tracking runs in your browser, and nothing you hold is sent
-              anywhere.
+            <Feature icon={Lock} title="No sign-up required" delay={0.1}>
+              On the hosted app a cookie links this browser to a portfolio on the server for 90 days. Delete it from Holdings.
+              Local installations keep their own database.
             </Feature>
           </div>
         </section>

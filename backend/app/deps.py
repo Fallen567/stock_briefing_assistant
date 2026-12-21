@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import Request, Response
+import sqlite3
+from fastapi import HTTPException, Request, Response
 from .visitors import bind_visitor
 
 from functools import lru_cache
@@ -20,6 +21,11 @@ def get_db(request: Request, response: Response):
         if get_settings().public_portfolios:
             bind_visitor(conn, request, response)
         yield conn
+    except sqlite3.IntegrityError as exc:
+        if str(exc) == "visitor_limit":
+            conn.rollback()
+            raise HTTPException(422, detail="This portfolio can have up to 100 active lots. No changes were saved.") from exc
+        raise
     finally:
         conn.close()
 
