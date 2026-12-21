@@ -6,7 +6,14 @@ A calm daily briefing for a Pakistan Stock Exchange portfolio. Information only,
 
 Home ranks daily changes in rupees by stock or sector. Switch between Beginner, Standard and Advanced in the impact panel. Expand a stock row to inspect its recent closing prices, the number of rising days and how often its moves were unusual. The level of detail depends on your selected mode and available history. Try Wind trails or Tidal flow in Settings > Appearance > Background, or choose Plain. Explore market in 3D opens the interactive WebGL terrain.
 
-See [implementation notes and release checklist](docs/product-review.md). This is a local single-portfolio app. Do not expose the writable API publicly.
+See [implementation notes and release checklist](docs/product-review.md). Local mode has one portfolio. Never expose it to the public internet.
+
+## Distribution
+
+- [Hosting without accounts](docs/hosting.md) requires PUBLIC_PORTFOLIOS=true, HTTPS and a dedicated database.
+- [Windows desktop](desktop/README.md) includes a build script, a launcher and an isolated local database.
+- [Phone installation and Android packaging](mobile/README.md) covers the installable web app and the Android build helper.
+- [Continue from a second computer](HANDOFF.md) lists the repository branch, verification commands and outstanding release steps.
 
 ## Run it (two terminals)
 

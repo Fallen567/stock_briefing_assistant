@@ -54,6 +54,41 @@ const INPUT_MODES: { value: InputMode; label: string; hint: string }[] = [
  * The main way this person controls the app, remembered between visits (Nielsen #7: flexibility and efficiency of use;
  * WCAG adaptable): someone who always uses gestures or voice shouldn't have to switch them on every time.
  */
+function InstallGuide({ canInstall }: { canInstall: boolean }) {
+  const [device, choose] = useState(() => {
+    if (/android/i.test(navigator.userAgent)) return 'Android'
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return 'iPhone'
+    return 'Desktop'
+  })
+  const installed = window.matchMedia?.('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone
+  const steps = device === 'Android'
+    ? ['Open the site in Chrome and tap the three-dot menu.', 'Choose Install and create shortcut, then Install. Some versions show Add to Home screen.']
+    : device === 'iPhone'
+      ? ['Open the site in Safari and tap Share.', 'Choose Add to Home Screen. Turn on Open as Web App if available, then tap Add.']
+      : ['Open the site in Chrome or Edge.', 'Use the install icon in the address bar or choose Install app from the browser menu.']
+  return (
+    <div className="mt-3 max-w-prose text-sm">
+      {installed ? <p className="font-medium">You opened PSX Briefing as an installed app.</p> : (
+        <>
+          <p className="text-muted">Add PSX Briefing to your home screen or desktop. Install before entering holdings if your browser keeps app data separate.</p>
+          {canInstall && <Button size="lg" variant="primary" className="mt-3" onClick={() => void promptInstall()}>Install the app</Button>}
+          <div role="group" aria-label="Installation instructions" className="mt-4 flex flex-wrap gap-1">
+            {['Android', 'iPhone', 'Desktop'].map(label => (
+              <Button key={label} aria-pressed={device === label} variant={device === label ? 'primary' : 'secondary'}
+                className="px-3" onClick={() => choose(label)}>{label}</Button>
+            ))}
+          </div>
+          <ol aria-live="polite" data-testid="install-hint" className="mt-3 list-decimal space-y-2 rounded-xl bg-surface-muted p-4 pl-8">
+            {steps.map(step => <li key={step}>{step}</li>)}
+          </ol>
+        </>
+      )}
+      <p className="mt-3 text-xs text-muted">You need a connection to load your portfolio and current prices.</p>
+    </div>
+  )
+}
+
 function LearningCard() {
   const profile = useLearning()
   const notify = useToast()
@@ -416,19 +451,7 @@ export default function Settings() {
         <StaggerItem>
           <Card aria-labelledby="install-title">
             <CardTitle id="install-title">Install on this device</CardTitle>
-            <p className="mt-2 max-w-prose text-sm text-muted">
-              The app can be installed like any other app and then opens without the browser bars. It still needs a connection for prices: it never shows
-              saved prices as if they were current.
-            </p>
-            {pwa.canInstall ? (
-              <Button size="lg" className="mt-4" onClick={() => void promptInstall()}>
-                Install the app
-              </Button>
-            ) : (
-              <p className="mt-3 text-sm text-muted" data-testid="install-hint">
-                To install, use your browser&rsquo;s menu: &ldquo;Install app&rdquo; in Chrome and Edge, or &ldquo;Add to Home Screen&rdquo; on a phone.
-              </p>
-            )}
+            <InstallGuide canInstall={pwa.canInstall} />
           </Card>
         </StaggerItem>
 
