@@ -1,11 +1,11 @@
 /** Phase 11: camera gestures, end to end. No real camera: the page is told to use the test frame source, and the
  * test feeds SYNTHETIC hand-tracking frames (pose, confidence, wrist position) the way MediaPipe would report them. */
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { API, expect, test } from './helpers.ts'
 import { installFakeSpeech, VOICES } from './fakeSpeech.ts'
 import { audit, expectClean, settle } from './a11y.ts'
 
-type Frame = { t: number; hand: boolean; gesture: string; score: number; wrist?: { x: number; y: number } }
+type Frame = { t: number; hand: boolean; gesture: string; score: number; wrist?: { x: number; y: number }; tip?: { x: number; y: number } }
 let clock = 0
 
 async function useFakeCamera(page: Page) {
@@ -28,6 +28,16 @@ const hold = (gesture: string, n = 25) => Array.from({ length: n }, () => ({ han
 const swipeRight = () => Array.from({ length: 8 }, (_, i) => ({ hand: true, gesture: 'open_palm', score: 0.9, wrist: { x: 0.75 - i * 0.06, y: 0.5 } }))
 const swipeLeft = () => Array.from({ length: 8 }, (_, i) => ({ hand: true, gesture: 'open_palm', score: 0.9, wrist: { x: 0.25 + i * 0.06, y: 0.5 } }))
 const noHand = (n = 45) => Array.from({ length: n }, () => ({ hand: false, gesture: 'none', score: 0 })) // also waits out the cooldown
+
+/** Rest the finger on the middle of an element: the inverse of pointerPosition() in lib/gestures/pointer.ts. */
+async function pointAt(page: Page, target: Locator, n = 32) {
+  const b = (await target.boundingBox())!
+  const { width, height } = page.viewportSize()!
+  const tip = { x: 1 - 0.12 - (0.76 * (b.x + b.width / 2)) / (width - 1), y: 0.08 + (0.7 * (b.y + b.height / 2)) / (height - 1) }
+  await feed(page, Array.from({ length: n }, () => ({ hand: true, gesture: 'pointing_up', score: 0.9, wrist: { x: 0.5, y: 0.6 }, tip })))
+}
+const still = (y: number, n = 10) => Array.from({ length: n }, () => ({ hand: true, gesture: 'open_palm', score: 0.9, wrist: { x: 0.5, y } }))
+const vertical = (from: number, to: number) => [...still(from), ...[1, 2, 3, 4, 5, 6].flatMap((i) => still(from + ((to - from) * i) / 6, 1)), ...still(to)]
 
 async function turnOn(page: Page) {
   await page.getByTestId('gesture-switch').click()
@@ -131,5 +141,103 @@ test.describe('camera gestures', () => {
     await feed(page, hold('thumb_up'))
     await expect(shortcuts).not.toHaveAttribute('aria-checked', before ?? '')
     await expect(page.getByText(/Gesture: Pressed “Shortcuts/)).toBeVisible()
+  })
+
+  test('the rules show when the camera turns on, light up the pose being made, and can be turned off', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('gesture-header-start').click()
+    const rules = page.getByRole('region', { name: 'Hand gestures' })
+    await expect(rules).toContainText('Swipe up / down')
+    await feed(page, hold('open_palm', 10))
+    await expect(rules.locator('li[data-active="true"]')).toContainText('Open palm')
+    await rules.getByRole('checkbox').uncheck()
+    await rules.getByRole('button', { name: 'Close the gesture rules' }).click()
+    await expect(rules).toHaveCount(0)
+    await page.reload()
+    await page.getByTestId('gesture-header-start').click()
+    await expect(page.getByTestId('gesture-indicator')).toContainText('Camera on')
+    await expect(rules).toHaveCount(0)
+    await page.getByTestId('gesture-rules-toggle').click() // always one press away
+    await expect(rules).toBeVisible()
+  })
+
+  test('the pointer selects any control, and a thumbs up presses it', async ({ page }) => {
+    await page.goto('/settings')
+    await turnOn(page)
+    await page.getByRole('button', { name: 'Close the gesture rules' }).click()
+    const link = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Holdings' })
+    await pointAt(page, link)
+    await expect(page.getByTestId('gesture-selected')).toHaveText('Thumbs up to press Holdings')
+    await expect(page).toHaveURL(/settings$/) // selecting alone presses nothing
+    await feed(page, noHand())
+    await feed(page, hold('thumb_up'))
+    await expect(page).toHaveURL(/holdings$/)
+
+    // Inside an open window too, and only there.
+    await feed(page, noHand())
+    await pointAt(page, page.getByRole('button', { name: 'Add holding' }).first())
+    await feed(page, noHand())
+    await feed(page, hold('thumb_up'))
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await page.waitForTimeout(400) // the window's opening movement
+    await feed(page, noHand())
+    await feed(page, swipeRight())
+    await expect(page).toHaveURL(/holdings$/)
+    await feed(page, noHand())
+    await pointAt(page, dialog.getByRole('button', { name: 'Close', exact: true }))
+    await feed(page, noHand())
+    await feed(page, hold('thumb_up'))
+    await expect(dialog).toHaveCount(0)
+  })
+
+  test('the pointer changes a list and opens a portfolio stock', async ({ page }) => {
+    await page.goto('/portfolio')
+    await page.getByTestId('gesture-header-start').click()
+    await page.getByRole('button', { name: 'Close the gesture rules' }).click()
+    const list = page.getByLabel('Sort by')
+    if (await list.isVisible()) {
+      await list.scrollIntoViewIfNeeded()
+      const before = await list.inputValue()
+      await list.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await pointAt(page, list)
+      await feed(page, noHand())
+      await feed(page, hold('thumb_up'))
+      await expect(list).not.toHaveValue(before)
+      await feed(page, noHand())
+    }
+    const tile = page.locator('[data-tile]').first()
+    const symbol = await tile.getAttribute('data-symbol')
+    await tile.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await pointAt(page, tile)
+    await feed(page, noHand())
+    await feed(page, hold('thumb_up'))
+    await expect(page).toHaveURL(new RegExp(`/stock/${symbol}$`))
+  })
+
+  test('swiping up and down scrolls', async ({ page }) => {
+    await page.goto('/settings')
+    await turnOn(page)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await feed(page, vertical(0.7, 0.4))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
+    await page.waitForTimeout(500)
+    await feed(page, noHand())
+    await feed(page, vertical(0.4, 0.7))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(50)
+  })
+
+  test('the rules panel, light and dark, desktop and phone (screenshots)', async ({ page }) => {
+    for (const [scheme, width, height] of [['light', 1280, 860], ['dark', 390, 844], ['dark', 1280, 720], ['light', 390, 844]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.goto('/')
+      await page.getByTestId('gesture-header-start').click()
+      await expect(page.getByTestId('gesture-rules')).toBeVisible()
+      await pointAt(page, page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Portfolio' }), 15)
+      await settle(page)
+      await page.screenshot({ path: `e2e/screenshots/gestures-rules-${scheme}-${width}.png` })
+      expectClean(await audit(page, `gesture-rules-${scheme}-${width}`))
+    }
   })
 })

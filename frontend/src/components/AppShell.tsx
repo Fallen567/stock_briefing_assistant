@@ -1,4 +1,3 @@
-import { GestureControl } from '@/components/gesture/GestureControl'
 import { ChartPie, House, Keyboard, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
@@ -9,6 +8,8 @@ import { AskSheet } from '@/components/ask/AskSheet'
 import { AsciiArt } from '@/components/ascii/AsciiArt'
 import { LETTERING } from '@/lib/ascii/lettering'
 import { GestureIndicator } from '@/components/gestures/GestureIndicator'
+import { useGesturesOptional } from '@/components/gestures/GestureProvider'
+import { GestureRules } from '@/components/gestures/GestureRules'
 import { FirstRunIntro } from '@/components/briefing/FirstRunIntro'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Disclaimer } from '@/components/Disclaimer'
@@ -148,6 +149,8 @@ export function AppShell() {
   const reduced = useReducedMotion()
   const { settings } = useAppSettings()
   const online = useOnline()
+  const camera = useGesturesOptional()?.status
+  const cameraOn = camera === 'on' || camera === 'starting'
   const header = useRef<HTMLElement>(null)
 
   // Publish the sticky header's real height so a focused item that scrolls into view is never hidden under it
@@ -219,13 +222,14 @@ export function AppShell() {
           <GestureIndicator />
           <Button size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
             <Search aria-hidden="true" size={18} />
-            Search
+            {/* On a phone the camera controls need the room, so Search shrinks to its icon while the camera is on. */}
+            <span className={cn(cameraOn && 'sr-only sm:not-sr-only')}>Search</span>
             {enabled && <kbd aria-hidden="true" className="hidden rounded-md border border-border px-1.5 text-xs text-muted sm:inline">Ctrl K</kbd>}
           </Button>
-          <GestureControl />
           </div>
           <StudyBar />
         </header>
+        <GestureRules />
         {/* Bottom padding keeps the last card clear of the dock + tab bar. */}
         <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pt-6 outline-none md:px-8 pb-[calc(var(--dock-h,5.5rem)+6rem)] md:pb-[calc(var(--dock-h,5.5rem)+3rem)]">
           <PwaNotices />

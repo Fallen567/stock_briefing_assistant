@@ -1,0 +1,41 @@
+/* Above dialogs (z-50), because the pointer works inside them too. */
+.gesture-pointer {
+  --progress: 0;
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  width: 21px;
+  height: 21px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #7c3aed;
+  box-shadow: 0 0 0 2px #4c1d95, 0 1px 5px #0008;
+}
+.gesture-pointer[data-target="true"] {
+  width: 28px;
+  height: 28px;
+}
+/* The hold ring, filling clockwise. */
+.gesture-pointer::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: conic-gradient(#7c3aed calc(var(--progress) * 1turn), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+}
+[data-gesture-hover="true"] {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+[data-gesture-selected="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Tiles touch each other, so their outline goes inside. */
+[data-tile][data-gesture-hover="true"],
+[data-tile][data-gesture-selected="true"] {
+  outline-offset: -3px;
+}

@@ -6,7 +6,7 @@
  *   the page goes away.
  * - Hand tracking runs in this browser tab (MediaPipe, WebAssembly). The model and its program files are served
  *   by this app (/mediapipe/...), so no frame and no request leaves the device. Frames are never stored.
- * - About 15 frames a second are looked at, which is plenty for hand poses and keeps the laptop cool.
+ * - About 20 frames a second are looked at: enough to follow a quick swipe, and it keeps the laptop cool.
  *
  * Tests never use a real camera: the `FrameSource` interface lets them feed recorded or synthetic frames.
  */
@@ -16,7 +16,7 @@ export type CameraStatus = 'off' | 'starting' | 'on' | 'denied' | 'unavailable' 
 
 export interface FrameSource {
   /** Start producing frames; resolves once the first frame can be produced. */
-  start(onFrame: (f: GestureFrame) => void): Promise<void>
+  start(onFrame: (f: GestureFrame) => void, onError?: (error: CameraError) => void): Promise<void>
   stop(): void
   /** The live camera stream, for the small mirrored preview (null for test sources). */
   readonly stream: MediaStream | null
@@ -30,7 +30,7 @@ export class CameraError extends Error {
   }
 }
 
-const FRAME_MS = 1000 / 15
+const FRAME_MS = 1000 / 25 // screens refresh every 16.7 ms, so in practice every third refresh: 20 a second
 
 /** Where the self-hosted MediaPipe files live (copied there by scripts/copy-mediapipe.mjs). */
 function assetBase(): string {
@@ -46,7 +46,7 @@ export class MediaPipeSource implements FrameSource {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private recognizer: any = null
 
-  async start(onFrame: (f: GestureFrame) => void): Promise<void> {
+  async start(onFrame: (f: GestureFrame) => void, onError?: (error: CameraError) => void): Promise<void> {
     this.stopped = false
     if (!navigator.mediaDevices?.getUserMedia) throw new CameraError('This browser cannot use a camera.', 'unavailable')
     try {
@@ -62,8 +62,14 @@ export class MediaPipeSource implements FrameSource {
     video.muted = true
     video.playsInline = true
     video.srcObject = this.stream
-    await video.play()
     this.video = video
+    try {
+      await video.play()
+    } catch {
+      this.release()
+      throw new CameraError('The camera preview could not be started.', 'error')
+    }
+    if (this.stopped) return this.release()
 
     try {
       const { FilesetResolver, GestureRecognizer } = await import('@mediapipe/tasks-vision')
@@ -90,16 +96,27 @@ export class MediaPipeSource implements FrameSource {
       this.raf = requestAnimationFrame(loop)
       if (now - last < FRAME_MS || video.readyState < 2) return
       last = now
-      const result = this.recognizer.recognizeForVideo(video, now)
-      const top = result.gestures?.[0]?.[0]
-      const wrist = result.landmarks?.[0]?.[0]
-      onFrame({
-        t: now,
-        hand: Boolean(wrist),
-        gesture: fromMediaPipe(top?.categoryName),
-        score: top?.score ?? 0,
-        wrist: wrist ? { x: wrist.x, y: wrist.y } : undefined,
-      })
+      try {
+        const result = this.recognizer.recognizeForVideo(video, now)
+        const top = result.gestures?.[0]?.[0]
+        const wrist = result.landmarks?.[0]?.[0]
+        const tip = result.landmarks?.[0]?.[8]
+        // Middle of the palm: the wrist and the four knuckles.
+        const palm = wrist ? [0, 5, 9, 13, 17].map((i) => result.landmarks[0][i]) : null
+        const mean = (axis: 'x' | 'y') => palm!.reduce((sum, p) => sum + p[axis], 0) / palm!.length
+        onFrame({
+          t: now,
+          hand: Boolean(wrist),
+          gesture: fromMediaPipe(top?.categoryName),
+          score: top?.score ?? 0,
+          wrist: wrist ? { x: wrist.x, y: wrist.y } : undefined,
+          palm: palm ? { x: mean('x'), y: mean('y') } : undefined,
+          tip: tip ? { x: tip.x, y: tip.y } : undefined,
+        })
+      } catch {
+        this.stop()
+        onError?.(new CameraError('Hand tracking stopped unexpectedly. Start the camera again.', 'error'))
+      }
     }
     this.raf = requestAnimationFrame(loop)
   }

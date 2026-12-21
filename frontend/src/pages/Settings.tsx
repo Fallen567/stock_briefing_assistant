@@ -67,7 +67,7 @@ function InputModeCard() {
       </p>
       <Choice id="input-mode-label" label="Start-up mode" value={app.inputMode} onChange={choose} columns="sm:grid-cols-2" options={INPUT_MODES} />
       <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5 text-xs text-muted" data-testid="input-mode-notes">
-        <li>Ask opens with the Ask button, the A key or the point-up gesture. Browsers don&rsquo;t let a page listen all the time, so voice starts when Ask opens, never in the background.</li>
+        <li>Ask opens with the Ask button, the A key or the point-up gesture outside Portfolio. Browsers don&rsquo;t let a page listen all the time, so voice starts when Ask opens, never in the background.</li>
         <li>When the camera is on, the header always shows it, with a Stop button. Stopping it lasts until your next visit.</li>
       </ul>
     </Card>

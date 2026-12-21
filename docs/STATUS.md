@@ -95,6 +95,12 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
 4. Open a stock page, turn gestures on with Ctrl K → "camera", point a finger up and hold: Ask opens and answers
    "tell me about this one" for that stock.
 5. Tab to a button, give a thumbs up and hold: the button is pressed.
+   - **Rules:** turning the camera on opens "Hand gestures" beside the page, with the camera picture. The rule for the pose you make
+     lights up. Close it, then reopen it with Rules in the header. Untick "Show each time" and it stays closed next time.
+   - **Pointer:** point a finger up and move it. Rest on any button, link or stock until the ring fills (selected), then give a thumbs up.
+     Open Add holding this way and close it again with Close.
+   - **Scroll:** open your hand, pause, move it up quickly and stop: the page scrolls down. Move it down: it scrolls up.
+     Dropping your hand out of view does nothing.
 6. Press Stop in the chip: the camera light goes off. Deny the camera permission once: the card explains how to fix it.
 
 ### Phase 12: ASCII art (quick checks)

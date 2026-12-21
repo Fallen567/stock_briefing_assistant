@@ -1,4 +1,4 @@
-import { Camera, CameraOff, Loader2 } from 'lucide-react'
+import { Camera, CameraOff, CircleHelp, Loader2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { useGestures } from '@/components/gestures/GestureProvider'
@@ -16,7 +16,7 @@ const POSE_NAMES: Partial<Record<GestureName, string>> = {
  * feedback before the action happens), and a Stop button that always works.
  */
 export function GestureIndicator() {
-  const { status, start, stop, hold, stream } = useGestures()
+  const { status, start, stop, hold, stream, selected, pointed, rulesOpen, setRulesOpen } = useGestures()
   const preview = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
@@ -71,12 +71,21 @@ export function GestureIndicator() {
             <span className="flex items-center gap-1 font-semibold">
               <Camera aria-hidden="true" size={14} /> Camera on
             </span>
-            <span className="block text-xs text-muted" aria-live="polite" data-testid="gesture-pose">
-              {pose ? `${pose}: hold still` : hold.hand ? 'Hand seen' : 'Show your hand'}
+            <span className="block max-w-56 truncate text-xs text-muted" data-testid="gesture-pose">
+              {pointed ? `Pointing at ${pointed}` : pose ? `${pose}: hold still` : hold.hand ? 'Hand seen' : 'Show your hand'}
             </span>
+            {selected && (
+              <span className="block max-w-56 truncate text-xs font-semibold" role="status" data-testid="gesture-selected">
+                Thumbs up to press {selected}
+              </span>
+            )}
           </span>
         </>
       )}
+      <Button size="md" variant="ghost" onClick={() => setRulesOpen(!rulesOpen)} aria-expanded={rulesOpen} aria-controls="gesture-rules" data-testid="gesture-rules-toggle">
+        <CircleHelp aria-hidden="true" size={18} />
+        <span className="sr-only lg:not-sr-only">Rules</span>
+      </Button>
       <Button size="md" variant="ghost" onClick={stop} aria-label="Stop the camera">
         <CameraOff aria-hidden="true" size={18} />
         <span className="hidden sm:inline">Stop</span>
