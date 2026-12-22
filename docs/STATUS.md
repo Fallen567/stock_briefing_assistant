@@ -99,8 +99,9 @@ Open http://localhost:5173. If there are no holdings, press **Try a sample portf
      lights up. Close it, then reopen it with Rules in the header. Untick "Show each time" and it stays closed next time.
    - **Pointer:** point a finger up and move it. Rest on any button, link or stock until the ring fills (selected), then give a thumbs up.
      Open Add holding this way and close it again with Close.
-   - **Scroll:** open your hand, pause, move it up quickly and stop: the page scrolls down. Move it down: it scrolls up.
-     Dropping your hand out of view does nothing.
+   - **Scroll:** make a fist, then open your hand quickly: the page scrolls down. Open hand, then close it into a fist quickly:
+     it scrolls up. Open slowly: nothing. To scroll down again, close slowly and open fast. Holding the hand open afterwards does
+     not play the briefing (the play hold is now a full second).
 6. Press Stop in the chip: the camera light goes off. Deny the camera permission once: the card explains how to fix it.
 
 ### Phase 12: ASCII art (quick checks)

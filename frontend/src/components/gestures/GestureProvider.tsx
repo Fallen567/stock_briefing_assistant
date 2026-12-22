@@ -21,7 +21,7 @@ import { readStored, writeStored } from '@/lib/briefingSettings'
  *   open palm, held    -> Play / pause the briefing          (B key, Play button)
  *   swipe right / left -> next / previous briefing section,  (the player's arrows)
  *                         or next / previous page when no briefing is open (the tab bar)
- *   swipe up / down    -> scroll the page, or the open window
+ *   fist opens fast    -> scroll down the page, or the open window; open hand closes fast -> scroll up
  *   point up           -> move a pointer; held on any control, it selects it
  *                         held on empty space (not on Portfolio), Ask (contextual on stock pages)
  *   thumbs up, held    -> press what was selected, or else the control with keyboard focus
@@ -142,7 +142,7 @@ export function GestureProvider({ children, source: makeSource = defaultSource }
     live.current = { player, openAsk, askNow, contextSymbol, speaker, navigate, notify, askOpen }
   })
 
-  const perform = useCallback((action: GestureAction, cause: GestureName | 'swipe', target: PointTarget | null) => {
+  const perform = useCallback((action: GestureAction, cause: GestureName | 'swipe' | 'fist', target: PointTarget | null) => {
     const { player: p, openAsk: open, askNow: askQ, contextSymbol: sym, speaker: sp, navigate: go, notify: say } = live.current
     const path = page.current
     let label = ''

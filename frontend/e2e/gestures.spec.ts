@@ -23,7 +23,7 @@ async function feed(page: Page, frames: Omit<Frame, 't'>[]) {
     list.forEach((f) => send(f))
   }, timed)
 }
-const hold = (gesture: string, n = 25) => Array.from({ length: n }, () => ({ hand: true, gesture, score: 0.9, wrist: { x: 0.5, y: 0.5 } }))
+const hold = (gesture: string, n = 35) => Array.from({ length: n }, () => ({ hand: true, gesture, score: 0.9, wrist: { x: 0.5, y: 0.5 } }))
 /** The hand moves to the user's right: the camera's x falls (it sees the user mirrored). */
 const swipeRight = () => Array.from({ length: 8 }, (_, i) => ({ hand: true, gesture: 'open_palm', score: 0.9, wrist: { x: 0.75 - i * 0.06, y: 0.5 } }))
 const swipeLeft = () => Array.from({ length: 8 }, (_, i) => ({ hand: true, gesture: 'open_palm', score: 0.9, wrist: { x: 0.25 + i * 0.06, y: 0.5 } }))
@@ -36,8 +36,11 @@ async function pointAt(page: Page, target: Locator, n = 32) {
   const tip = { x: 1 - 0.12 - (0.76 * (b.x + b.width / 2)) / (width - 1), y: 0.08 + (0.7 * (b.y + b.height / 2)) / (height - 1) }
   await feed(page, Array.from({ length: n }, () => ({ hand: true, gesture: 'pointing_up', score: 0.9, wrist: { x: 0.5, y: 0.6 }, tip })))
 }
-const still = (y: number, n = 10) => Array.from({ length: n }, () => ({ hand: true, gesture: 'open_palm', score: 0.9, wrist: { x: 0.5, y } }))
-const vertical = (from: number, to: number) => [...still(from), ...[1, 2, 3, 4, 5, 6].flatMap((i) => still(from + ((to - from) * i) / 6, 1)), ...still(to)]
+/** A fist that opens (or an open hand that closes) quickly: two frames in between are half-open. */
+const shape = (gesture: string, n: number) => Array.from({ length: n }, () => ({ hand: true, gesture, score: 0.9, wrist: { x: 0.5, y: 0.5 } }))
+const openFast = () => [...shape('closed_fist', 6), ...shape('none', 2), ...shape('open_palm', 6)]
+const closeFast = () => [...shape('open_palm', 6), ...shape('none', 2), ...shape('closed_fist', 6)]
+const openSlowly = () => [...shape('closed_fist', 6), ...shape('none', 20), ...shape('open_palm', 6)]
 
 async function turnOn(page: Page) {
   await page.getByTestId('gesture-switch').click()
@@ -125,7 +128,7 @@ test.describe('camera gestures', () => {
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/settings')
       await turnOn(page)
-      await feed(page, hold('open_palm', 10)) // the hold ring half full
+      await feed(page, hold('open_palm', 15)) // the hold ring half full
       await settle(page)
       expectClean(await audit(page, `gestures-on-${scheme}`))
       await page.getByRole('button', { name: 'Stop the camera' }).click()
@@ -147,7 +150,7 @@ test.describe('camera gestures', () => {
     await page.goto('/')
     await page.getByTestId('gesture-header-start').click()
     const rules = page.getByRole('region', { name: 'Hand gestures' })
-    await expect(rules).toContainText('Swipe up / down')
+    await expect(rules).toContainText('Fist, then open fast')
     await feed(page, hold('open_palm', 10))
     await expect(rules.locator('li[data-active="true"]')).toContainText('Open palm')
     await rules.getByRole('checkbox').uncheck()
@@ -215,15 +218,22 @@ test.describe('camera gestures', () => {
     await expect(page).toHaveURL(new RegExp(`/stock/${symbol}$`))
   })
 
-  test('swiping up and down scrolls', async ({ page }) => {
+  test('a fist opening fast scrolls down, closing fast scrolls up, a slow change does nothing', async ({ page }) => {
     await page.goto('/settings')
     await turnOn(page)
     await page.evaluate(() => window.scrollTo(0, 0))
-    await feed(page, vertical(0.7, 0.4))
+    await feed(page, openSlowly())
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await feed(page, noHand())
+    await feed(page, openFast())
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
+    const panel = page.getByRole('region', { name: 'Audio briefing', exact: true })
+    await feed(page, shape('open_palm', 40)) // keeping the hand open afterwards does not play the briefing
+    await expect(panel).toHaveCount(0)
     await page.waitForTimeout(500)
     await feed(page, noHand())
-    await feed(page, vertical(0.4, 0.7))
+    await feed(page, closeFast())
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(50)
   })
 

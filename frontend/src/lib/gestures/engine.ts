@@ -10,8 +10,9 @@
  *   "holding", so a swipe can never also count as an open-palm hold.
  * - A fast hand is blurred, and the model loses it for a frame or two. A short gap is bridged, so a real swipe counts.
  * - Moving the hand back after a swipe is not a second swipe: the opposite direction waits a moment.
- * - Up and down scroll. Raising or lowering the arm looks the same, so these must start from a still hand and end
- *   with the hand still in view.
+ * - Scrolling is a quick change of hand shape, made in place: a fist that opens fast scrolls down, an open hand that
+ *   closes fast scrolls up. Only a FAST change counts, so closing slowly between two fast openings scrolls down twice.
+ *   (Moving the hand up and down was tried first, but raising and lowering an arm look just like it.)
  * - Low-confidence frames (score below `minScore`) are treated as no gesture.
  *
  * Directions are the user's own: "swipe right" means the hand moves to the user's right. The camera sees the
@@ -51,12 +52,18 @@ export interface GestureOptions {
   returnMs: number
   /** The hand may be lost this long (motion blur) without losing the swipe. */
   bridgeMs: number
+  /** Open palm (play / pause) is held longer, so there is time to close the hand into a fist to scroll up first. */
+  palmHoldMs: number
+  /** Fist <-> open hand counts as a scroll only if the change takes at most this long. */
+  flipMs: number
   /** A hold is broken if the wrist moves more than this (share of the image) from where the hold started. */
   stillness: number
 }
 
 export const DEFAULT_GESTURE_OPTIONS: GestureOptions = {
   holdMs: 600,
+  palmHoldMs: 1000,
+  flipMs: 350,
   cooldownMs: 1200,
   minScore: 0.6,
   swipeDistance: 0.18,
@@ -87,13 +94,19 @@ export interface GestureState {
 export interface GestureStep {
   action: GestureAction | null
   /** What made the action: the pose, or 'swipe'. */
-  cause: GestureName | 'swipe' | null
+  cause: GestureName | 'swipe' | 'fist' | null
   state: GestureState
 }
 
 type Swipe = Extract<GestureAction, 'next' | 'previous' | 'scroll_down' | 'scroll_up'>
 const OPPOSITE: Record<Swipe, Swipe> = { next: 'previous', previous: 'next', scroll_down: 'scroll_up', scroll_up: 'scroll_down' }
-const TRAIL_MS = 1200
+/** One run of the same hand shape: since when, last seen, and how many frames. */
+interface Run {
+  pose: 'open_palm' | 'closed_fist'
+  since: number
+  last: number
+  count: number
+}
 
 export class GestureEngine {
   private opts: GestureOptions
@@ -108,7 +121,8 @@ export class GestureEngine {
   private releaseStart: number | null = null
   private lastOpen = -Infinity
   private lastHand = -Infinity
-  private handSince = -Infinity
+  private run: Run | null = null
+  private previousRun: Run | null = null
   private swipeBlockedUntil = -Infinity
   private lastSwipe: { action: Swipe; t: number } | null = null
 
@@ -126,8 +140,9 @@ export class GestureEngine {
     this.lastFrame = -Infinity
     this.latched = null
     this.releaseStart = null
-    this.lastOpen = this.lastHand = this.handSince = this.swipeBlockedUntil = -Infinity
+    this.lastOpen = this.lastHand = this.swipeBlockedUntil = -Infinity
     this.lastSwipe = null
+    this.run = this.previousRun = null
   }
 
   /** Cancel a pending action without rearming a pose that already fired. */
@@ -178,13 +193,14 @@ export class GestureEngine {
       if (f.t - this.lastHand > o.bridgeMs) {
         this.trail = []
         this.lastSwipe = null
+        this.run = this.previousRun = null
       }
       return { action: null, cause: null, state: state(null, 0) }
     }
     if (f.t - this.lastHand > o.bridgeMs) {
-      this.handSince = f.t
       this.trail = []
       this.lastSwipe = null
+      this.run = this.previousRun = null
     }
     this.lastHand = f.t
     if (pose === 'open_palm') this.lastOpen = f.t
@@ -198,16 +214,17 @@ export class GestureEngine {
       if (before && Math.hypot(at.x - before.x, at.y - before.y) > 0.45) this.trail = [] // another hand, not a movement
       this.trail.push({ t: f.t, x: at.x, y: at.y })
     }
-    this.trail = this.trail.filter((p) => f.t - p.t <= TRAIL_MS)
-    const swipe = f.t - this.lastOpen <= 700 ? this.findSwipe(f.t) : null
+    this.trail = this.trail.filter((p) => f.t - p.t <= o.swipeWindowMs)
+    const flip = this.findFlip(pose, f.t)
+    const swipe = (!coolingDown && flip) || (f.t - this.lastOpen <= 700 ? this.findSwipe(f.t) : null)
     if (swipe) {
       const comingBack = this.lastSwipe && OPPOSITE[this.lastSwipe.action] === swipe && f.t - this.lastSwipe.t < o.returnMs
       if (comingBack) this.trail = []
       else {
-        // The palm that swiped must not also count as "hold to play" when it comes to rest.
+        // The palm that swiped (or just opened) must not also count as "hold to play" when it comes to rest.
         this.fired(f.t, 'open_palm', o.swipeCooldownMs)
         this.lastSwipe = { action: swipe, t: f.t }
-        return { action: swipe, cause: 'swipe', state: state(null, 0) }
+        return { action: swipe, cause: flip ? 'fist' : 'swipe', state: state(null, 0) }
       }
     }
 
@@ -228,7 +245,7 @@ export class GestureEngine {
       this.holdAt = { ...spot }
       return { action: null, cause: null, state: state(pose, 0) }
     }
-    const duration = target ? Math.max(800, o.holdMs) : pose === 'pointing_up' ? (askHoldMs ?? o.holdMs) : o.holdMs
+    const duration = target ? Math.max(800, o.holdMs) : pose === 'pointing_up' ? (askHoldMs ?? o.holdMs) : pose === 'open_palm' ? o.palmHoldMs : o.holdMs
     const progress = Math.min((f.t - this.holdStart) / duration, 1)
     if (progress >= 1) {
       this.fired(f.t, pose)
@@ -237,30 +254,35 @@ export class GestureEngine {
     return { action: null, cause: null, state: state(pose, progress) }
   }
 
-  /** Does the recent movement of the palm make a swipe? */
+  /** Does the recent movement of the palm make a sideways swipe? */
   private findSwipe(now: number): Swipe | null {
-    const { swipeDistance: far, swipeWindowMs } = this.opts
+    const { swipeDistance: far } = this.opts
     const end = this.trail.at(-1)
-    if (!end || end.t !== now) return null
-    // Sideways: counts as soon as it is far enough. (three or more frames: a hand that just appeared is a jump)
-    const recent = this.trail.filter((p) => now - p.t <= swipeWindowMs)
-    const dx = end.x - recent[0].x
-    if (recent.length >= 3 && Math.abs(dx) >= far && Math.abs(dx) > 1.5 * Math.abs(end.y - recent[0].y)) {
-      return dx < 0 ? 'next' : 'previous' // camera x falls when the hand moves to the user's right
+    // three or more frames: a hand that just appeared is a jump, not a swipe
+    if (!end || end.t !== now || this.trail.length < 3) return null
+    const dx = end.x - this.trail[0].x
+    if (Math.abs(dx) < far || Math.abs(dx) <= 1.5 * Math.abs(end.y - this.trail[0].y)) return null
+    return dx < 0 ? 'next' : 'previous' // camera x falls when the hand moves to the user's right
+  }
+
+  /**
+   * Fist -> open hand, or open hand -> fist, made fast. Each shape must be seen in two frames in a row, so one misread
+   * frame is not a change. Frames in between (half-open: "no gesture") are the change itself.
+   */
+  private findFlip(pose: GestureName, now: number): Swipe | null {
+    if (pose !== 'open_palm' && pose !== 'closed_fist') return null
+    if (this.run?.pose === pose) {
+      this.run.count++
+      this.run.last = now
+    } else {
+      if (this.run && this.run.count >= 2) this.previousRun = this.run
+      this.run = { pose, since: now, last: now, count: 1 }
     }
-    // Up or down: still hand -> quick movement -> still hand, all in view. (camera y grows downwards)
-    const spread = (list: { y: number }[]) => Math.max(...list.map((p) => p.y)) - Math.min(...list.map((p) => p.y))
-    const rest = this.trail.filter((p) => now - p.t <= 130)
-    if (rest.length < 2 || spread(rest) > 0.03) return null
-    const from = this.trail.reduce((a, p) => (Math.abs(p.y - end.y) > Math.abs(a.y - end.y) ? p : a))
-    const dy = end.y - from.y
-    if (Math.abs(dy) < far || Math.abs(dy) < 1.5 * Math.abs(end.x - from.x)) return null
-    const start = this.trail.filter((p) => Math.abs(p.y - from.y) <= 0.03).at(-1)!
-    const before = this.trail.filter((p) => p.t <= start.t && start.t - p.t <= 180)
-    if (start.t - this.handSince < 150 || before.length < 2 || start.t - before[0].t < 100 || spread(before) > 0.04) return null
-    if (rest[0].t - start.t > swipeWindowMs + 100) return null // a slow drift
-    // Like a touch screen: the page follows the hand, so moving up shows what is further down.
-    return dy < 0 ? 'scroll_down' : 'scroll_up'
+    const before = this.previousRun
+    if (this.run.count !== 2 || !before || before.pose === pose || this.run.since - before.last > this.opts.flipMs) return null
+    this.previousRun = null // one change, one scroll
+    // Like opening a book further: opening the hand goes down the page, closing it goes back up.
+    return pose === 'open_palm' ? 'scroll_down' : 'scroll_up'
   }
 
   private fired(t: number, pose: GestureName | null, pause = this.opts.cooldownMs): void {

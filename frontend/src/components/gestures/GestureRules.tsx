@@ -1,11 +1,11 @@
-import { Hand, MoveHorizontal, MoveVertical, Pointer, ThumbsUp, X, type LucideIcon } from 'lucide-react'
+import { Hand, HandFist, MoveHorizontal, Pointer, ThumbsUp, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { useGestures } from '@/components/gestures/GestureProvider'
 import { GESTURE_GUIDE, type GestureRule } from '@/lib/gestures/guide'
 import { cn } from '@/lib/utils'
 
-const ICONS: Record<GestureRule['id'], LucideIcon> = { point: Pointer, press: ThumbsUp, pages: MoveHorizontal, scroll: MoveVertical, play: Hand }
+const ICONS: Record<GestureRule['id'], LucideIcon> = { point: Pointer, press: ThumbsUp, pages: MoveHorizontal, scroll: HandFist, play: Hand }
 
 /**
  * The rules, next to a larger camera picture, from the moment the camera is switched on (Nielsen: recognition rather
@@ -57,7 +57,7 @@ export function GestureRules() {
           )
         })}
       </ul>
-      <p className="mt-2 text-xs text-muted">Use one hand, about an arm&rsquo;s length from the camera. To swipe, open your hand, pause, then move it quickly.</p>
+      <p className="mt-2 text-xs text-muted">Use one hand, about an arm&rsquo;s length from the camera. To swipe, open your hand, pause, then move it quickly. To scroll, open or close your hand quickly, in place.</p>
       <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
         <input type="checkbox" className="size-5 accent-accent" checked={rulesOnStart} onChange={(e) => setRulesOnStart(e.target.checked)} />
         Show each time the camera turns on

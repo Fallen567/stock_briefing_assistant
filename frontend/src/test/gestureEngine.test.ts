@@ -39,7 +39,7 @@ function run(engine: GestureEngine, list: GestureFrame[]) {
 }
 
 describe('gesture engine', () => {
-  it('a pose only counts after it is held still for the hold time (Midas touch)', () => {
+  it('a pose only counts after it is held still for the hold time (Midas touch); the open palm waits a full second', () => {
     const e = new GestureEngine({ holdMs: 600 })
 
     // A third of a second: no action.
@@ -47,6 +47,9 @@ describe('gesture engine', () => {
 
     expect(
       run(new GestureEngine({ holdMs: 600 }), pose('open_palm', 25)),
+    ).toEqual([])
+    expect(
+      run(new GestureEngine({ holdMs: 600 }), pose('open_palm', 32)),
     ).toEqual(['toggle_play:open_palm'])
   })
 
@@ -94,7 +97,7 @@ describe('gesture engine', () => {
     })
 
     // A new gesture after release should trigger again.
-    expect(run(e, pose('open_palm', 25, 4000))).toEqual([
+    expect(run(e, pose('open_palm', 32, 4000))).toEqual([
       'toggle_play:open_palm',
     ])
   })

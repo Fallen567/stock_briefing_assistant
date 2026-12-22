@@ -33,19 +33,27 @@ describe('swipes with a real hand', () => {
     const e = new GestureEngine()
     expect(actions(e, [...move(0, [0.7, 0.5], [0.4, 0.5]), ...move(840, [0.4, 0.5], [0.7, 0.5]), ...move(1700, [0.7, 0.5], [0.4, 0.5])])).toEqual(['next', 'next'])
   })
-  it('up shows what is further down, down goes back up', () => {
-    expect(actions(new GestureEngine(), move(0, [0.5, 0.7], [0.5, 0.4]))).toEqual(['scroll_down'])
-    expect(actions(new GestureEngine(), move(0, [0.5, 0.3], [0.5, 0.6]))).toEqual(['scroll_up'])
+  const shape = (t: number, n: number, gesture: GestureFrame['gesture']) => Array.from({ length: n }, (_, i) => at(t + i * STEP, 0.5, 0.5, { gesture }))
+  it('a fist that opens fast scrolls down; an open hand that closes fast scrolls up', () => {
+    expect(actions(new GestureEngine(), [...shape(0, 4, 'closed_fist'), ...shape(240, 2, 'none'), ...shape(360, 4, 'open_palm')])).toEqual(['scroll_down'])
+    expect(actions(new GestureEngine(), [...shape(0, 4, 'open_palm'), ...shape(240, 2, 'none'), ...shape(360, 4, 'closed_fist')])).toEqual(['scroll_up'])
   })
-  it('raising the hand into view, or lowering it out of view, does not scroll', () => {
-    const raise = move(0, [0.5, 0.9], [0.5, 0.4]).slice(5)
-    expect(actions(new GestureEngine(), raise)).toEqual([])
-    const lower = [...still(0, 5, 0.5, 0.4), at(300, 0.5, 0.6), at(360, 0.5, 0.8), at(420, 0.5, 0.95), ...[480, 540, 600, 660, 720].map(lost)]
-    expect(actions(new GestureEngine(), lower)).toEqual([])
+  it('a slow change, or one misread frame, does not scroll', () => {
+    expect(actions(new GestureEngine(), [...shape(0, 4, 'closed_fist'), ...shape(240, 8, 'none'), ...shape(720, 4, 'open_palm')])).toEqual([])
+    expect(actions(new GestureEngine(), [...shape(0, 6, 'open_palm'), ...shape(360, 1, 'closed_fist'), ...shape(420, 6, 'open_palm')])).toEqual([])
   })
-  it('a slow up or down drift does not scroll', () => {
-    const drift = Array.from({ length: 30 }, (_, i) => at(i * STEP, 0.5, 0.8 - i * 0.012, { gesture: 'none' }))
-    expect(actions(new GestureEngine(), [...still(-300, 5, 0.5, 0.8), ...drift, ...still(1860, 4, 0.5, 0.44)])).toEqual([])
+  it('scrolls down again after closing slowly; the open hand afterwards never plays the briefing', () => {
+    const e = new GestureEngine()
+    const list = [
+      ...shape(0, 4, 'closed_fist'), ...shape(240, 1, 'none'), ...shape(300, 30, 'open_palm'), // down, then the hand stays open 1.8 s
+      ...shape(2100, 10, 'none'), ...shape(2700, 4, 'closed_fist'), // closed slowly: nothing
+      ...shape(2940, 1, 'none'), ...shape(3000, 4, 'open_palm'), // down again
+    ]
+    expect(actions(e, list)).toEqual(['scroll_down', 'scroll_down'])
+  })
+  it('an open hand held for a second still plays the briefing', () => {
+    expect(actions(new GestureEngine(), shape(0, 15, 'open_palm'))).toEqual([])
+    expect(actions(new GestureEngine(), shape(0, 18, 'open_palm'))).toEqual(['toggle_play'])
   })
   it('a blurred pointing finger is not a swipe', () => {
     const point = (t: number, x: number) => at(t, x, 0.5, { gesture: 'pointing_up' })
