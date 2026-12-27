@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarClock, ExternalLink, LineChart, Newspaper, Plus, Search, SearchX, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { useAppContext } from '@/components/AppShell'
 import { useAskContext } from '@/components/ask/AskProvider'
 import { AttributionBar } from '@/components/charts/AttributionBar'
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useResource } from '@/hooks/useResource'
+import { recordStockVisit } from '@/lib/learning'
 import { getStock, getStockChart, type Fundamental, type RangeKey, type StockView } from '@/lib/api'
 import { formatDay, formatPercent, formatRs, formatUtcAsPkt } from '@/lib/format'
 import { formatBigRs } from '@/lib/stockChart'
@@ -139,6 +140,10 @@ export default function StockDetail() {
   useEffect(() => {
     document.title = `${sym} · PSX Briefing`
   }, [sym])
+
+  // Stock focus (opt-in): one visit per navigation entry, so refreshes and re-renders are not counted.
+  const navKey = useLocation().key
+  useEffect(() => recordStockVisit(sym, navKey), [sym, navKey])
 
   const back = (
     <Button asChild variant="ghost" className="-ml-3 mb-2">

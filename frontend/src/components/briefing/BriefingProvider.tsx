@@ -25,7 +25,7 @@ type Overrides = Partial<Pick<PlayerDeps, 'engine' | 'fetchBriefing' | 'watchdog
 export function BriefingProvider({ children, ...overrides }: { children: ReactNode } & Overrides) {
   const [engine] = useState<SpeechEngine>(() => overrides.engine ?? createBrowserEngine())
   const [player] = useState(
-    () => new BriefingPlayer({ fetchBriefing: (l) => getBriefing(l), settings: loadSettings(), saveSettings, ...overrides, engine }),
+    () => new BriefingPlayer({ fetchBriefing: (l, lang) => getBriefing(l, lang), settings: loadSettings(), saveSettings, ...overrides, engine }),
   )
   const state = useSyncExternalStore(player.subscribe, player.getState)
   const [introOpen, setIntroOpen] = useState(() => !introSeen())

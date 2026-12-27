@@ -271,7 +271,11 @@ export interface BriefingSection {
   first: number
   count: number
 }
+/** The briefing's language: English, or Urdu (built by the backend's own Urdu wording, same numbers). */
+export type BriefingLang = 'en' | 'ur'
 export interface Briefing {
+  /** Which language the sentences are in. Older servers leave it out, which means English. */
+  lang?: BriefingLang
   date: string
   length: 'short' | 'standard' | 'detailed'
   generated_at: string
@@ -556,8 +560,8 @@ export const getHistory = (symbols: string[], days = 30, signal?: AbortSignal) =
     `/api/history?symbols=${encodeURIComponent(symbols.join(','))}&days=${days}`, { signal })
 export const getSince = (previousValue: number, previousCost: number, signal?: AbortSignal) =>
   request<Since>(`/api/overview/since?previous_value=${previousValue}&previous_cost=${previousCost}`, { signal })
-export const getBriefing = (length: Briefing['length'], signal?: AbortSignal) =>
-  request<Briefing>(`/api/briefing/today?length=${length}&sensitivity=${sens()}`, { signal })
+export const getBriefing = (length: Briefing['length'], lang: BriefingLang = 'en', signal?: AbortSignal) =>
+  request<Briefing>(`/api/briefing/today?length=${length}&sensitivity=${sens()}&lang=${lang}`, { signal })
 export const askQuestion = (input: AskInput, signal?: AbortSignal) =>
   request<AskReply>('/api/ask', { method: 'POST', body: { ...input, sensitivity: sens() }, signal, changesHoldings: false })
 export const getStock = (symbol: string, signal?: AbortSignal) => request<StockView>(`/api/stock/${encodeURIComponent(symbol)}?sensitivity=${sens()}`, { signal })

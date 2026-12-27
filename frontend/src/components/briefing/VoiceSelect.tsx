@@ -1,12 +1,14 @@
 import { useBriefing } from '@/components/briefing/BriefingProvider'
-import { sortVoices } from '@/lib/speech'
+import { isUrduVoice, sortVoices } from '@/lib/speech'
 
-/** The list of voices installed in this browser, natural English voices first. Voices can arrive late. */
+/** The list of voices installed in this browser, natural English voices first, then Urdu voices (which read the
+ * briefing in Urdu). Voices can arrive late. */
 export function VoiceSelect({ id, className }: { id: string; className?: string }) {
   const { player, state } = useBriefing()
   const sorted = sortVoices(state.voices)
   const english = sorted.filter((v) => v.lang.toLowerCase().startsWith('en'))
-  const others = sorted.filter((v) => !v.lang.toLowerCase().startsWith('en'))
+  const urdu = sorted.filter((v) => isUrduVoice(v))
+  const others = sorted.filter((v) => !v.lang.toLowerCase().startsWith('en') && !isUrduVoice(v))
   const label = (v: (typeof sorted)[number]) => `${v.name} (${v.lang})`
   if (sorted.length === 0) {
     return (
@@ -20,6 +22,15 @@ export function VoiceSelect({ id, className }: { id: string; className?: string 
       {english.length > 0 && (
         <optgroup label="English voices">
           {english.map((v) => (
+            <option key={v.voiceURI} value={v.voiceURI}>
+              {label(v)}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {urdu.length > 0 && (
+        <optgroup label="Urdu voices (briefing in Urdu)">
+          {urdu.map((v) => (
             <option key={v.voiceURI} value={v.voiceURI}>
               {label(v)}
             </option>
