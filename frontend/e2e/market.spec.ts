@@ -22,6 +22,11 @@ async function drawnPixels(page: Page) {
   })
 }
 
+// Chromium can report GPU readback stalls when capturing the terrain or checking its pixels.
+test.beforeEach(({ allowConsole }) => {
+  allowConsole.push(/GL Driver Message.*GPU stall due to ReadPixels/)
+})
+
 test.describe('Market page', () => {
   test('sectors open into their companies, and back; the same numbers are in a table', async ({ page }) => {
     await page.goto('/market')

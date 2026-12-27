@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { DataTableToggle } from '@/components/charts/DataTableToggle'
 import { Delta } from '@/components/Delta'
 import { useMode } from '@/hooks/useChartHooks'
@@ -32,6 +32,16 @@ export function YearCalendar({ data, today }: { data: PortfolioCalendar; today: 
   const [hover, setHover] = useState<CalendarCell | null>(null)
   const grid = useRef<HTMLDivElement>(null)
   const cur = pos ?? lastWithData
+  // On narrow screens start at the latest prices and keep the keyboard selection in view.
+  const column = cur[0]
+  useLayoutEffect(() => {
+    const scroller = grid.current?.parentElement
+    if (!scroller) return
+    const left = 38 + column * (CELL + GAP)
+    if (left < scroller.scrollLeft) scroller.scrollLeft = left - 4
+    else if (left + CELL + 4 > scroller.scrollLeft + scroller.clientWidth)
+      scroller.scrollLeft = left + CELL + 4 - scroller.clientWidth
+  }, [column])
   const selected = hover ?? (pos ? cols[pos[0]][pos[1]] : null)
 
   const move = (e: KeyboardEvent) => {

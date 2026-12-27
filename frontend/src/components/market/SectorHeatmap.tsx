@@ -120,8 +120,8 @@ export function SectorHeatmap({ sectors }: { sectors: SectorToday[] }) {
               const h = t.y1 - t.y0
               const fill = tileFill(t.change_pct, mode)
               const ink = readableInk(fill)
-              const label = current ? t.symbol : t.symbol
-              const plan = labelPlan(w, h, label.length > 18 ? label.slice(0, 18) : label, dayLabel(t.change_pct))
+              const label = t.symbol.length > 18 ? t.symbol.slice(0, 17) + '\u2026' : t.symbol
+              const plan = labelPlan(w, h, label, dayLabel(t.change_pct))
               const dim = active != null && active !== t.symbol
               return (
                 <motion.g
@@ -139,7 +139,7 @@ export function SectorHeatmap({ sectors }: { sectors: SectorToday[] }) {
                     className="tile cursor-pointer"
                     role={current ? 'link' : 'button'}
                     tabIndex={t.symbol === stop ? 0 : -1}
-                    aria-label={`${plan.pct ? `${label} ${dayLabel(t.change_pct)}` : label}, ${t.name}`}
+                    aria-label={`${plan.pct ? `${label} ${dayLabel(t.change_pct)}` : label}, ${label === t.symbol ? '' : t.symbol + ', '}${t.name}`}
                     aria-describedby={active === t.symbol ? tipId : undefined}
                     data-tile=""
                     data-name={t.symbol}
@@ -158,7 +158,7 @@ export function SectorHeatmap({ sectors }: { sectors: SectorToday[] }) {
                     <rect x={t.x0} y={t.y0} width={w} height={h} rx={4} fill={fill} />
                     {plan.symbol && (
                       <text x={t.x0 + 8} y={t.y0 + 20} fontSize={13} fontWeight={700} fill={ink} pointerEvents="none">
-                        {label.length > 18 ? `${label.slice(0, 17)}…` : label}
+                        {label}
                       </text>
                     )}
                     {plan.pct && (

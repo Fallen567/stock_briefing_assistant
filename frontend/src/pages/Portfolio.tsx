@@ -6,6 +6,7 @@ import { InfoPopover } from '@/components/charts/InfoPopover'
 import { SectorBars } from '@/components/charts/SectorBars'
 import { Treemap } from '@/components/charts/Treemap'
 import { EmptyState } from '@/components/EmptyState'
+import { YearCalendar } from '@/components/portfolio/YearCalendar'
 import { NoticeCalendar } from '@/components/portfolio/NoticeCalendar'
 import { Relationships } from '@/components/portfolio/Relationships'
 import { StockTable } from '@/components/portfolio/StockTable'
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useResource } from '@/hooks/useResource'
-import { getHistory, getInsights, type Insight } from '@/lib/api'
+import { getHistory, getPortfolioCalendar, getInsights, type Insight } from '@/lib/api'
 import type { TreeInput } from '@/lib/chart'
 import { dataStamp } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -37,6 +38,7 @@ const VIEWS = [
   { id: 'overview', label: 'Overview' },
   { id: 'relationships', label: 'Relationships' },
   { id: 'notices', label: 'Notices calendar' },
+  { id: 'year', label: 'Your year' },
 ] as const
 type ViewId = (typeof VIEWS)[number]['id']
 
@@ -59,6 +61,22 @@ function ViewTabs({ view }: { view: ViewId }) {
         </Link>
       ))}
     </nav>
+  )
+}
+
+function YearView() {
+  const { health } = useAppContext()
+  const { data, error, retry } = useResource(getPortfolioCalendar)
+  const today = health.phase === 'ready' ? health.health.server_time_pkt.slice(0, 10) : null
+  return (
+    <Card aria-labelledby="year-title" className="min-w-0">
+      <CardTitle id="year-title">Your year</CardTitle>
+      <p className="my-3 text-sm text-muted">Daily changes use current holdings owned on both trading days. Adding shares does not count as a gain.</p>
+      {error ? <div role="alert">{error} <Button onClick={retry}>Try again</Button></div>
+        : !data || !today ? <Skeleton className="h-48" />
+        : !data.days.length ? <p>{data.stocks ? 'Waiting for consecutive saved prices.' : 'Add holdings to see your year.'}</p>
+        : <YearCalendar data={data} today={today} />}
+    </Card>
   )
 }
 
@@ -96,7 +114,9 @@ export default function Portfolio() {
 
       <ViewTabs view={view} />
 
-      {view === 'relationships' ? (
+      {view === 'year' ? (
+        <YearView />
+      ) : view === 'relationships' ? (
         <Relationships />
       ) : view === 'notices' ? (
         <NoticeCalendar />

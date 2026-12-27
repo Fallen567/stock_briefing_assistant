@@ -39,6 +39,10 @@ export const test = base.extend<{ clean: void; introSeen: boolean; allowConsole:
       page.on('console', (m) => {
         // The animation library's development-only notice that reduced motion is on (expected in that test).
         if (m.text().startsWith('You have Reduced Motion enabled')) return
+        if (m.type() === 'error' && m.text().includes('GPU stall due to ReadPixels')) {
+          problems.push(m.text())
+          return
+        }
         if ((m.type() === 'error' || m.type() === 'warning') && !allowConsole.some((re) => re.test(m.text()))) problems.push(m.text())
       })
       page.on('pageerror', (e) => problems.push(e.message))

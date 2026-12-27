@@ -582,6 +582,8 @@ export const TEMPLATE_URL = `${API_URL}/api/holdings/template.csv`
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong. Try again.')
 
+export const getPortfolioCalendar = () => request<import('./market').PortfolioCalendar>('/api/history/portfolio/calendar')
+
 export const getMarketSectors = (signal?: AbortSignal) => request<import('./market').MarketSectors>(`/api/market/sectors`, { signal })
 
 export const getMarketMovers = (signal?: AbortSignal) => request<import('./market').MarketMovers>(`/api/market/movers`, { signal })
