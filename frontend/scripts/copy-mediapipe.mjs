@@ -5,7 +5,7 @@
 // - The gesture model (gesture_recognizer.task, Apache-2.0, about 8 MB) is downloaded ONCE from Google's public
 //   model storage, the address MediaPipe documents, and kept. Later runs find it and do nothing.
 // Both are git-ignored (public/mediapipe/), so the repository stays small.
-import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,14 +17,16 @@ const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/gesture_recog
 const model = join(out, 'gesture_recognizer.task')
 
 mkdirSync(wasmOut, { recursive: true })
-for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) {
+const wasmFiles = existsSync(pkg) ? readdirSync(pkg).filter((f) => /^vision_wasm.*\.(js|wasm)$/.test(f)) : []
+if (!wasmFiles.length) console.warn('[mediapipe] No vision WASM files found; run npm ci.')
+for (const f of wasmFiles) {
   const from = join(pkg, f)
   const to = join(wasmOut, f)
   if (!existsSync(from)) {
     console.warn(`[mediapipe] ${f} is missing: run npm install. Camera gestures will say they cannot start.`)
     continue
   }
-  if (!existsSync(to) || statSync(to).size !== statSync(from).size) copyFileSync(from, to)
+  copyFileSync(from, to)
 }
 
 if (existsSync(model) && statSync(model).size > 1_000_000) {

@@ -17,8 +17,12 @@ interface Props {
  * colour alone); where the browser reports words, the current word is underlined too (karaoke).
  * Clicking a sentence starts playing from there. Nothing here is a live region: screen readers are not told
  * about every sentence.
+ * The Urdu briefing is shown right-to-left (dir="rtl", lang="ur") in an Urdu font, so the highlight bar sits on
+ * the right, where an Urdu line begins. Numbers and symbols inside it stay left-to-right (the backend wraps them
+ * in Unicode isolates), so "+1.80%" never flips.
  */
 export function Transcript({ brief, index, charIndex, playing, onSeek }: Props) {
+  const urdu = brief.lang === 'ur'
   const box = useRef<HTMLDivElement>(null)
   const active = useRef<HTMLButtonElement>(null)
 
@@ -34,11 +38,20 @@ export function Transcript({ brief, index, charIndex, playing, onSeek }: Props) 
   }, [index])
 
   return (
-    <div ref={box} tabIndex={-1} data-testid="transcript" className="relative mt-2 max-h-[30dvh] overflow-y-auto overscroll-contain rounded-xl bg-surface-muted p-2 md:max-h-72">
-      <p className="sr-only">Transcript. Choose a sentence to play from there.</p>
+    <div
+      ref={box}
+      tabIndex={-1}
+      data-testid="transcript"
+      dir={urdu ? 'rtl' : undefined}
+      lang={urdu ? 'ur' : undefined}
+      className="relative mt-2 max-h-[30dvh] overflow-y-auto overscroll-contain rounded-xl bg-surface-muted p-2 md:max-h-72"
+    >
+      <p className="sr-only" dir="ltr" lang="en">
+        {urdu ? 'Transcript in Urdu.' : 'Transcript.'} Choose a sentence to play from there.
+      </p>
       {brief.sections.map((section) => (
         <div key={section.id} className="mb-2 last:mb-0">
-          <h3 className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{section.title}</h3>
+          <h3 className={cn('px-2 pb-1 pt-2 font-semibold text-muted', urdu ? 'urdu text-sm' : 'text-xs uppercase tracking-wide')}>{section.title}</h3>
           <ol>
             {brief.sentences.slice(section.first, section.first + section.count).map((s, offset) => {
               const i = section.first + offset
@@ -53,7 +66,8 @@ export function Transcript({ brief, index, charIndex, playing, onSeek }: Props) 
                     title="Play from here"
                     onClick={() => onSeek(i)}
                     className={cn(
-                      'min-h-11 w-full cursor-pointer rounded-lg border-l-4 border-transparent px-3 py-2 text-left text-sm leading-relaxed hover:bg-surface',
+                      'min-h-11 w-full cursor-pointer rounded-lg border-s-4 border-transparent px-3 py-2 text-start hover:bg-surface',
+                      urdu ? 'urdu text-base' : 'text-sm leading-relaxed',
                       current && 'border-accent bg-surface font-semibold',
                     )}
                   >

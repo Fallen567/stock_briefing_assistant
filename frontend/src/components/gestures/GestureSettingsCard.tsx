@@ -14,14 +14,14 @@ const HOW_TO_FIX: Record<string, string> = {
 /** Settings card: switch camera gestures on now, what each gesture does, and the privacy facts. (Starting them with the app is the
  * start-up mode, in the card above.) */
 export function GestureSettingsCard() {
-  const { status, message, start, stop } = useGestures()
+  const { status, message, start, stop, rulesOnStart, setRulesOnStart } = useGestures()
   const on = status === 'on' || status === 'starting'
   return (
     <Card aria-labelledby="gestures-title">
       <CardTitle id="gestures-title">Camera gestures</CardTitle>
       <p className="mt-2 max-w-prose text-sm text-muted">
         Control the app with your hand in front of the webcam: useful with busy hands, in a noisy room, or when speaking or precise tapping is
-        hard. Every gesture also has a key or a button.
+        hard. Every gesture also has a key or a button. Point with your index finger to move a pointer, rest it on anything to select it, then give a thumbs up to press it.
       </p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <Button size="lg" role="switch" aria-checked={on} onClick={on ? stop : start} className="justify-between gap-4" data-testid="gesture-switch">
@@ -32,6 +32,10 @@ export function GestureSettingsCard() {
           </span>
         </Button>
       </div>
+      <label className="mt-3 flex min-h-11 w-fit cursor-pointer items-center gap-3 text-sm">
+        <input type="checkbox" className="size-5 accent-accent" checked={rulesOnStart} onChange={(e) => setRulesOnStart(e.target.checked)} />
+        Show the rules each time the camera turns on
+      </label>
       {message && (
         <p role="alert" className="mt-3 flex max-w-prose items-start gap-2 text-sm" data-testid="gesture-error">
           <CircleAlert aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-error" />

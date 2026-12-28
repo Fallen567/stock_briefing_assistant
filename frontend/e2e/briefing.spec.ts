@@ -197,12 +197,20 @@ test.describe('audio briefing', () => {
 
 test.describe('first-run intro', () => {
   test.use({ introSeen: false })
+  test.beforeEach(({ allowConsole }) => {
+    // Chromium reads back the landing page's WebGL surface during capture.
+    allowConsole.push(/GL Driver Message.*GPU stall due to ReadPixels/)
+  })
 
   test('three steps, focus stays inside, theme and voice can be chosen, and it can be skipped or reopened', async ({ page }) => {
     await installFakeSpeech(page, { voices: VOICES })
     await page.goto('/')
     await expect(page).toHaveURL(/\/welcome$/) // a first visit starts at the landing page
-    await page.getByTestId('welcome-enter').click()
+    // Device portfolios skip setup on entry. The introduction is available in Settings.
+    await page.getByTestId('welcome-enter-top').click()
+    await expect(page.getByTestId('greeting')).toBeVisible()
+    await page.goto('/settings')
+    await page.getByRole('button', { name: 'Show the introduction again' }).click()
     const dialog = page.getByRole('dialog', { name: 'Welcome to PSX Briefing' })
     await expect(dialog).toBeVisible()
     await expect(dialog).toContainText('Step 1 of 3')
@@ -247,7 +255,7 @@ test.describe('first-run intro', () => {
     await page.goto('/welcome')
     await page.waitForTimeout(500)
     await page.getByTestId('welcome-enter').click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Import from CSV' })).toBeVisible()
     await page.waitForTimeout(800)
     expect((await speechLog(page)).spoken).toHaveLength(0)
   })

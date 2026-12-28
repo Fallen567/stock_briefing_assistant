@@ -199,6 +199,16 @@ html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-chi
   .field {
     @apply min-h-12 w-full rounded-xl border border-border bg-background px-3.5 text-base text-foreground placeholder:text-muted aria-invalid:border-2 aria-invalid:border-error;
   }
+
+  /* Urdu text (the Urdu briefing transcript). Inter has no Urdu letters, so prefer a Nastaliq font when one is
+     installed, then a Naskh one, then the system's Arabic-script font. Nastaliq letters stack vertically, so
+     lines need extra height; letter-spacing is reset because spacing breaks the joined letters apart. */
+  .urdu {
+    font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+    line-height: 2.1;
+    letter-spacing: 0;
+    text-transform: none;
+  }
 }
 
 .popover-content[data-state="open"] {

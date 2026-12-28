@@ -87,7 +87,10 @@ export function BriefingPanel() {
       <div className="flex items-center gap-3 px-1 pt-1">
         <SpeakingBars active={speaking && status === 'playing'} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{section?.title ?? 'Daily briefing'}</p>
+          <p className="truncate text-sm font-semibold">
+            {/* An Urdu section title is isolated (bdi) so it reads right-to-left without moving the header's layout. */}
+            {section ? <bdi lang={brief?.lang === 'ur' ? 'ur' : undefined}>{section.title}</bdi> : 'Daily briefing'}
+          </p>
           <p role="status" className="truncate text-xs text-muted">
             {STATUS_TEXT[status]}
             {hasBrief && status !== 'error' ? ` · sentence ${index + 1} of ${brief.sentences.length}` : ''}

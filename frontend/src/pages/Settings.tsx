@@ -1,4 +1,4 @@
-import { categories, preference, setLearning, topics, useLearning } from '@/lib/learning'
+import { categories, countOf, frequentStocks, preference, setLearning, setStockFocus, STOCK_MIN_VISITS, STOCK_VISITS_KEPT, topics, useLearning, useStockVisits } from '@/lib/learning'
 import { SUGGESTED_QUESTIONS } from '@/lib/askSettings'
 import { Check, CircleAlert, CircleCheck, ClipboardList, Keyboard, Monitor, Moon, RotateCcw, Sun, Volume2, VolumeX, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
@@ -104,7 +104,7 @@ function LearningCard() {
     else notify(!enabled ? 'Learning off. History cleared.' : profile ? 'Learning history cleared.' : 'Learning enabled.')
   }
   const rows = [
-    ['Frequent question', topic && SUGGESTED_QUESTIONS[topics.indexOf(topic)].label],
+    ['Frequent question', topic && `${SUGGESTED_QUESTIONS[topics.indexOf(topic)].label} (asked ${countOf(profile?.topic, topic)} of the last ${profile?.topic?.length ?? 0} times)`],
     ['Ask input', input === 'chip' ? 'Question buttons' : input === 'typed' ? 'Keyboard' : input === 'voice' ? 'Voice' : null],
     ['Often opened', insight && categories[insight as keyof typeof categories]],
     ['Briefing time', time && `Usually in the ${time}`],
@@ -113,7 +113,7 @@ function LearningCard() {
   return (
     <Card aria-labelledby="learning-title">
       <CardTitle id="learning-title">Personalization</CardTitle>
-      <p className="mt-2 max-w-prose text-sm text-muted">Learn from Ask, opened alerts and briefing habits on this browser. Anyone using it can see these preferences. No question text, audio or stock names are saved by this feature.</p>
+      <p className="mt-2 max-w-prose text-sm text-muted">Learn from Ask, opened alerts and briefing habits on this browser. Anyone using it can see these preferences. No question text or audio is saved. Stock symbols are saved only if you also turn on Stock focus below.</p>
       <Button className="mt-4 min-h-11" onClick={() => change(!profile)}>{profile ? 'Turn off and clear history' : 'Enable learning'}</Button>
       {profile && (
         <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
@@ -137,7 +137,47 @@ function LearningCard() {
           <Button className="min-h-11" onClick={() => change(true)}>Reset learned preferences</Button>
         </div>
       )}
+      <StockFocus />
     </Card>
+  )
+}
+
+/** Stock focus: a separate opt-in, because it stores which stock symbols were opened (PLAN 5b: user control). */
+function StockFocus() {
+  const visits = useStockVisits()
+  const notify = useToast()
+  const frequent = frequentStocks(visits ?? [])
+  const change = (enabled: boolean) => {
+    if (!setStockFocus(enabled)) notify('Unable to update browser storage.')
+    else notify(!enabled ? 'Stock focus off. Stock history cleared.' : visits ? 'Stock history cleared.' : 'Stock focus enabled.')
+  }
+  return (
+    <div className="mt-5 space-y-3 border-t border-border pt-4 text-sm" data-testid="stock-focus">
+      <h3 className="font-semibold">Stock focus</h3>
+      <p className="max-w-prose text-muted">
+        Remember the symbols of the last {STOCK_VISITS_KEPT} stock pages you open, in this browser only, and list a stock on Home once you have
+        opened it {STOCK_MIN_VISITS} times. Only symbols are saved, never prices, holdings or amounts. The list is ordered by visit count.
+      </p>
+      <Button className="min-h-11" onClick={() => change(!visits)}>{visits ? 'Turn off and clear stock history' : 'Enable stock focus'}</Button>
+      {visits && (
+        <>
+          <dl className="divide-y divide-border rounded-xl bg-surface-muted px-4">
+            {frequent.length === 0 ? (
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+                <dt className="text-muted">Frequently viewed</dt>
+                <dd className="font-medium">Still learning ({visits.length} {visits.length === 1 ? 'visit' : 'visits'} recorded)</dd>
+              </div>
+            ) : frequent.map(({ symbol, count }) => (
+              <div key={symbol} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+                <dt className="text-muted">{symbol}</dt>
+                <dd className="font-medium">{count} of the last {visits.length} visits</dd>
+              </div>
+            ))}
+          </dl>
+          <Button className="min-h-11" onClick={() => change(true)}>Reset stock history</Button>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -157,7 +197,7 @@ function InputModeCard() {
       </p>
       <Choice id="input-mode-label" label="Start-up mode" value={app.inputMode} onChange={choose} columns="sm:grid-cols-2" options={INPUT_MODES} />
       <ul className="mt-3 max-w-prose list-disc space-y-1 pl-5 text-xs text-muted" data-testid="input-mode-notes">
-        <li>Ask opens with the Ask button, the A key or the point-up gesture. Browsers don&rsquo;t let a page listen all the time, so voice starts when Ask opens, never in the background.</li>
+        <li>Ask opens with the Ask button, the A key or the point-up gesture outside Portfolio. Browsers don&rsquo;t let a page listen all the time, so voice starts when Ask opens, never in the background.</li>
         <li>When the camera is on, the header always shows it, with a Stop button. Stopping it lasts until your next visit.</li>
       </ul>
     </Card>
