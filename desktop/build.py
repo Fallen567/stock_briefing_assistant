@@ -12,7 +12,7 @@ out = here / "dist" / datetime.now().strftime("PSX-%Y%m%d-%H%M%S")
 out.mkdir(parents=True)
 for filename in ("server.py", "Setup.cmd", "README.md"):
     shutil.copy2(here / filename, out)
-for file in [backend / "requirements.txt", *(backend / "app").rglob("*.py"), *(backend / "config").glob("*.yaml")]:
+for file in [backend / "requirements.txt", backend / "requirements-runtime.txt", *(backend / "app").rglob("*.py"), *(backend / "config").glob("*.yaml")]:
     dest = out / "backend" / file.relative_to(backend)
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(file, dest)

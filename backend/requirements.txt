@@ -1,16 +1,5 @@
-# Phase 1 (data layer)
+-r requirements-runtime.txt
+# Local tooling and legacy provider only. Railway uses the runtime list.
 psxdata>=1.2.0
-httpx>=0.28
-beautifulsoup4>=4.12
-lxml>=5.0
-pandas>=2.2
-numpy>=2.0
 pytest>=8.0
-
-# Phase 2 (API, storage, scheduler) -- installed when we scaffold the app
-fastapi>=0.115
 uvicorn[standard]>=0.30
-pydantic>=2.0
-pydantic-settings>=2.0
-apscheduler>=3.10,<4
-python-dotenv>=1.0

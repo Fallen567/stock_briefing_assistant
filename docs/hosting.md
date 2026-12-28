@@ -1,5 +1,30 @@
 # Device-first PSX Briefing
 
+## Vercel Hobby and Railway Free
+
+Deploy the same reviewed Git commit to both services. The frontend is a static Vite app. One Railway service runs FastAPI, the scheduler and SQLite. Keep personal portfolios in the browser. Never copy a development database or an environment file to either service.
+
+1. Connect the GitHub repository to each provider. Reserve a stable Vercel production hostname and create an empty Railway service with a generated HTTPS domain. Record both origins without trailing slashes. Check the account plans before deploying. Avoid paid upgrades and additional replicas.
+2. In Railway set the service root to `/backend` and the config path to `/backend/railway.toml`. Attach one persistent volume at `/data` before the first deployment. Use the included Dockerfile with no custom start command. Railway supplies `PORT` and `RAILWAY_VOLUME_MOUNT_PATH`. Never set the mount variable manually. The startup check rejects a missing volume, legacy portfolio mode and an invalid frontend origin.
+3. Set the Railway variables below, replacing the example with your stable Vercel origin. For an initial infrastructure check, leave the scheduler off. An empty database is expected at this point.
+
+```ini
+PUBLIC_PORTFOLIOS=true
+DATABASE_PATH=/data/app.db
+FRONTEND_ORIGIN=https://your-project.vercel.app
+RUN_SCHEDULER=false
+HISTORY_SOURCE=psx_file
+```
+
+4. Deploy the API. Check `/health` and confirm `/api/holdings` returns `public_portfolios: true` and an empty holdings list. The health check verifies startup and database access. Check quote freshness separately.
+5. Import the Vercel project with root `frontend`, preset Vite and Node 24. Keep the commands in `vercel.json`. Set production `VITE_API_URL=https://your-api.up.railway.app` using the actual Railway domain. Leave `VITE_PORTFOLIO_STORAGE` unset. Redeploy after changing a Vite variable. Preview URLs are separate origins. Keep preview deployments away from the production API.
+6. Check data publication permission before making market data public. Once cleared, set Railway `RUN_SCHEDULER=true` and redeploy. Only one scheduler should fetch data. Check `/health` for a positive quote count, successful jobs and current timestamps. Confirm saved history survives a restart. If the portal refuses traffic, leave the block in place and inspect the scheduler logs.
+7. Reload `/portfolio` directly on Vercel. Check a sample portfolio, CSV import and deletion in two browser profiles. Test the camera and Urdu playback on a supported device. Verify the browser sends API requests to Railway and that cross-origin requests from the production domain succeed.
+
+Railway Free can sleep between requests. Scheduled jobs pause during sleep and the startup job runs on wake. The first visit can show cached or missing prices while the scheduler catches up. Check memory, volume and monthly usage before the demo. A redeploy with a volume can interrupt service. Keep a volume backup before migrations. The hosted process caps uploads at 1 MiB and disables Uvicorn access logging. CORS controls browser access and provides no login or private preview protection.
+
+See [Railway Free](https://docs.railway.com/pricing/free-plan), [Railway monorepos](https://docs.railway.com/deployments/monorepo), [Railway volumes](https://docs.railway.com/volumes), [Vercel Hobby](https://vercel.com/docs/plans/hobby) and [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite).
+
 ## Storage and access
 
 The browser stores the current lots in IndexedDB, scoped to this browser profile and site address. No account, login or portfolio cookie is needed. A different browser, port or hostname starts empty. Anyone using the same profile can see the holdings. Use Holdings > Export CSV before changing devices or clearing site storage. The export excludes sample lots. Import adds rows, so avoid importing the same file twice. Delete my portfolio clears this browser's lots and visit history.

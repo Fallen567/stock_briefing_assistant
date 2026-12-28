@@ -1,0 +1,11 @@
+*
+!app/
+!app/**
+!config/
+!config/*.yaml
+!requirements-runtime.txt
+!railway_start.py
+**/__pycache__/
+**/*.pyc
+**/*.db*
+**/.env*
