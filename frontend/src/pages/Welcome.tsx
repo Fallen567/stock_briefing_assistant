@@ -31,10 +31,14 @@ import { useAppSettings } from '@/hooks/useAppSettings'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useResource } from '@/hooks/useResource'
 import { useTheme } from '@/hooks/useTheme'
-import { getMarket } from '@/lib/api'
+import { MarketFlight, MarketTable } from '@/components/MarketFlight'
+import { getHistory, getMarket } from '@/lib/api'
 import { introSeen, readStored, writeStored } from '@/lib/briefingSettings'
 import { formatDay } from '@/lib/format'
 import { markWelcomePassed } from '@/lib/profile'
+
+// Bound geometry and keep the same saved sessions in the readout and table.
+const loadTrack = async () => (await getHistory(['KSE100'],120)).series.KSE100?.slice(-36) ?? []
 
 function LiveStrip() {
   const market = useResource(getMarket)
@@ -126,6 +130,9 @@ export default function Welcome() {
     return () => mq.removeEventListener('change',sync)
   },[])
   const frozen = reduced || paused || !art
+  const {data:sessions} = useResource(loadTrack)
+  const track = art && sessions && sessions.length >= 2 ? sessions : null
+  const flight = !!track && !frozen
   const root = useRef<HTMLDivElement>(null)
   const dark = theme.pref === 'dark' || (theme.pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => { document.title = 'PSX Briefing | Your portfolio, explained' }, [])
@@ -146,8 +153,17 @@ export default function Welcome() {
       gsap.fromTo('.type-reel', {xPercent:-3}, {xPercent:-36,ease:'none',
         scrollTrigger:{trigger:'.reel-window',start:'top bottom',end:'bottom top',scrub:.55}})
       gsap.utils.toArray<HTMLElement>('.chapter').forEach((el,index) => {
-        gsap.from(el.querySelector('.chapter-body'), {y:24,opacity:0,duration:.45,ease:'power2.out',
-          scrollTrigger:{trigger:el,start:'top 97%',once:true}})
+        if (flight) {
+          const title = SplitText.create(el.querySelector('h3')!,{type:'words',aria:'none'})
+          const timeline = gsap.timeline({scrollTrigger:{trigger:el,start:'top 98%',end:'bottom 6%',scrub:.24}})
+          timeline.fromTo(el,{opacity:0},{opacity:1,duration:.22},0)
+            .from(title.words,{opacity:0,yPercent:75,rotationX:-50,stagger:.027,duration:.22},.04)
+            .from(el.querySelector('p'),{opacity:0,y:18,duration:.17},.17)
+            .to(el,{opacity:0,duration:.19},.81)
+        } else {
+          gsap.from(el.querySelector('.chapter-body'), {y:24,opacity:0,duration:.45,ease:'power2.out',
+            scrollTrigger:{trigger:el,start:'top 97%',once:true}})
+        }
         ScrollTrigger.create({trigger:el,start:'top 60%',end:'bottom 60%',onToggle:self=>{
           if (self.isActive) setChapter(index)
         }})
@@ -156,7 +172,7 @@ export default function Welcome() {
         scrollTrigger:{trigger:'.proof',start:'top bottom',end:'bottom 30%',scrub:.5}})
     },root)
     return () => context.revert()
-  },[frozen,small])
+  },[frozen,small,flight])
 
   function enter(action: 'add' | 'upload' | 'open') {
     intro.close()
@@ -215,19 +231,27 @@ export default function Welcome() {
         <div className="reel-window" aria-hidden>
           <div className="type-reel">{[0,1,2].map(i=><span key={i}>Listen. <em>Explore.</em> Understand. <AudioLines/></span>)}</div>
         </div>
+        {flight && <h2 className="flight-title front-width">One brief. <em>Six ways in.</em></h2>}
+        <div className="tour-run" data-flight={flight}>
+        {track && <MarketFlight series={track} still={frozen}/>}
         <div className="front-width tour-grid">
           <div className="tour-hold">
-            <h2>One brief. <em>Six ways in.</em></h2>
-            {art && !small && <div className="tour-object" aria-hidden><TourPrint key={chapter} index={chapter} still={frozen}/></div>}
+            {!flight && <h2>One brief. <em>Six ways in.</em></h2>}
+            {art && !small && !flight && <div className="tour-object" aria-hidden><TourPrint key={chapter} index={chapter} still={frozen}/></div>}
             {!frozen && <div className="tour-indicator edition" aria-hidden>0{chapter+1} &nbsp;/&nbsp; 06 <span/>{chapters[chapter].name}</div>}
           </div>
           <div>{chapters.map(({icon:Icon,title,text},i)=>
             <article key={title} className="chapter" data-active={!frozen && chapter===i}>
+              <div className="chapter-copy">
               <div className="chapter-flag"><Icon weight="duotone" aria-hidden/><span className="edition">0{i+1} / {chapters[i].name}</span></div>
-              {small && art && <TourPrint index={i} still={frozen}/>}
+              {small && art && !flight && <TourPrint index={i} still={frozen}/>}
               <div className="chapter-body"><h3>{title}</h3><p>{text}</p></div>
+              </div>
+              {flight && <TourPrint index={i} still={false}/>}
             </article>)}</div>
         </div>
+        </div>
+        {track && <MarketTable series={track}/>}
       </section>
       <section id="start" className="front-width setup-section">
         <SetupPreview frozen={frozen}/>

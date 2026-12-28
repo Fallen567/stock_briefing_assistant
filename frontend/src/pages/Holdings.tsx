@@ -3,6 +3,7 @@ import { ListPlus } from 'lucide-react'
 import { DownloadSimpleIcon as Download } from '@phosphor-icons/react/dist/ssr/DownloadSimple'
 import { FileArrowUpIcon as FileUp } from '@phosphor-icons/react/dist/ssr/FileArrowUp'
 import { PlusCircleIcon as Plus } from '@phosphor-icons/react/dist/ssr/PlusCircle'
+import { FolioBridge } from '@/components/FolioBridge'
 import './folio.css'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -206,6 +207,7 @@ export default function Holdings() {
         </Stagger>
       )}
 
+      {hasAny && <FolioBridge holdings/>}
       <LotDialog
         open={open?.kind === 'add' || open?.kind === 'edit'}
         onOpenChange={(v) => !v && close()}

@@ -8,6 +8,7 @@ import { PlayIcon as Play } from '@phosphor-icons/react/dist/ssr/Play'
 import { UploadSimpleIcon as Upload } from '@phosphor-icons/react/dist/ssr/UploadSimple'
 import { WalletIcon as Wallet } from '@phosphor-icons/react/dist/ssr/Wallet'
 import { ArrowUpRightIcon as Open } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
+import { FolioBridge } from '@/components/FolioBridge'
 import './folio.css'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -225,6 +226,7 @@ export default function Portfolio() {
           </StaggerItem>
         </Stagger>
       )}
+      {view==='overview' && positions.length>0 && <FolioBridge paused={paused}/>}
     </div>
   )
 }

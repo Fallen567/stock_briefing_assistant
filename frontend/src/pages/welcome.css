@@ -164,3 +164,72 @@
   .proof {margin-top:3.5rem; width:min(82%,19rem)}
   .last-call {margin-top:5rem; padding-top:3rem}
 }
+
+/* The index advances with the document scroll. The browser owns scrolling throughout. */
+.chapter-copy {display:contents}
+.flight-title {padding-block:1rem 4rem}
+.flight-title em {color:var(--ice)}
+.tour-run {isolation:isolate; position:relative}
+.flight {height:100svh; position:sticky; top:0; overflow:hidden; background:#100f1c; color:#f9f7ff}
+.flight-space {position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at var(--px) var(--py),#49328477,transparent 62%)}
+.flight-space:before,.flight-floor {
+  content:''; position:absolute; inset:0;
+  background-image:linear-gradient(#b9a4ff19 1px,transparent 1px),linear-gradient(90deg,#b9a4ff19 1px,transparent 1px);
+  background-size:5rem 4rem; background-position:var(--pan) var(--pitch);
+}
+.flight-floor {inset:40% -80% -50%; transform:perspective(550px) rotateX(62deg); mask-image:linear-gradient(transparent,#000 40%)}
+.ridge-track {position:absolute; inset:0; transform:translate3d(var(--pan),var(--pitch),0)}
+.ridge-track svg {width:340%; height:100%; max-width:none; overflow:visible}
+.flight-guide {position:absolute; left:var(--px); top:var(--py); height:27%; width:1px; background:linear-gradient(#fff,transparent)}
+.flight-orb {position:absolute; left:var(--px); top:var(--py); transform:translate(-50%,-50%); border-radius:50%; width:1.35rem; aspect-ratio:1; background:radial-gradient(circle at 36% 25%,white 8%,#d2bcff 27%,#6f3ae2 54%,#120c25 78%,#fff); box-shadow:0 0 0 1px #f4eaff,0 0 0 9px #ab84ff47,0 0 38px 12px #9261ff}
+.flight-space:after {content:''; position:absolute; inset:0; background:linear-gradient(#100f1c 1%,#100f1cb3 14%,transparent 30%,transparent 48%,#100f1cef 67%,#100f1c)}
+.flight-panel {position:absolute; inset:calc(5rem + 2.5svh) 0 auto; display:flex; justify-content:space-between; align-items:center; text-shadow:0 1px 6px #100f1c; pointer-events:auto; z-index:2}
+.flight-panel .edition {color:#d8ccff}
+.flight-panel strong {font:600 clamp(1.5rem,2.7vw,3rem) var(--display); letter-spacing:-.02em}
+.flight-panel label {display:grid; text-align:right; font:.85rem var(--folio-mono)}
+.flight-panel input {height:44px; width:clamp(7rem,16vw,16rem); accent-color:#cbbdff; cursor:ew-resize}
+.tour-run[data-flight=true] {display:grid}
+.tour-run[data-flight=true] :is(.flight,.tour-grid) {grid-area:1/1}
+.tour-run[data-flight=true] .tour-grid {display:block; pointer-events:none; position:relative; padding-block:6svh}
+.tour-run[data-flight=true] .tour-hold {top:calc(5rem + 2.5svh); height:0; overflow:visible; width:25%; margin:auto}
+.tour-run[data-flight=true] .tour-indicator {padding:1rem 0}
+.tour-run[data-flight=true] .chapter {
+  border:none; min-height:88svh; display:flex; flex-direction:row; align-items:center;
+  padding:37svh 0 0; gap:4vw; perspective:900px;
+}
+.tour-run[data-flight=true] .chapter-copy {display:block; flex:1; transform:translateY(var(--lift,0px)); pointer-events:auto}
+.tour-run[data-flight=true] .chapter-flag {justify-content:flex-start; gap:.8rem; margin-bottom:1rem}
+.tour-run[data-flight=true] .chapter h3 {font-size:clamp(2.3rem,min(5.3vw,8svh),5.9rem); letter-spacing:-.035em; line-height:1.01}
+.tour-run[data-flight=true] .chapter p {max-width:34rem; font-size:clamp(1rem,1.22vw,1.2rem); color:#dbd9e9}
+.tour-run[data-flight=true] .chapter .tour-print {width:32%; height:31svh; flex:none}
+.flight-data {padding:1.5rem 0; border-block:1px solid #464451}
+.flight-data summary {cursor:pointer; padding-block:.8rem; color:#dcd4ff}
+.flight-data p {margin:.6rem 0 1rem; color:#dbd9e9}
+.flight-data div {max-height:18rem; overflow:auto}
+.flight-data table {width:100%; text-align:left; font:.85rem var(--folio-mono)}
+.flight-data th,.flight-data td {padding:.75rem; border-bottom:1px solid #423f53}
+.flight-data tr :last-child {text-align:right}
+.tour-run[data-flight=false] .flight {position:relative; height:clamp(21rem,48svh,34rem); margin-bottom:3rem}
+.tour-run[data-flight=false] .flight-panel {top:1rem}
+.tour-run[data-flight=false] .flight-space {top:24%; width:88%; margin:auto; overflow:visible}
+.tour-run[data-flight=false] .ridge-track svg {width:100%}
+.tour-run[data-flight=false] .flight-space:after {background:linear-gradient(transparent 42%,#100f1c)}
+@media(max-width:760px){
+ .flight-panel {top:calc(4.25rem + 1.5svh)}
+ .flight-panel label {font-size:.72rem}
+ .flight-panel .edition {font-size:.64rem}
+ .flight-title {padding-bottom:2rem}
+ .flight-title em {display:block}
+ .tour-run[data-flight=true] .chapter {position:relative; padding-top:34svh}
+ .tour-run[data-flight=true] .chapter .tour-print {position:absolute; right:0; top:43svh; height:11svh; width:24%}
+ .tour-run[data-flight=true] .chapter-flag {margin-bottom:2rem}
+ .tour-run[data-flight=true] .chapter h3 {font-size:clamp(2rem,9.4vw,3.5rem)}
+ .tour-run[data-flight=true] .chapter p {font-size:.95rem}
+}
+@media(max-height:640px) {
+ .tour-run[data-flight=true] .chapter {padding-top:38svh}
+ .tour-run[data-flight=true] .chapter h3 {font-size:1.9rem}
+ .tour-run[data-flight=true] .chapter .tour-print {display:none}
+ .tour-run[data-flight=true] .chapter-flag {margin-bottom:.6rem}
+ .flight-panel {top:5rem}
+}

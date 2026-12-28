@@ -85,3 +85,26 @@ main:has(.folio) + [role=region] .dock-actions button:hover svg {scale:1.08}
   }
 }
 @keyframes folio-title {from{transform:translateY(6px); opacity:.4}}
+
+.folio-bridge {
+  position:relative; isolation:isolate; display:flex; align-items:center; justify-content:space-between;
+  margin-top:1.5rem; overflow:hidden; border-radius:1.4rem; background:#11101d; color:#faf9ff;
+  background-image:radial-gradient(ellipse at 78% 50%,#4b3990,transparent 47%);
+}
+.folio-bridge:before {
+  content:''; position:absolute; inset:0; z-index:-1; opacity:.26; mask-image:linear-gradient(90deg,transparent 25%,black);
+  background:radial-gradient(#cbc8ff 1px,transparent 1px) 0 0 / 17px 17px;
+}
+.bridge-copy {padding:clamp(1.5rem,5cqw,3.25rem); flex:1}
+.bridge-copy .folio-label {color:#cdc3ff}
+.bridge-copy h2 {font:590 clamp(2.25rem,5.6cqw,3.9rem)/1 var(--display); max-width:11ch; margin:.8rem 0 1.6rem; letter-spacing:-.033em; text-wrap:balance}
+.bridge-copy a {border:none; background:#ded6ff; color:#1d1532; font:640 1rem var(--display); border-radius:.95rem}
+.bridge-copy a:hover {background:white}
+.bridge-art {display:grid; place-items:center; width:46%; height:clamp(15rem,35cqw,23rem); margin-right:2%}
+.bridge-art canvas {display:block; min-width:0; min-height:0}
+@container (width < 38rem) {
+ .folio-bridge {flex-direction:column-reverse; text-align:center; background-image:radial-gradient(ellipse at 50% 28%,#4b3990,transparent 51%)}
+ .bridge-art {width:92%; height:14rem; margin:1rem 0 0}
+ .bridge-copy {padding:1rem 1.4rem 2rem}
+ .bridge-copy h2 {max-width:14ch; margin-inline:auto}
+}

@@ -30,3 +30,20 @@ test('the production welcome page offers direct CSV import', async ({page}) => {
   await page.getByTestId('welcome-enter-bottom').click()
   await expect(page.getByRole('dialog',{name:'Import from CSV'})).toBeVisible()
 })
+
+for (const width of [1440,390]) test(`index scroll follows saved sessions at ${width}px`,async ({page})=>{
+  await page.setViewportSize({width,height:width===390 ? 844 : 900})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto('/welcome')
+  const track=page.getByRole('slider',{name:'Saved KSE-100 session'})
+  await expect(track).toBeVisible()
+  let last=-1
+  for(const i of [0,2,4,5]){
+    await page.locator('.chapter').nth(i).evaluate(el=>el.scrollIntoView({block:'center'}))
+    await page.waitForTimeout(800)
+    const index=Number(await track.inputValue())
+    expect(index).toBeGreaterThan(last)
+    last=index
+    await page.screenshot({path:`e2e/screenshots/device/path-${width}-${i}.png`})
+  }
+})
