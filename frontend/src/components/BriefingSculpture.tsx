@@ -42,7 +42,7 @@ void main(){
   gl_FragColor = vec4(color + (grain-.5)*.026,1.);
 }`
 
-export function BriefingSculpture({ tour = false, frozen }: {tour?: boolean; frozen: boolean}) {
+export function BriefingSculpture({ frozen }: {frozen: boolean}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [fallback,setFallback] = useState(false)
   const clock = useRef({ elapsed: 0, progress: 0, x: 0, y: 0 })
@@ -76,9 +76,9 @@ export function BriefingSculpture({ tour = false, frozen }: {tour?: boolean; fro
     const render = () => {
       const t = c.elapsed / 1000
       const p = c.progress
-      const turn = tour ? p * Math.PI * 1.8 : p * 1.4
+      const turn = p * 1.4
       group.rotation.set(.16+.12*Math.cos(t*.43)+c.y*.24, -.52+.16*Math.sin(t*.33)+turn+c.x*.38, .39+.045*Math.sin(t*.5)+turn*.32)
-      const spread = tour ? .18 + .042*Math.sin(p*Math.PI*3) : .177
+      const spread = .177
       fins.forEach((fin,i) => {
         const v = (i - 10)/10
         const envelope = Math.sqrt(1.03 - v*v)
@@ -89,7 +89,7 @@ export function BriefingSculpture({ tour = false, frozen }: {tour?: boolean; fro
         fin.scale.z = .28+.76*envelope
         fin.material.uniforms.phase.value = v*2.5+t*.5
       })
-      const distance = tour ? 9.3 - 3.6*Math.sin(p*Math.PI)**2 : 9.4 - 4.9*p*p
+      const distance = 9.4 - 4.9*p*p
       camera.position.z = distance / Math.min(1,camera.aspect)
       renderer.render(scene,camera)
     }
@@ -122,7 +122,7 @@ export function BriefingSculpture({ tour = false, frozen }: {tour?: boolean; fro
     size.observe(el)
     resize()
     const tween = frozen ? null : gsap.fromTo(c, {progress:0}, {progress:1,ease:'none',
-      scrollTrigger:{trigger:el.closest('section'), start:tour ? 'top 55%' : 'top top', end:tour ? 'bottom 60%' : 'bottom top', scrub:.45}})
+      scrollTrigger:{trigger:el.closest('section'), start:'top top', end:'bottom top', scrub:.45}})
     if (!frozen) window.addEventListener('pointermove',move)
     document.addEventListener('visibilitychange',play)
     return () => {
@@ -137,7 +137,7 @@ export function BriefingSculpture({ tour = false, frozen }: {tour?: boolean; fro
       geometry.dispose()
       renderer.dispose()
     }
-  }, [fallback,frozen,tour])
-  if (fallback) return <div data-testid={tour ? undefined : 'welcome-art'} className="absolute inset-0"><SignalField compact paused={frozen}/></div>
-  return <canvas className="absolute inset-0 size-full" aria-hidden ref={canvas} data-testid={tour ? 'tour-art' : 'welcome-art'} />
+  }, [fallback,frozen])
+  if (fallback) return <SignalField paused={frozen}/>
+  return <canvas className="absolute inset-0 size-full" aria-hidden ref={canvas} data-testid="welcome-art" />
 }

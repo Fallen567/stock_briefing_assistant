@@ -56,12 +56,25 @@ for (const width of [1440,390]) for (const colorScheme of ['light','dark'] as co
     await shot('map')
     await shot('details',true)
     expectClean(await audit(page,'portfolio'))
-    await page.goto('/holdings')
+    for (const [label,heading,name] of [
+      ['Relationships','Which stocks move together','relationships'],
+      ['Notices calendar','Notices from PSX','notices'],
+      ['Your year','Your year','year'],
+    ]) {
+      await page.getByTestId('portfolio-views').getByRole('link',{name:label}).click()
+      await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible()
+      await page.evaluate(() => scrollTo(0,0))
+      await shot(name,true)
+    }
+    await page.getByRole('link',{name:'Manage holdings'}).click()
     await page.getByText('Delete my portfolio').click()
     await shot('clear')
     await page.getByText('Delete permanently').click()
     await expect(page.getByText('No holdings yet')).toBeVisible()
     await shot('empty')
+    await page.goto('/portfolio')
+    await expect(page.getByText('Nothing to draw yet')).toBeVisible()
+    await shot('unfunded')
     await page.goto('/')
     await expect(page.getByTestId('greeting')).toBeVisible()
     expect(errors).toEqual([])
@@ -101,11 +114,16 @@ test('scrolling advances the tour and the closing action opens CSV import', asyn
   await page.setViewportSize({width:1440,height:900})
   await page.emulateMedia({reducedMotion:'no-preference'})
   await page.goto('/welcome')
+  await page.getByTestId('welcome-enter').hover()
+  await page.waitForTimeout(750)
+  await page.screenshot({path:'e2e/screenshots/device/hover.png'})
   await page.getByRole('link',{name:'Features',exact:true}).click()
+  await expect(page.locator('#features canvas')).toHaveCount(0)
   await page.locator('.chapter').nth(2).evaluate(el => el.scrollIntoView({block:'center'}))
   await expect(page.locator('.tour-indicator')).toContainText('Explore')
   await page.waitForTimeout(900)
   await page.screenshot({path:'e2e/screenshots/device/scroll-tour.png'})
+  await expect(page.locator('.tour-print .print-sheet')).toHaveCount(4)
   await page.getByRole('link',{name:'How it works'}).click()
   await page.getByRole('button',{name:'Play your briefing'}).click()
   await expect(page.locator('.proof-title')).toHaveText('Daily briefing')

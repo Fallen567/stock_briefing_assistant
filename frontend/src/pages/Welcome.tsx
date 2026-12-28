@@ -1,6 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Check, FileSpreadsheet, Hand, Headphones, Layers, LockKeyhole, MessageCircle, Moon, Pause, Play, Plus, ScanLine, Sun, Upload } from 'lucide-react'
+import { Check, FileSpreadsheet } from 'lucide-react'
+import { ArrowDownIcon as ArrowDown } from '@phosphor-icons/react/dist/ssr/ArrowDown'
+import { ArrowRightIcon as ArrowRight } from '@phosphor-icons/react/dist/ssr/ArrowRight'
+import { ArrowUpRightIcon as ArrowUpRight } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
+import { WaveformIcon as AudioLines } from '@phosphor-icons/react/dist/ssr/Waveform'
+import { HandWavingIcon as Hand } from '@phosphor-icons/react/dist/ssr/HandWaving'
+import { HeadphonesIcon as Headphones } from '@phosphor-icons/react/dist/ssr/Headphones'
+import { StackIcon as Layers } from '@phosphor-icons/react/dist/ssr/Stack'
+import { LockKeyIcon as LockKeyhole } from '@phosphor-icons/react/dist/ssr/LockKey'
+import { ChatCircleDotsIcon as MessageCircle } from '@phosphor-icons/react/dist/ssr/ChatCircleDots'
+import { MoonStarsIcon as Moon } from '@phosphor-icons/react/dist/ssr/MoonStars'
+import { PauseIcon as Pause } from '@phosphor-icons/react/dist/ssr/Pause'
+import { PlayIcon as Play } from '@phosphor-icons/react/dist/ssr/Play'
+import { PlusCircleIcon as Plus } from '@phosphor-icons/react/dist/ssr/PlusCircle'
+import { IntersectIcon as ScanLine } from '@phosphor-icons/react/dist/ssr/Intersect'
+import { SunIcon as Sun } from '@phosphor-icons/react/dist/ssr/Sun'
+import { UploadSimpleIcon as Upload } from '@phosphor-icons/react/dist/ssr/UploadSimple'
+import { SplitText } from 'gsap/SplitText'
+import { TourPrint } from '@/components/TourPrint'
 import { motion, AnimatePresence } from 'motion/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -38,7 +56,7 @@ function LiveStrip() {
   )
 }
 
-gsap.registerPlugin(ScrollTrigger)
+gsap.registerPlugin(ScrollTrigger, SplitText)
 
 const chapters = [
   {icon:Headphones, name:'Listen', title:'Hear the day in a minute.', text:'Play your market and portfolio briefing. Follow the transcript, skip a section or replay what matters.'},
@@ -100,6 +118,13 @@ export default function Welcome() {
   const returning = introSeen()
   const [paused,setPaused] = useState(() => readStored('welcome.art') === 'off')
   const [chapter,setChapter] = useState(0)
+  const [small,setSmall] = useState(() => matchMedia('(max-width:760px)').matches)
+  useEffect(() => {
+    const mq = matchMedia('(max-width:760px)')
+    const sync = () => setSmall(mq.matches)
+    mq.addEventListener('change',sync)
+    return () => mq.removeEventListener('change',sync)
+  },[])
   const frozen = reduced || paused || !art
   const root = useRef<HTMLDivElement>(null)
   const dark = theme.pref === 'dark' || (theme.pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
@@ -107,7 +132,13 @@ export default function Welcome() {
   useLayoutEffect(() => {
     if (frozen) return
     const context = gsap.context(() => {
-      gsap.from('.cover-word', {yPercent:105, rotate:3, opacity:0, stagger:.055, duration:.48, ease:'power3.out'})
+      const lines = SplitText.create('.cover-word', {type:'words',aria:'none'})
+      gsap.from(lines.words, {yPercent:110, rotate:4, opacity:0, stagger:.085, duration:.62, ease:'power4.out'})
+      gsap.utils.toArray<HTMLElement>('.setup-grid h2,.last-call h2').forEach(el => {
+        const split = SplitText.create(el,{type:'words',aria:'none'})
+        gsap.from(split.words,{yPercent:65,opacity:0,stagger:.08,duration:.4,ease:'power3.out',
+          scrollTrigger:{trigger:el,start:'top 94%',once:true}})
+      })
       gsap.from('.cover-intro,.cover-actions', {y:14,opacity:0,duration:.4,delay:.2,stagger:.06})
       gsap.to('.cover-object', {scale:1.28,yPercent:14,ease:'none',scrollTrigger:{
         trigger:'.cover',start:'top top',end:'bottom top',scrub:.4,
@@ -125,24 +156,24 @@ export default function Welcome() {
         scrollTrigger:{trigger:'.proof',start:'top bottom',end:'bottom 30%',scrub:.5}})
     },root)
     return () => context.revert()
-  },[frozen])
+  },[frozen,small])
 
   function enter(action: 'add' | 'upload' | 'open') {
     intro.close()
     markWelcomePassed()
     void navigate(action === 'open' ? destination : '/holdings', {state:{[action]:true}})
   }
-  const primary = (bottom=false) => <button className="go-brief" onClick={() => enter(returning ? 'open':'upload')}
+  const primary = (bottom=false) => <motion.button whileTap={frozen ? undefined : {scale:.96}} className="go-brief" onClick={() => enter(returning ? 'open':'upload')}
     data-testid={bottom ? 'welcome-enter-bottom':'welcome-enter'}>
     <span>{returning ? 'Open my portfolio' : 'Import portfolio CSV'}</span>
     <span className="go-icon" aria-hidden>{returning ? <ArrowUpRight/> : <Upload/>}</span>
-  </button>
+  </motion.button>
 
   return <div className="front" data-still={frozen} ref={root}>
     <a href="#welcome-main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-4">Skip to main content</a>
     <header className="front-nav">
       <div className="front-width">
-        <span className="mast"><AudioLines aria-hidden/>PSX Briefing</span>
+        <span className="mast"><AudioLines weight="bold" aria-hidden/>PSX Briefing</span>
         <nav className="front-sections" aria-label="On this page">
           <a href="#features">Features</a><a href="#start">How it works</a>
         </nav>
@@ -150,8 +181,8 @@ export default function Welcome() {
           {art && !reduced && <button data-testid="welcome-art-pause" aria-label={paused?'Play art':'Pause art'} onClick={()=>{
             writeStored('welcome.art',paused?'on':'off')
             setPaused(!paused)
-          }}>{paused ? <Play size={15} aria-hidden/> : <Pause size={15} aria-hidden/>}{paused?'Play':'Pause'}</button>}
-          <button aria-label={dark?'Use light theme':'Use dark theme'} onClick={()=>theme.set(dark?'light':'dark')}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
+          }}>{paused ? <Play weight="fill" size={17} aria-hidden/> : <Pause weight="fill" size={17} aria-hidden/>}{paused?'Play':'Pause'}</button>}
+          <button aria-label={dark?'Use light theme':'Use dark theme'} onClick={()=>theme.set(dark?'light':'dark')}>{dark?<Sun weight="duotone" size={21}/>:<Moon weight="duotone" size={21}/>}</button>
           <button className="front-open" onClick={()=>enter('open')} data-testid="welcome-enter-top">{destination==='/'?'Dashboard':'Continue'} <ArrowUpRight size={16} aria-hidden/></button>
         </div>
       </div>
@@ -168,7 +199,7 @@ export default function Welcome() {
             <p className="cover-intro">A one-minute briefing on your shares, the KSE‑100 and what moved your money. Read it or press play.</p>
             <div className="cover-actions">
               {primary()}
-              <button className="side-action" onClick={()=>enter(returning?'upload':'add')}>{returning?<Upload size={17} aria-hidden/>:<Plus size={18} aria-hidden/>}{returning?'Import CSV':'Enter manually'}</button>
+              <button className="side-action" onClick={()=>enter(returning?'upload':'add')}>{returning?<Upload size={17} aria-hidden/>:<Plus weight="duotone" size={21} aria-hidden/>}{returning?'Import CSV':'Enter manually'}</button>
             </div>
             <p className="cover-note">Information only, not investment advice.</p>
           </div>
@@ -187,12 +218,13 @@ export default function Welcome() {
         <div className="front-width tour-grid">
           <div className="tour-hold">
             <h2>One brief. <em>Six ways in.</em></h2>
-            {art && <div className="tour-object" aria-hidden><BriefingSculpture frozen={frozen} tour/></div>}
+            {art && !small && <div className="tour-object" aria-hidden><TourPrint key={chapter} index={chapter} still={frozen}/></div>}
             {!frozen && <div className="tour-indicator edition" aria-hidden>0{chapter+1} &nbsp;/&nbsp; 06 <span/>{chapters[chapter].name}</div>}
           </div>
           <div>{chapters.map(({icon:Icon,title,text},i)=>
             <article key={title} className="chapter" data-active={!frozen && chapter===i}>
-              <div className="chapter-flag"><Icon aria-hidden/><span className="edition">0{i+1}</span></div>
+              <div className="chapter-flag"><Icon weight="duotone" aria-hidden/><span className="edition">0{i+1} / {chapters[i].name}</span></div>
+              {small && art && <TourPrint index={i} still={frozen}/>}
               <div className="chapter-body"><h3>{title}</h3><p>{text}</p></div>
             </article>)}</div>
         </div>

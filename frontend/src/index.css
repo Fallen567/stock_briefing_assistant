@@ -1,5 +1,12 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+
+:root {
+  --display: "Bricolage Grotesque Variable", "Inter Variable", sans-serif;
+  --folio-mono: "IBM Plex Mono", monospace;
+}
 
 /* Dark mode is a class on <html> (set by useTheme + the inline script in index.html). */
 @custom-variant dark (&:is(.dark *));
@@ -274,5 +281,3 @@ html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-chi
     radial-gradient(35% 35% at 85% 30%, rgb(219 39 119 / 0.18), transparent 70%),
     radial-gradient(50% 45% at 45% 95%, rgb(30 58 138 / 0.2), transparent 70%);
 }
-
-.signal-serif { font-family: Georgia,'Times New Roman',serif; font-weight: 400; font-style: italic; letter-spacing: -.041em; }

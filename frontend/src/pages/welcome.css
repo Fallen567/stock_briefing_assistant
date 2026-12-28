@@ -10,20 +10,20 @@
 }
 .dark .front { --paper:#101018; --ink:#f6f5fd; --brand:#b3a1ff; }
 .front-width { width:min(88%, 83rem); margin-inline:auto; }
-.front em { font:italic 400 1.08em/1 Georgia,'Times New Roman',serif; letter-spacing:-.062em }
+.front em { font-style:normal; color:var(--brand); font-weight:740 }
 .front a,.front button { display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:.5rem; font-size:.875rem; font-weight:550; cursor:pointer }
 .front a:hover,.front button:hover { color:var(--brand) }
-.front .edition { display:flex; align-items:center; gap:.85rem; font:500 .72rem/1.5 ui-monospace,Consolas,monospace; letter-spacing:.14em; text-transform:uppercase }
+.front .edition { display:flex; align-items:center; gap:.85rem; font:500 .72rem/1.5 var(--folio-mono); letter-spacing:.09em; text-transform:uppercase }
 .front-nav { position:sticky; top:0; z-index:15; background:var(--paper); border-bottom:1px solid var(--rule) }
 .front-nav>div,.front-tools,.mast,.front-sections,.cover-actions,.last-call,.market-line>div,.chapter-flag,.proof-heading,.proof-row,.proof-track { display:flex; align-items:center }
 .front-nav>div,.last-call,.market-line>div,.chapter-flag,.proof-row { justify-content:space-between }
 .front-nav>div { min-height:5rem; gap:1rem; flex-wrap:wrap }
-.mast { gap:.6rem; font-weight:680; font-size:1.35rem; letter-spacing:-.055em }
+.mast { gap:.6rem; font-weight:680; font-size:1.35rem; letter-spacing:-.021em }
 .mast svg { color:var(--brand); width:1.75rem; height:1.75rem; stroke-width:2.8 }
 .front-sections { gap:2rem }
 .front-tools { gap:.5rem }
 .front-tools button { min-width:44px }
-.front-tools .front-open { margin-left:.4rem; padding-left:1.25rem; border-left:1px solid var(--rule) }
+.front-tools .front-open { margin-left:.4rem; border:1px solid var(--rule); background:transparent; padding:0 1rem }
 .front-open svg,.side-action svg { transition:transform .25s }
 .front-open:hover svg { transform:translate(3px,-3px) }
 .side-action:hover svg { transform:rotate(-12deg) scale(1.2) }
@@ -34,16 +34,15 @@
 .cover-copy:only-child :is(.edition,.cover-actions) { justify-content:center }
 .cover-copy:only-child .cover-intro { margin-inline:auto }
 .radio-mark { width:.5rem; height:.5rem; background:var(--brand); border-radius:50%; box-shadow:0 0 0 5px color-mix(in srgb,var(--brand) 13%,transparent); margin-inline:.3rem }
-.cover h1 { font-size:clamp(3rem,6.95vw,6.7rem); line-height:1.04; font-weight:570; letter-spacing:-.078em; margin:2.15rem 0 1.8rem }
+.cover h1 { font-size:clamp(3rem,6.55vw,6.4rem); line-height:1; font-weight:560; letter-spacing:-.032em; margin:1.8rem 0 1.65rem }
 .cover h1>span { display:block; overflow:clip; padding-bottom:.12em; margin-bottom:-.12em }
 .cover-word { display:inline-block; padding-right:.08em }
-.cover h1 em { font-size:1.22em; padding-inline:.015em .12em }
+.cover h1 em { font-size:1.29em; line-height:.98; letter-spacing:-.038em; padding-right:.1em }
 .cover-intro { max-width:26rem; text-wrap:pretty; font-size:clamp(1rem,1.3vw,1.2rem); line-height:1.58; letter-spacing:-.018em; color:var(--muted) }
-.cover-actions { margin-top:2.1rem; gap:1.75rem; flex-wrap:wrap }
-.front .go-brief { background:var(--ink); color:var(--paper); border-radius:3rem; padding:.45rem .45rem .45rem 1.5rem; gap:1.4rem; font-weight:600; font-size:1rem; letter-spacing:-.02em; transition:transform .25s,box-shadow .25s }
-.front .go-brief:hover { color:var(--paper); transform:translateY(-3px); box-shadow:0 10px 25px -12px var(--ink) }
-.front .go-brief:active { transform:scale(.97) }
-.go-icon { display:grid; place-items:center; border-radius:50%; background:#c6baff; color:#14121c; width:2.75rem; height:2.75rem; overflow:hidden }
+.cover-actions { margin-top:2.1rem; gap:.75rem; flex-wrap:wrap }
+.front .go-brief { position:relative; isolation:isolate; overflow:hidden; background:var(--ink); color:var(--paper); border-radius:1.2rem; padding:.55rem .55rem .55rem 1.35rem; gap:1.5rem; font:650 1.1rem var(--display); letter-spacing:-.01em; box-shadow:inset 0 0 0 1px var(--rule),0 5px 10px -7px var(--ink) }
+
+.go-icon { display:grid; place-items:center; border-radius:.78rem; background:#c6baff; color:#14121c; width:2.75rem; height:2.75rem; overflow:hidden }
 .go-brief:hover .go-icon svg,.go-brief:focus-visible .go-icon svg { animation:arrow-rise .38s both }
 @keyframes arrow-rise { 45% {transform:translateY(-160%)} 46% {transform:translateY(160%)} }
 .cover-note { margin-top:1rem; font-size:.75rem; color:var(--muted) }
@@ -56,41 +55,41 @@
 .market-line .edition { gap:.5rem }
 .tour { --ice:#c4baff; background:#111119; color:#faf9ff; padding:5rem 0 8rem; scroll-margin-top:4rem }
 .reel-window { overflow:hidden; padding-block:1rem 4rem }
-.type-reel { width:max-content; display:flex; font-size:clamp(4rem,9vw,10rem); font-weight:500; letter-spacing:-.075em; line-height:1.12 }
+.type-reel { width:max-content; display:flex; font-size:clamp(4rem,9vw,10rem); font-weight:500; letter-spacing:-.03em; line-height:1.12 }
 .type-reel span { white-space:nowrap; padding-right:.3em }
 .type-reel svg { display:inline; width:.72em; height:.72em; margin-inline:.25em; color:var(--ice); vertical-align:baseline }
 .type-reel em { color:var(--ice) }
-.front[data-still=true] .type-reel { margin:auto; font-size:min(6.75vw,9rem) }
+.front[data-still=true] .type-reel { margin:auto; font-size:min(6.3vw,9rem) }
 .front[data-still=true] .type-reel span:not(:first-child) { display:none }
 .tour-grid,.setup-grid { display:grid; grid-template-columns:1fr 1fr; align-items:start; gap:9% }
 .tour-hold { position:sticky; top:calc(5rem + 6vh); align-self:start; overflow:hidden }
-.front h2 { font-size:clamp(2.4rem,4.35vw,4.7rem); letter-spacing:-.07em; line-height:1.1; font-weight:550 }
+.front h2 { font-size:clamp(2.75rem,4.55vw,4.8rem); letter-spacing:-.027em; line-height:1; font-weight:520 }
 .tour-hold h2 em { display:block; color:var(--ice) }
-.tour-object { height:clamp(12rem,47svh,33rem); position:relative; background:radial-gradient(ellipse,#3b346766,transparent 70%) }
+.tour-object { height:clamp(12rem,43svh,30rem); margin:1rem 0; display:grid; place-items:center; background:radial-gradient(ellipse,#3b346766,transparent 70%) }
 .tour-indicator { color:var(--ice); padding:1.25rem 0 }
 .tour-indicator span { height:1px; flex:1; background:#484456 }
 .chapter { border-top:1px solid #454451; padding:2rem 0 3rem; min-height:35svh; display:flex; flex-direction:column; justify-content:space-between; gap:2rem }
 .chapter-flag { color:var(--ice) }
-.chapter-flag svg { width:1.9rem; height:1.9rem; stroke-width:1.45 }
+.chapter-flag svg { width:2.4rem; height:2.4rem }
 .chapter[data-active=true] { border-color:var(--ice) }
-.chapter h3 { font-size:clamp(1.85rem,3vw,3rem); letter-spacing:-.055em; line-height:1.11; font-weight:500; text-wrap:balance }
+.chapter h3 { font-size:clamp(1.85rem,3vw,3rem); letter-spacing:-.021em; line-height:1.11; font-weight:500; text-wrap:balance }
 .chapter p { margin-top:1rem; color:#bdbcc9; line-height:1.65; max-width:26rem; text-wrap:pretty }
 .setup-section { padding-block:8rem 2.5rem; scroll-margin-top:4rem }
 .setup-section .edition { color:var(--brand) }
 .setup-grid { align-items:center }
 .setup-grid h2 { margin:1rem 0 2rem }
 .setup-grid li { border-top:1px solid var(--rule) }
-.setup-grid button { width:100%; justify-content:flex-start; gap:1.5rem; padding-block:1.25rem; text-align:left; font-weight:540; letter-spacing:-.04em; font-size:clamp(1.15rem,2vw,1.8rem) }
+.setup-grid button { width:100%; justify-content:flex-start; gap:1.5rem; padding-block:1.25rem; text-align:left; font-weight:540; letter-spacing:-.013em; font-size:clamp(1.15rem,2vw,1.8rem) }
 .setup-grid button svg { margin-left:auto; transition:transform .2s }
 .setup-grid button[aria-expanded=true] svg { transform:rotate(90deg); color:var(--brand) }
 .setup-grid li p { padding:0 .5rem 1.5rem 2.65rem; color:var(--muted); max-width:26rem }
 .proof { position:relative; min-height:21rem; width:min(75%,22rem); margin:auto; aspect-ratio:.84; color:#171721 }
 .proof-paper,.proof-back { position:absolute; inset:0; background:#fff; border:1px solid #e5e3ec; border-radius:1rem; padding:10%; box-shadow:0 1rem 3rem #19163322 }
 .proof-back { transform:rotate(9deg); background:#c2b4ff; border:none }
-.proof-heading { font-weight:650; font-size:.85rem; letter-spacing:-.04em; gap:.3rem }
+.proof-heading { font-weight:650; font-size:.85rem; letter-spacing:-.013em; gap:.3rem }
 .proof-heading svg,.proof-row svg { color:#6240cf }
 .proof-heading span { font: .66rem monospace; margin-left:auto }
-.proof-title { margin:16% 0 9%; font:italic 2rem Georgia,serif; letter-spacing:-.06em }
+.proof-title { margin:16% 0 9%; font:650 1.8rem var(--display); letter-spacing:-.02em }
 .proof-row,.proof-track { border-top:1px solid #dedde3; font-size:.85rem; padding:5% 0; gap:1rem }
 .proof-row span { width:30%; height:6px; border-radius:5px; background:#eae9f0 }
 .proof-stamp { display:grid; place-items:center; position:absolute; right:9%; top:23%; width:2.5rem; height:2.5rem; background:#edeaff; color:#6240cf; border-radius:50% }
@@ -99,6 +98,30 @@
 @keyframes proof-wave { to { transform:scaleY(.36) } }
 .last-call { margin-top:8rem; padding-top:4rem; border-top:1px solid var(--rule); gap:2rem; flex-wrap:wrap }
 .front[data-still=true] * { animation:none!important; transition:none!important }
+.front :is(h1,h2,h3,.mast,.type-reel,.setup-grid button) {font-family:var(--display)}
+.front .type-reel em {color:var(--ice)}
+.front-tools button {background:color-mix(in srgb,var(--ink) 4%,transparent); border-radius:.8rem; padding-inline:.75rem; transition:background .2s}
+.front-tools button:hover,.front .side-action:hover {background:color-mix(in srgb,var(--brand) 10%,transparent)}
+.front-tools svg,.front .side-action svg {transition:transform .25s}
+.front-tools button:not(.front-open):hover svg {transform:scale(1.15)}
+.front .side-action {border-radius:.85rem; padding:0 .8rem; min-height:3.25rem; border:1px solid var(--rule)}
+.front .go-brief:before {content:''; position:absolute; inset:0; background:#c6baff; z-index:-1; clip-path:circle(0 at calc(100% - 1.92rem) 50%); transition:clip-path .46s cubic-bezier(.2,.8,.3,1)}
+.front .go-brief:is(:hover,:focus-visible):before {clip-path:circle(150% at calc(100% - 1.92rem) 50%)}
+.front .go-brief:is(:hover,:focus-visible) {color:#14121c; transition:color .2s .05s}
+.go-icon svg {width:1.4rem; height:1.4rem}
+.go-icon {transition:background .23s,color .23s}
+.go-brief:is(:hover,:focus-visible) .go-icon {background:#14121c; color:#fff}
+.tour-print {height:100%; width:100%; color:var(--ice); font-family:var(--display)}
+.print-bar {transform-origin:center; animation:print-sound 1.3s ease-in-out infinite alternate}
+.print-dot {animation:print-chat 1.3s ease-in-out infinite}
+.print-sheet {animation:print-lift 3s ease-in-out infinite alternate}
+.print-beam {animation:print-beam 2.5s linear infinite}
+.print-cursor {animation:print-lift 1.4s ease-in-out infinite alternate}
+@keyframes print-sound {to{transform:scaleY(.24)}}
+@keyframes print-chat {50%{transform:translateY(-10px)}}
+@keyframes print-lift {to{transform:translateY(-12px)}}
+@keyframes print-beam {to{stroke-dashoffset:-145}}
+.front[data-still=true] .go-brief:before {transition:none}
 @media(max-width:950px){
   .front-sections { display:none }
   .cover-actions { gap:1rem }
@@ -112,17 +135,19 @@
   .mast { font-size:1.08rem; gap:.35rem }
   .mast svg { width:1.45rem }
   .front-tools { gap:0 }
-  .front-tools .front-open {margin:0; padding:0; border:0; font-size:.78rem}
+  .front-nav .front-tools button {padding:0 .35rem; border:0; background:none}
+  .front .front-tools .front-open {margin:0; padding:0 .35rem; font-size:.78rem; border:0}
   .front-open svg {display:none}
   .front-tools [data-testid=welcome-art-pause] {font-size:0; gap:0}
   .cover-layout { display:block; text-align:center; padding:2.4rem 0 1.7rem; min-height:0 }
   .cover-copy {width:100%}
   .cover-copy .edition,.cover-actions {justify-content:center}
-  .cover h1 {font-size:clamp(2rem,13vw,4.4rem); margin:1.3rem 0 1rem}
+  .cover h1 {font-size:clamp(2rem,11.95vw,4.4rem); margin:1.3rem 0 1rem}
   .cover-intro {margin:auto; max-width:23rem; font-size:.95rem}
   .cover-plate {position:relative; width:100%; right:auto; height:clamp(13rem,32svh,20rem); margin:.25rem auto -1rem}
-  .cover-actions { margin-top:1.45rem; gap:.35rem 1rem }
+  .cover-actions { margin-top:1.45rem; gap:.45rem }
   .cover-note { margin-top:.6rem }
+  .front .side-action {border:0; min-height:44px}
   .market-line>div {justify-content:center; padding-block:1rem}
   .market-line .edition {display:none}
   .tour {padding:2rem 0}
@@ -131,10 +156,10 @@
   .tour-hold { position:relative; top:auto; padding-bottom:1.5rem }
   .tour-hold h2 { text-align:center }
   .tour-indicator {display:none!important}
-  .tour-object {height:16rem}
+  .chapter .tour-print {height:11rem; margin:auto}
   .chapter {min-height:0; gap:1.3rem; padding:1.6rem 0 2rem}
   .chapter h3 {font-size:1.65rem}
-  .chapter-flag svg {width:1.45rem;height:1.45rem}
+  .chapter-flag svg {width:1.85rem;height:1.85rem}
   .setup-section {padding:4rem 0 2rem}
   .proof {margin-top:3.5rem; width:min(82%,19rem)}
   .last-call {margin-top:5rem; padding-top:3rem}

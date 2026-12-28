@@ -1,5 +1,9 @@
 import { exportCsv, onDevice } from '@/lib/devicePortfolio'
-import { Download, FileUp, ListPlus, Plus } from 'lucide-react'
+import { ListPlus } from 'lucide-react'
+import { DownloadSimpleIcon as Download } from '@phosphor-icons/react/dist/ssr/DownloadSimple'
+import { FileArrowUpIcon as FileUp } from '@phosphor-icons/react/dist/ssr/FileArrowUp'
+import { PlusCircleIcon as Plus } from '@phosphor-icons/react/dist/ssr/PlusCircle'
+import './folio.css'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
@@ -64,8 +68,10 @@ function VisitorNotice({ lots }: { lots: Lot[] }) {
           Export a CSV before clearing site data or switching devices. Sample entries are excluded.
         </p>
       </div>
-      {lots.some(l => !l.is_sample) && <Button onClick={() => exportCsv(lots)}><Download aria-hidden size={18} />Export CSV</Button>}
-      {lots.length > 0 && <Button onClick={() => { setError(''); setOpen(true) }}>Delete my portfolio</Button>}
+      {lots.length > 0 && <div className="flex flex-wrap gap-2">
+        {lots.some(l => !l.is_sample) && <Button onClick={() => exportCsv(lots)}><Download aria-hidden size={18} />Export CSV</Button>}
+        <Button variant="ghost" onClick={() => { setError(''); setOpen(true) }}>Delete my portfolio</Button>
+      </div>}
       <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v) }} title="Delete this portfolio?"
         description="This permanently removes all holdings, including deleted lots, and clears the portfolio history in this browser. Your settings stay. This cannot be undone.">
         {error && <p role="alert" className="mb-3">{error}</p>}
@@ -119,23 +125,23 @@ export default function Holdings() {
   }
 
   return (
-    <>
+    <div className="folio positions">
       <PageHeader
         title="Holdings"
         actions={
           hasAny && (
             <>
               <Button size="lg" onClick={() => setOpen({ kind: 'import' })}>
-                <FileUp aria-hidden="true" size={20} /> Import CSV
+                <FileUp weight="duotone" aria-hidden="true" size={20} /> Import CSV
               </Button>
-              <Button size="lg" onClick={() => setOpen({ kind: 'add' })}>
-                <Plus aria-hidden="true" size={20} /> Add holding
+              <Button className="folio-manage" size="lg" onClick={() => setOpen({ kind: 'add' })}>
+                <Plus weight="duotone" aria-hidden="true" size={20} /> Add holding
               </Button>
             </>
           )
         }
       >
-        The stocks you own. Everything else in the app is built from this list.
+        Add shares, update your entries or import a broker statement.
       </PageHeader>
       {data && onDevice && <VisitorNotice lots={data.holdings} />}
 
@@ -161,11 +167,11 @@ export default function Holdings() {
                 title="No holdings yet"
                 action={
                   <div className="mt-1 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-                    <Button size="lg" onClick={() => setOpen({ kind: 'add' })}>
-                      <Plus aria-hidden="true" size={20} /> Add holding
+                    <Button className="folio-manage" size="lg" onClick={() => setOpen({ kind: 'add' })}>
+                      <Plus weight="duotone" aria-hidden="true" size={20} /> Add holding
                     </Button>
                     <Button size="lg" onClick={() => setOpen({ kind: 'import' })}>
-                      <FileUp aria-hidden="true" size={20} /> Import CSV
+                      <FileUp weight="duotone" aria-hidden="true" size={20} /> Import CSV
                     </Button>
                     <SampleButton variant="ghost" />
                   </div>
@@ -207,6 +213,6 @@ export default function Holdings() {
         isFirst={data !== null && !hasAny}
       />
       <ImportDialog open={open?.kind === 'import'} onOpenChange={(v) => !v && close()} />
-    </>
+    </div>
   )
 }

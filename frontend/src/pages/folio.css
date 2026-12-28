@@ -1,0 +1,87 @@
+/* Keep body copy and financial tables in Inter. Use the display face for hierarchy. */
+.folio {container-type:inline-size}
+.folio h1,.folio :is(h2[id$="-title"],.folio-stocks),.balance-empty {
+  color:var(--foreground);
+  font:650 clamp(1.45rem,3cqw,1.85rem)/1.12 var(--display);
+  text-transform:none;
+  letter-spacing:-.016em;
+}
+.folio h1 {font-size:clamp(2.25rem,5.6cqw,3.5rem); letter-spacing:-.028em}
+.folio section {box-shadow:none}
+.folio-cover {margin-block:.4rem 1rem}
+.folio :is(button,a):is(.folio-manage) {
+  background:var(--foreground); color:var(--background); border:1px solid transparent;
+  font:620 .98rem var(--display); letter-spacing:-.006em; border-radius:.95rem;
+}
+.folio .folio-manage svg {transition:transform .2s}
+.folio .folio-manage:hover svg:last-child {transform:translate(2px,-2px)}
+.folio .folio-manage:hover {background:var(--accent); color:var(--accent-foreground)}
+.folio :is(button,a)[class*="border-border"]:hover {border-color:var(--accent)}
+.balance {
+  margin-top:1.3rem; position:relative; overflow:hidden; border:1px solid var(--border);
+  border-radius:1.4rem; background:var(--surface);
+}
+.balance-copy {padding:clamp(1.25rem,3.5cqw,2.25rem)}
+.balance[data-art=true] .balance-copy {width:67%}
+.balance-art {
+  position:absolute; inset:0 0 0 auto; width:42%; color:var(--accent);
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 8%,transparent));
+  mask-image:linear-gradient(90deg,transparent,#000 29%);
+}
+.balance-art canvas {mask-image:linear-gradient(90deg,transparent 8%,#000 30%)}
+.balance .art-switch {position:absolute; right:.7rem; bottom:.7rem; border-radius:50%; color:var(--foreground)}
+.folio-label,.balance-date {font:500 .74rem/1.5 var(--folio-mono); text-transform:uppercase; letter-spacing:.065em; color:var(--muted)}
+.balance-date {margin-top:1.2rem; text-transform:none; letter-spacing:0}
+.balance-value {font:620 clamp(2.35rem,7.8cqw,4.8rem)/1.15 var(--display); letter-spacing:-.022em; overflow-wrap:anywhere; margin:.35rem 0 .6rem; font-variant-numeric:tabular-nums}
+.balance-empty {font-size:clamp(2rem,5cqw,3.4rem); padding-block:1rem; max-width:13ch}
+.folio-tabs {display:flex; flex-wrap:wrap; gap:0 1rem; margin:0 0 1.5rem; border-bottom:1px solid var(--border); background:var(--background)}
+.folio-tabs a {padding:.3rem .6rem; font:600 1rem var(--display); letter-spacing:-.005em; transition:color .2s}
+.folio-tabs svg {flex-shrink:0; transition:transform .2s}
+.folio-tabs a:hover svg {transform:translateY(-2px)}
+.folio-tabs a[aria-current] {color:var(--foreground)}
+.folio-tabs a[aria-current] svg {color:var(--accent)}
+.folio section[aria-labelledby$="-title"] {border-radius:1.2rem}
+.folio section[aria-labelledby="facts-title"] li {padding-block:.75rem}
+.folio section[aria-labelledby="facts-title"] li span {line-height:1.6}
+.folio.positions #visitor-title {font-size:1.45rem}
+.folio.positions section[aria-labelledby="visitor-title"] {justify-content:flex-start}
+@container (width < 47rem) {
+  .folio-tabs {display:grid; grid-template-columns:1fr 1fr; gap:.35rem; border:0}
+  .folio-tabs a {font-size:.9rem; padding:.35rem; border-radius:.8rem; gap:.32rem; border:1px solid var(--border); background:var(--surface)}
+  .folio-tabs a[aria-current] {border-color:var(--accent); color:var(--accent); background:color-mix(in srgb,var(--surface) 94%,var(--accent))}
+  .folio-tabs a span {display:none}
+  .folio-tabs svg {width:1.1rem}
+}
+@container (width < 36rem) {
+  .folio-cover .folio-manage {font-size:.85rem; padding:0 .72rem; gap:.35rem}
+  .folio-cover .folio-manage svg:last-child {display:none}
+  .balance[data-art=true] .balance-copy {width:100%}
+  .balance-art {height:5.5rem; width:35%}
+  .balance .art-switch {right:.45rem; bottom:.45rem}
+  .balance[data-art=true] .balance-value {max-width:76%; font-size:clamp(1.85rem,9cqw,3.2rem)}
+  .balance-date {padding-right:2.5rem}
+  .balance-empty {width:68%}
+}
+@container (width < 19rem) {
+  .folio-tabs {grid-template-columns:1fr}
+}
+
+/* Match the portfolio's type and icon treatment without moving the shared player. */
+main:has(.folio) + [role=region] .dock-actions button {
+  font:640 1.05rem var(--display);
+  letter-spacing:-.01em;
+  border-radius:1rem;
+}
+main:has(.folio) + [role=region] .dock-actions button:first-child svg {
+  flex-shrink:0; width:2rem; height:2rem; padding:.51rem; border-radius:50%;
+  background:var(--accent-foreground); color:var(--accent);
+}
+main:has(.folio) + [role=region] .dock-actions button:hover svg {scale:1.08}
+.folio .balance-copy {position:relative}
+.folio .folio-tabs a:focus-visible {outline-offset:2px}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-motion=reduced]) .folio section[aria-labelledby] h2[id$="-title"] {
+    animation:folio-title .22s ease-out both;
+  }
+}
+@keyframes folio-title {from{transform:translateY(6px); opacity:.4}}

@@ -42,7 +42,7 @@ export function ActionDock() {
       <div ref={card} className="mx-auto max-w-3xl rounded-2xl border border-border bg-surface p-2 shadow-card">
         <BriefingPanel />
         {/* Wraps instead of overflowing at 320 px with large text. */}
-        <div className="flex flex-wrap gap-3">
+        <div className="dock-actions flex flex-wrap gap-3">
           <Button id={PLAY_BUTTON_ID} variant="primary" size="xl" className="flex-1 basis-32" onClick={play} aria-busy={status === 'loading'}>
             <Icon aria-hidden="true" size={20} fill={Icon === Play || Icon === Pause ? 'currentColor' : 'none'} className={status === 'loading' ? 'animate-spin' : undefined} />
             {label}

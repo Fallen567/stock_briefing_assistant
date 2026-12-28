@@ -1,6 +1,16 @@
-import { LayoutGrid, Pause, Play, Upload } from 'lucide-react'
+import { LayoutGrid } from 'lucide-react'
+import { SquaresFourIcon as Summary } from '@phosphor-icons/react/dist/ssr/SquaresFour'
+import { GraphIcon as Network } from '@phosphor-icons/react/dist/ssr/Graph'
+import { CalendarDotsIcon as Notices } from '@phosphor-icons/react/dist/ssr/CalendarDots'
+import { CalendarBlankIcon as Year } from '@phosphor-icons/react/dist/ssr/CalendarBlank'
+import { PauseIcon as Pause } from '@phosphor-icons/react/dist/ssr/Pause'
+import { PlayIcon as Play } from '@phosphor-icons/react/dist/ssr/Play'
+import { UploadSimpleIcon as Upload } from '@phosphor-icons/react/dist/ssr/UploadSimple'
+import { WalletIcon as Wallet } from '@phosphor-icons/react/dist/ssr/Wallet'
+import { ArrowUpRightIcon as Open } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
+import './folio.css'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAppContext } from '@/components/AppShell'
 import { InfoPopover } from '@/components/charts/InfoPopover'
 import { SectorBars } from '@/components/charts/SectorBars'
@@ -17,7 +27,6 @@ import { Delta } from '@/components/Delta'
 import { formatRs } from '@/lib/format'
 import { motion } from 'motion/react'
 import { Stagger, StaggerItem } from '@/components/Stagger'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -40,10 +49,10 @@ function Loading() {
 }
 
 const VIEWS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'relationships', label: 'Relationships' },
-  { id: 'notices', label: 'Notices calendar' },
-  { id: 'year', label: 'Your year' },
+  { id: 'overview', label: 'Overview', icon:Summary },
+  { id: 'relationships', label: 'Relationships', icon:Network },
+  { id: 'notices', label: 'Notices calendar', icon:Notices },
+  { id: 'year', label: 'Your year', icon:Year },
 ] as const
 type ViewId = (typeof VIEWS)[number]['id']
 
@@ -51,7 +60,7 @@ type ViewId = (typeof VIEWS)[number]['id']
 function ViewTabs({ view }: { view: ViewId }) {
   const reduced = useReducedMotion()
   return (
-    <nav aria-label="Portfolio views" className="mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-surface-muted p-1 sm:flex sm:flex-wrap" data-testid="portfolio-views">
+    <nav aria-label="Portfolio views" className="folio-tabs" data-testid="portfolio-views">
       {VIEWS.map((v) => (
         <Link
           key={v.id}
@@ -59,13 +68,13 @@ function ViewTabs({ view }: { view: ViewId }) {
           replace
           aria-current={view === v.id ? 'page' : undefined}
           className={cn(
-            'relative isolate inline-flex min-h-11 items-center justify-center rounded-xl px-2 text-sm font-semibold hover:text-accent sm:px-5',
+            'relative isolate inline-flex min-h-12 items-center justify-center gap-2 text-sm font-semibold hover:text-accent',
             view === v.id ? 'text-accent' : 'text-muted',
           )}
         >
           {view === v.id && <motion.span layoutId={reduced ? undefined : 'portfolio-view'} transition={{duration:.2}}
-            className="absolute inset-0 -z-10 rounded-xl border border-border bg-surface shadow-sm" aria-hidden/>}
-          {v.label}
+            className="absolute inset-x-0 -bottom-px h-[3px] rounded-full bg-accent" aria-hidden/>}
+          <v.icon aria-hidden weight="duotone" size={21}/>{v.label}
         </Link>
       ))}
     </nav>
@@ -89,6 +98,7 @@ function YearView() {
 }
 
 export default function Portfolio() {
+  useEffect(() => { document.title = 'Portfolio | PSX Briefing' }, [])
   const [paused, setPaused] = useState(false)
   const reduced = useReducedMotion()
   const art = useAppSettings().settings.art !== 'off'
@@ -117,30 +127,33 @@ export default function Portfolio() {
   const portfolioInsights = (report.data?.portfolio.insights ?? []).filter((i) => i.category !== 'concentration_sector')
 
   return (
-    <>
-      <section className="relative isolate mb-6 overflow-hidden rounded-2xl border border-border bg-surface px-5 py-6 sm:p-8">
-        {art && <div className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[42%] bg-[radial-gradient(ellipse_at_center,var(--surface-muted),transparent_73%)] max-sm:opacity-80 max-sm:bottom-auto max-sm:top-1 max-sm:h-32 max-sm:w-[32%] sm:w-[38%]">
-          <SignalField compact paused={paused}/>
-        </div>}
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-[-.045em]">Portfolio</h1>
-          {stamp && <Badge className="hidden bg-surface sm:inline-flex">{stamp}</Badge>}
+    <div className="folio">
+      <section className="folio-cover">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 tabIndex={-1} className="outline-none">Portfolio</h1>
+          <Button asChild className="folio-manage"><Link to="/holdings"><Wallet weight="duotone" aria-hidden size={21}/>Manage holdings<Open aria-hidden size={16}/></Link></Button>
         </div>
-        <motion.div className="mt-5 sm:max-w-[62%]" initial={reduced ? false : {opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:.35}}>
+        <div className="balance" data-art={art}>
+          {art && <div className="balance-art"><SignalField compact paused={paused}/></div>}
+          <div className="balance-copy">
           {totals?.value != null && overview?.has_holdings ? <>
-            <p className="text-sm text-muted">{totals.has_sample ? 'Sample included / ' : ''}{totals.missing_quotes ? 'Priced holdings only' : 'Portfolio value'}</p>
-            <p className="num mt-1 text-[clamp(1.7rem,4.5vw,3.9rem)] font-semibold leading-tight tracking-[-.04em] [overflow-wrap:anywhere]">{formatRs(totals.value, {compact:false})}</p>
+            <p className="folio-label">{totals.has_sample ? 'Sample included / ' : ''}{totals.missing_quotes ? 'Priced holdings only' : 'Portfolio value'}</p>
+            <motion.p className="balance-value num" initial={reduced ? false : {clipPath:'inset(0 0 100% 0)',y:8}}
+              animate={{clipPath:'inset(0 0 0% 0)',y:0}} transition={{duration:.36,ease:'easeOut'}}>
+              {formatRs(totals.value, {compact:false})}
+            </motion.p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               {totals.day_change != null && <><span className="text-muted">Day change</span><Delta value={totals.day_change} kind="rs" /></>}
               {totals.day_change_pct != null && <Delta value={totals.day_change_pct}/>}
             </div>
-          </> : <p className="signal-serif max-w-sm text-4xl leading-tight">Your year on the PSX.</p>}
-        </motion.div>
-        {art && !reduced && <Button size="md" className="mt-3 px-3 sm:absolute sm:right-3 sm:bottom-3" onClick={() => setPaused(!paused)}>
-          {paused ? <Play size={15} aria-hidden/> : <Pause size={15} aria-hidden/>}{paused ? 'Play art' : 'Pause art'}
-        </Button>}
+          </> : overview ? <p className="balance-empty">Your year on the PSX.</p> : <Skeleton className="h-20" />}
+          {stamp && <p className="balance-date">{stamp}</p>}
+          </div>
+          {art && !reduced && <Button size="icon" className="art-switch" aria-label={paused ? 'Play art' : 'Pause art'} title={paused ? 'Play art' : 'Pause art'} onClick={() => setPaused(!paused)}>
+            {paused ? <Play weight="fill" size={16} aria-hidden/> : <Pause weight="fill" size={16} aria-hidden/>}
+          </Button>}
+        </div>
       </section>
-
       <ViewTabs view={view} />
 
       {view === 'year' ? (
@@ -207,11 +220,11 @@ export default function Portfolio() {
             </Card>
           </StaggerItem>
           <StaggerItem className="xl:col-span-2">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Your stocks</h2>
+            <h2 className="mb-3 folio-stocks">Your stocks</h2>
             <StockTable positions={positions} series={history.data?.series ?? null} insights={report.data.holdings} />
           </StaggerItem>
         </Stagger>
       )}
-    </>
+    </div>
   )
 }
