@@ -56,6 +56,9 @@ export default defineConfig({
             { name: 'mediapipe', test: /node_modules[/\\]@mediapipe[/\\]/ },
             // The animated ASCII scenes load only with the Expressive art style (dynamic imports): keep them out of vendor too.
             { name: 'ascii-magic', test: /node_modules[/\\]ascii-magic-art[/\\]/ },
+            { name: 'gsap', test: /node_modules[/\\]gsap[/\\]/ },
+            { name: 'three-core', test: /node_modules[/\\]three[/\\]build[/\\]three\.core\.js/ },
+            { name: 'three', test: /node_modules[/\\]three[/\\]/ },
             { name: 'vendor', test: /node_modules/ },
           ],
         },

@@ -17,3 +17,16 @@ test('production bundle uses the staging origin and starts isolated', async ({pa
   await expect(page.getByText('No holdings yet')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('the production welcome page offers direct CSV import', async ({page}) => {
+  for (const width of [1440,390]) for (const colorScheme of ['light','dark'] as const) {
+    await page.setViewportSize({width,height:width===390 ? 844 : 940})
+    await page.emulateMedia({colorScheme,reducedMotion:'reduce'})
+    await page.goto('/welcome')
+    await expect(page.getByTestId('welcome-live')).toContainText('KSE-100')
+    await page.locator('#features').evaluate(el => el.scrollIntoView())
+    await page.screenshot({path:`e2e/screenshots/device/static-${width}-${colorScheme}.png`})
+  }
+  await page.getByTestId('welcome-enter-bottom').click()
+  await expect(page.getByRole('dialog',{name:'Import from CSV'})).toBeVisible()
+})

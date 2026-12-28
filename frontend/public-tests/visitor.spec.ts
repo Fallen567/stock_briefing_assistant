@@ -18,6 +18,17 @@ for (const width of [1440,390]) for (const colorScheme of ['light','dark'] as co
     await shot('welcome')
     await shot('full',true)
     expectClean(await audit(page,'landing'))
+    await page.locator('#features').evaluate(el => el.scrollIntoView())
+    await shot('tour')
+    await page.locator('#start').evaluate(el => el.scrollIntoView())
+    for (const [step, title] of [['Review the rows','Review entries'],['Play your briefing','Daily briefing']]) {
+      const button = page.getByRole('button',{name:step})
+      await button.click()
+      await expect(button).toHaveAttribute('aria-expanded','true')
+      await expect(page.locator('.proof-title')).toHaveText(title)
+      await shot(title === 'Review entries' ? 'review' : 'listen')
+    }
+    await page.evaluate(() => scrollTo(0,0))
     await page.getByTestId('welcome-enter').click()
     await page.locator('input[type=file]').first().setInputFiles({name:'positions.csv',mimeType:'text/csv',
       buffer:Buffer.from('symbol,shares,buy_price,buy_date\nHBL,10,120,2025-01-01\nOGDC,35,100,2025-02-03')})
@@ -84,4 +95,22 @@ test('motion pauses on both screens and manual entry works', async ({page}) => {
       await expect(page.getByRole('row')).toHaveCount(9)
     }
   }
+})
+
+test('scrolling advances the tour and the closing action opens CSV import', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900})
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.goto('/welcome')
+  await page.getByRole('link',{name:'Features',exact:true}).click()
+  await page.locator('.chapter').nth(2).evaluate(el => el.scrollIntoView({block:'center'}))
+  await expect(page.locator('.tour-indicator')).toContainText('Explore')
+  await page.waitForTimeout(900)
+  await page.screenshot({path:'e2e/screenshots/device/scroll-tour.png'})
+  await page.getByRole('link',{name:'How it works'}).click()
+  await page.getByRole('button',{name:'Play your briefing'}).click()
+  await expect(page.locator('.proof-title')).toHaveText('Daily briefing')
+  await page.waitForTimeout(800)
+  await page.screenshot({path:'e2e/screenshots/device/scroll-steps.png'})
+  await page.getByTestId('welcome-enter-bottom').click()
+  await expect(page.getByRole('dialog',{name:'Import from CSV'})).toBeVisible()
 })

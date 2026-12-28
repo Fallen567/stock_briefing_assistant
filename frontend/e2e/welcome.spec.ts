@@ -7,6 +7,11 @@ import { audit, expectClean, settle } from './a11y.ts'
 import { installFakeSpeech, VOICES } from './fakeSpeech.ts'
 import { API, expect, expectNoSidewaysScroll, test } from './helpers.ts'
 
+// Chromium reads the WebGL surface back during Playwright video capture.
+test.beforeEach(({ allowConsole }) => {
+  allowConsole.push(/GL Driver Message.*GPU stall due to ReadPixels/)
+})
+
 async function presetSettings(page: Page, s: Record<string, unknown>) {
   await page.addInitScript((v) => {
     if (!localStorage.getItem('app.settings')) localStorage.setItem('app.settings', JSON.stringify(v))

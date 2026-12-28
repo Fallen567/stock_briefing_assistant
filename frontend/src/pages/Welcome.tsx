@@ -1,12 +1,14 @@
-import { motion } from 'motion/react'
-import { ArrowRight, AudioLines, Moon, Sun, Pause, Play, Upload, Plus } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { SignalField } from '@/components/SignalField'
+import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Check, FileSpreadsheet, Hand, Headphones, Layers, LockKeyhole, MessageCircle, Moon, Pause, Play, Plus, ScanLine, Sun, Upload } from 'lucide-react'
+import { motion, AnimatePresence } from 'motion/react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { BriefingSculpture } from '@/components/BriefingSculpture'
+import './welcome.css'
 import { useBriefing } from '@/components/briefing/BriefingProvider'
 import { Delta } from '@/components/Delta'
 import { Disclaimer } from '@/components/Disclaimer'
-import { Button } from '@/components/ui/button'
 import { useAppSettings } from '@/hooks/useAppSettings'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useResource } from '@/hooks/useResource'
@@ -32,20 +34,60 @@ function LiveStrip() {
           {st.advancers} of {st.count} stocks rose, {st.decliners} fell
         </span>
       )}
-
     </p>
   )
 }
 
+gsap.registerPlugin(ScrollTrigger)
 
-const features = [
-  ['Listen to your day', 'Play the market summary and hear which shares changed your total most. Follow along with the transcript.'],
-  ['Ask in your own words', 'Type or say a question about a company, your portfolio or the KSE-100.'],
-  ['Explore the market', 'Move from a sector to a company on the map, or rotate the 3D view to compare company sizes.'],
-  ['Trace a move', 'Compare a stock with the market and its sector. Open a company notice for context.'],
-  ['Choose your controls', 'Use the keyboard, voice or optional camera gestures. Every chart has a table.'],
-  ['No sign-up required', 'Your browser saves your holdings. The server checks entries and calculates results. Export a CSV to take them with you.'],
+const chapters = [
+  {icon:Headphones, name:'Listen', title:'Hear the day in a minute.', text:'Play your market and portfolio briefing. Follow the transcript, skip a section or replay what matters.'},
+  {icon:MessageCircle, name:'Ask', title:'Ask in your own words.', text:'Type or say "How did my portfolio do?" or ask about one company. Read the answer or hear it aloud.'},
+  {icon:Layers, name:'Explore', title:'See the whole exchange.', text:'Start with a sector, then open a company. Turn the 3D market view to compare company sizes.'},
+  {icon:ScanLine, name:'Compare', title:'Put a move in context.', text:'Compare each share with the KSE-100 and its sector. Check company notices alongside the numbers.'},
+  {icon:Hand, name:'Control', title:'Choose how to navigate.', text:'Use keys, voice or optional hand gestures. Switch from a chart to its data table whenever you like.'},
+  {icon:LockKeyhole, name:'Privacy', title:'Skip the sign-up.', text:'This browser saves your holdings. The server processes them for each calculation. Export a CSV to move devices.'},
 ]
+const steps = [
+  ['Add your holdings', 'Choose a CSV file or enter a company, share count, price and date.'],
+  ['Review the rows', 'Check the preview and correct any flagged entries before saving.'],
+  ['Play your briefing', 'Open Home to read the summary or press Play briefing to listen.'],
+]
+
+function SetupPreview({frozen}: {frozen:boolean}) {
+  const [step,setStep] = useState(0)
+  return <div className="setup-grid">
+    <div>
+      <p className="edition">Getting started</p>
+      <h2>Three <em>steps</em></h2>
+      <ol>{steps.map(([title,text],i) =>
+        <li key={title}>
+          <button aria-expanded={step===i} aria-controls={`step-${i}`} onClick={() => setStep(i)}>
+            <span className="edition" aria-hidden>0{i+1}</span>{title}
+            <ArrowRight aria-hidden size={21}/>
+          </button>
+          <div id={`step-${i}`} hidden={step!==i}><p>{text}</p></div>
+        </li>)}</ol>
+    </div>
+    <div className="proof" aria-hidden>
+      <div className="proof-back" />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={step} className="proof-paper" initial={frozen ? false : {opacity:0,rotate:7,y:28}} animate={{opacity:1,rotate:-4,y:0}} exit={{opacity:0,x:frozen ? 0 : -24}} transition={{duration:frozen ? 0 : .24}}>
+          <div className="proof-heading"><AudioLines/>PSX Briefing<span>0{step+1} / 03</span></div>
+          {step===2 ? <>
+            <p className="proof-title">Daily briefing</p>
+            <div className="proof-sound">{Array.from({length:38},(_,i)=><i key={i} style={{height:(12+68*Math.abs(Math.sin(i*1.83)*Math.sin(i*.17)))+'%',animationDelay:(-.08*i)+'s'}}/>)}</div>
+            <div className="proof-track"><Play fill="currentColor" size={16}/>Market &nbsp; / &nbsp; Portfolio</div>
+          </> : <>
+            <p className="proof-title">{step===0 ? 'Holdings.csv' : 'Review entries'}</p>
+            {['Company','Shares','Price per share','Purchase date'].map(label=><div key={label} className="proof-row">{label}{step===1 ? <Check size={18}/> : <span/>}</div>)}
+            <span className="proof-stamp">{step===0 ? <FileSpreadsheet/> : <Check/>}</span>
+          </>}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  </div>
+}
 
 export default function Welcome() {
   const navigate = useNavigate()
@@ -54,84 +96,111 @@ export default function Welcome() {
   const { intro } = useBriefing()
   const theme = useTheme()
   const reduced = useReducedMotion()
-  const art = useAppSettings().settings.art
+  const art = useAppSettings().settings.art !== 'off'
   const returning = introSeen()
-  const [paused, setPaused] = useState(() => readStored('welcome.art') === 'off')
+  const [paused,setPaused] = useState(() => readStored('welcome.art') === 'off')
+  const [chapter,setChapter] = useState(0)
+  const frozen = reduced || paused || !art
+  const root = useRef<HTMLDivElement>(null)
   const dark = theme.pref === 'dark' || (theme.pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => { document.title = 'PSX Briefing | Your portfolio, explained' }, [])
+  useLayoutEffect(() => {
+    if (frozen) return
+    const context = gsap.context(() => {
+      gsap.from('.cover-word', {yPercent:105, rotate:3, opacity:0, stagger:.055, duration:.48, ease:'power3.out'})
+      gsap.from('.cover-intro,.cover-actions', {y:14,opacity:0,duration:.4,delay:.2,stagger:.06})
+      gsap.to('.cover-object', {scale:1.28,yPercent:14,ease:'none',scrollTrigger:{
+        trigger:'.cover',start:'top top',end:'bottom top',scrub:.4,
+      }})
+      gsap.fromTo('.type-reel', {xPercent:-3}, {xPercent:-36,ease:'none',
+        scrollTrigger:{trigger:'.reel-window',start:'top bottom',end:'bottom top',scrub:.55}})
+      gsap.utils.toArray<HTMLElement>('.chapter').forEach((el,index) => {
+        gsap.from(el.querySelector('.chapter-body'), {y:24,opacity:0,duration:.45,ease:'power2.out',
+          scrollTrigger:{trigger:el,start:'top 97%',once:true}})
+        ScrollTrigger.create({trigger:el,start:'top 60%',end:'bottom 60%',onToggle:self=>{
+          if (self.isActive) setChapter(index)
+        }})
+      })
+      gsap.fromTo('.proof', {rotate:8,scale:.8,yPercent:5},{rotate:-3,scale:1.05,yPercent:-3,ease:'none',
+        scrollTrigger:{trigger:'.proof',start:'top bottom',end:'bottom 30%',scrub:.5}})
+    },root)
+    return () => context.revert()
+  },[frozen])
+
   function enter(action: 'add' | 'upload' | 'open') {
     intro.close()
     markWelcomePassed()
-    void navigate(action === 'open' ? destination : '/holdings', {state: {[action]:true}})
+    void navigate(action === 'open' ? destination : '/holdings', {state:{[action]:true}})
   }
-  const primary = () => enter(returning ? 'open' : 'upload')
-  const cta = returning ? 'Open my portfolio' : 'Import portfolio CSV'
-  return <div className="min-h-dvh bg-surface text-foreground">
+  const primary = (bottom=false) => <button className="go-brief" onClick={() => enter(returning ? 'open':'upload')}
+    data-testid={bottom ? 'welcome-enter-bottom':'welcome-enter'}>
+    <span>{returning ? 'Open my portfolio' : 'Import portfolio CSV'}</span>
+    <span className="go-icon" aria-hidden>{returning ? <ArrowUpRight/> : <Upload/>}</span>
+  </button>
+
+  return <div className="front" data-still={frozen} ref={root}>
     <a href="#welcome-main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-4">Skip to main content</a>
-    <header className="sticky top-0 z-20 border-b border-border bg-surface">
-      <div className="mx-auto flex min-h-18 max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-10">
-        <div className="flex items-center gap-2 text-lg font-bold tracking-[-.045em] sm:text-xl">
-          <AudioLines size={28} strokeWidth={2.5} className="text-accent" aria-hidden />PSX Briefing
-        </div>
-        <div className="flex items-center gap-1">
-          {art !== 'off' && !reduced && <Button data-testid="welcome-art-pause" variant="ghost" className="px-2" onClick={() => {
-            writeStored('welcome.art', paused ? 'on' : 'off')
+    <header className="front-nav">
+      <div className="front-width">
+        <span className="mast"><AudioLines aria-hidden/>PSX Briefing</span>
+        <nav className="front-sections" aria-label="On this page">
+          <a href="#features">Features</a><a href="#start">How it works</a>
+        </nav>
+        <div className="front-tools">
+          {art && !reduced && <button data-testid="welcome-art-pause" aria-label={paused?'Play art':'Pause art'} onClick={()=>{
+            writeStored('welcome.art',paused?'on':'off')
             setPaused(!paused)
-          }}>{paused ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}{paused ? 'Play' : 'Pause'}<span className="hidden sm:inline">art</span></Button>}
-          <Button variant="ghost" className="px-2 sm:px-4" onClick={() => theme.set(dark ? 'light' : 'dark')} aria-label={dark ? 'Use light theme' : 'Use dark theme'}>
-            {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}<span className="hidden sm:inline">{dark ? 'Light' : 'Dark'}</span>
-          </Button>
-          <Button className="ml-3 hidden md:inline-flex" onClick={() => enter('open')} data-testid="welcome-enter-top">{destination === '/' ? 'Open dashboard' : 'Continue'} <ArrowRight size={16} aria-hidden /></Button>
+          }}>{paused ? <Play size={15} aria-hidden/> : <Pause size={15} aria-hidden/>}{paused?'Play':'Pause'}</button>}
+          <button aria-label={dark?'Use light theme':'Use dark theme'} onClick={()=>theme.set(dark?'light':'dark')}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
+          <button className="front-open" onClick={()=>enter('open')} data-testid="welcome-enter-top">{destination==='/'?'Dashboard':'Continue'} <ArrowUpRight size={16} aria-hidden/></button>
         </div>
       </div>
     </header>
     <main id="welcome-main" tabIndex={-1} className="outline-none">
-      <section aria-labelledby="welcome-title" className="signal-hero relative isolate flex min-h-[min(73svh,52rem)] flex-col items-center overflow-hidden px-4 pt-16 pb-36 text-center md:pt-20 md:pb-48">
-        {art !== 'off' && <div className="signal-veil absolute inset-0 -z-10"><SignalField paused={paused}/></div>}
-        <p className="flex items-center gap-3 font-mono text-xs font-medium tracking-[.14em] text-muted uppercase">
-          <span className="h-px w-6 bg-accent"/>Pakistan Stock Exchange<span className="h-px w-6 bg-accent"/>
-        </p>
-        <h1 id="welcome-title" className="signal-heading mt-7 text-balance">
-          {['Your portfolio,', 'explained in a minute.'].map((line,i) =>
-            <motion.span className="block" key={line} initial={reduced ? false : {opacity:0,y:22,rotateX:30}} animate={{opacity:1,y:0,rotateX:0}}
-              transition={{duration:0.5,delay:i*0.085,ease:[0.2,0.7,0.2,1]}}>{line}</motion.span>)}
-        </h1>
-        <p className="mt-6 max-w-[32rem] text-balance leading-relaxed text-muted sm:text-lg">See what moved your money, compare it with the KSE-100 and hear the day in plain language.</p>
-        <div className="mt-8 flex w-full max-w-sm flex-col justify-center gap-3 sm:w-auto sm:max-w-none sm:flex-row">
-          <Button size="xl" variant="primary" onClick={primary} data-testid="welcome-enter">
-            {returning ? <ArrowRight size={19} aria-hidden/> : <Upload size={19} aria-hidden/>}{cta}
-          </Button>
-          <Button size="xl" onClick={() => enter(returning ? 'upload' : 'add')}>
-            {returning ? <Upload size={18} aria-hidden /> : <Plus size={18} aria-hidden />}{returning ? 'Import CSV' : 'Enter manually'}
-          </Button>
-        </div>
-        <p className="mt-4 text-xs text-muted">Information only, not investment advice.</p>
-      </section>
-      <div className="border-y border-border bg-background px-4 py-5"><LiveStrip /></div>
-      <section id="features" className="mx-auto max-w-6xl px-5 py-20 sm:px-10" aria-labelledby="features-title">
-        <h2 id="features-title" className="mb-12 text-balance text-4xl font-semibold tracking-[-.055em] sm:text-6xl">One brief. <em className="signal-serif">Six ways in.</em></h2>
-        <div className="grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(([title,body],i) => <motion.article key={title} className="group border-t border-border py-8"
-            initial={reduced ? false : {opacity:0,y:22}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{duration:0.4,delay:(i%3)*0.07}}>
-            <div className="mb-6 flex items-center justify-between font-mono text-sm text-accent" aria-hidden>
-              0{i+1}<div className="flex h-8 items-center gap-1">{Array.from({length:17},(_,k) =>
-                <span key={k} className="w-0.5 bg-current motion-safe:transition-transform motion-safe:group-hover:scale-y-125"
-                  style={{height:4+Math.abs(Math.sin(k*0.7+i)*Math.sin(k*0.21))*24,transitionDelay:k*10+'ms'}}/>)}</div>
+      <section className="cover" aria-labelledby="welcome-title">
+        <div className="front-width cover-layout">
+          <div className="cover-copy">
+            <p className="edition"><span className="radio-mark" aria-hidden/>Pakistan Stock Exchange</p>
+            <h1 id="welcome-title">
+              <span><span className="cover-word">Your portfolio,</span></span>{' '}
+              <span><em className="cover-word">out loud.</em></span>
+            </h1>
+            <p className="cover-intro">A one-minute briefing on your shares, the KSE‑100 and what moved your money. Read it or press play.</p>
+            <div className="cover-actions">
+              {primary()}
+              <button className="side-action" onClick={()=>enter(returning?'upload':'add')}>{returning?<Upload size={17} aria-hidden/>:<Plus size={18} aria-hidden/>}{returning?'Import CSV':'Enter manually'}</button>
             </div>
-            <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
-            <p className="mt-3 text-[.95rem] leading-relaxed text-muted">{body}</p>
-          </motion.article>)}
+            <p className="cover-note">Information only, not investment advice.</p>
+          </div>
+          {art && <div className="cover-plate" aria-hidden>
+            <div className="plate-grid"/><div className="cover-object"><BriefingSculpture frozen={frozen}/></div>
+          </div>}
         </div>
       </section>
-      <section className="border-t border-border bg-background px-5 py-16 text-center sm:px-10">
-        <h2 className="text-4xl font-semibold tracking-tight">Three steps</h2>
-        <ol className="mx-auto mt-10 grid max-w-5xl gap-6 text-left sm:grid-cols-3">
-          {['Choose a CSV or enter your shares.', 'Check the rows and confirm.', 'Read or play your briefing.'].map((text,i) =>
-            <motion.li key={text} initial={reduced ? false : {opacity:0,x:-16}} whileInView={{opacity:1,x:0}} transition={{duration:.35,delay:i*.08}} viewport={{once:true}}
-              className="flex items-center gap-4 border-t border-border pt-4 text-sm font-medium"><span aria-hidden className="signal-serif text-4xl text-accent">{i+1}</span>{text}</motion.li>)}
-        </ol>
-        <Button className="mt-7" size="xl" variant="primary" onClick={primary} data-testid="welcome-enter-bottom">{cta}<ArrowRight size={18} aria-hidden /></Button>
-        <div className="mx-auto max-w-6xl text-left"><Disclaimer/></div>
+      <div className="market-line"><div className="front-width"><LiveStrip/>
+        <a href="#features" className="edition">Explore <ArrowDown size={16} aria-hidden/></a>
+      </div></div>
+      <section id="features" className="tour">
+        <div className="reel-window" aria-hidden>
+          <div className="type-reel">{[0,1,2].map(i=><span key={i}>Listen. <em>Explore.</em> Understand. <AudioLines/></span>)}</div>
+        </div>
+        <div className="front-width tour-grid">
+          <div className="tour-hold">
+            <h2>One brief. <em>Six ways in.</em></h2>
+            {art && <div className="tour-object" aria-hidden><BriefingSculpture frozen={frozen} tour/></div>}
+            {!frozen && <div className="tour-indicator edition" aria-hidden>0{chapter+1} &nbsp;/&nbsp; 06 <span/>{chapters[chapter].name}</div>}
+          </div>
+          <div>{chapters.map(({icon:Icon,title,text},i)=>
+            <article key={title} className="chapter" data-active={!frozen && chapter===i}>
+              <div className="chapter-flag"><Icon aria-hidden/><span className="edition">0{i+1}</span></div>
+              <div className="chapter-body"><h3>{title}</h3><p>{text}</p></div>
+            </article>)}</div>
+        </div>
+      </section>
+      <section id="start" className="front-width setup-section">
+        <SetupPreview frozen={frozen}/>
+        <div className="last-call"><h2>Ready to <em>listen?</em></h2>{primary(true)}</div>
+        <Disclaimer/>
       </section>
     </main>
   </div>
