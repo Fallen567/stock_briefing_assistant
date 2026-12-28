@@ -14,7 +14,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       open={open}
       onOpenChange={onOpenChange}
       title="Import from CSV"
-      description="Copy your holdings from a broker or CDC statement into a spreadsheet, save it as CSV, and check it here before anything is added."
+      description="Choose a CSV or paste your rows. The server checks them before you save them in this browser."
       className="sm:w-[min(40rem,calc(100vw-2rem))]"
     >
       <ImportBody done={() => onOpenChange(false)} />

@@ -9,6 +9,8 @@ import { defineConfig, devices } from '@playwright/test'
   - long  : dev server 5184 + API 8011, a seed with 100 SYNTHETIC saved days and candles (the drawn charts). TEST DATA ONLY.
   - prod  : a PRODUCTION build served on 5185 against API 8010. The only place a service worker runs (offline shell tests).
 */
+// Legacy test fixtures seed the server directly. Device flows use playwright.public.config.ts.
+process.env.VITE_PORTFOLIO_STORAGE = 'server'
 export default defineConfig({
   testDir: './e2e',
   workers: 1, // all tests share one database

@@ -9,6 +9,6 @@ import { welcomePassed } from '@/lib/profile'
  */
 export function RequireWelcome({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation()
-  if (!welcomePassed() && (pathname === '/' || !introSeen())) return <Navigate to="/welcome" replace state={{ from: pathname + search }} />
+  if (!welcomePassed() && !introSeen()) return <Navigate to="/welcome" replace state={{ from: pathname + search }} />
   return <>{children}</>
 }

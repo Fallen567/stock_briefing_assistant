@@ -1,4 +1,5 @@
-import { FileUp, ListPlus, Plus } from 'lucide-react'
+import { exportCsv, onDevice } from '@/lib/devicePortfolio'
+import { Download, FileUp, ListPlus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
@@ -39,7 +40,7 @@ function Loading() {
   )
 }
 
-function VisitorNotice() {
+function VisitorNotice({ lots }: { lots: Lot[] }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -57,13 +58,14 @@ function VisitorNotice() {
   return (
     <Card className="mb-4 flex flex-wrap items-center justify-between gap-3" aria-labelledby="visitor-title">
       <div className="max-w-prose">
-        <h2 id="visitor-title" className="font-semibold">No account required</h2>
+        <h2 id="visitor-title" className="font-semibold">Saved in this browser</h2>
         <p className="mt-1 text-sm text-muted">
-          The server keeps this portfolio for 90 days from the first entry. A cookie gives anyone using this browser profile access.
-          Clearing cookies loses access. Delete the portfolio here first if you want it erased.
+          The server checks your entries and calculates your briefing. Your holdings stay saved in this browser.
+          Export a CSV before clearing site data or switching devices. Sample entries are excluded.
         </p>
       </div>
-      <Button onClick={() => { setError(''); setOpen(true) }}>Delete my portfolio</Button>
+      {lots.some(l => !l.is_sample) && <Button onClick={() => exportCsv(lots)}><Download aria-hidden size={18} />Export CSV</Button>}
+      {lots.length > 0 && <Button onClick={() => { setError(''); setOpen(true) }}>Delete my portfolio</Button>}
       <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v) }} title="Delete this portfolio?"
         description="This permanently removes all holdings, including deleted lots, and clears the portfolio history in this browser. Your settings stay. This cannot be undone.">
         {error && <p role="alert" className="mb-3">{error}</p>}
@@ -81,7 +83,7 @@ export default function Holdings() {
   const notify = useToast()
   const location = useLocation()
   const navigate = useNavigate()
-  const [chosen, setOpen] = useState<Open>(null)
+  const [chosen, setOpen] = useState<Open>(() => location.state?.upload ? {kind:'import'} : null)
 
   // Other screens (and the "/" shortcut) can ask for the add dialog when they send the user here.
   const wantsAdd = (location.state as { add?: boolean } | null)?.add === true
@@ -113,7 +115,7 @@ export default function Holdings() {
   const close = () => {
     setOpen(null)
     // Forget the request, so the dialog doesn't come back.
-    if (wantsAdd) void navigate(location.pathname, { replace: true, state: null })
+    if (wantsAdd || location.state?.upload) void navigate(location.pathname, { replace: true, state: null })
   }
 
   return (
@@ -135,7 +137,7 @@ export default function Holdings() {
       >
         The stocks you own. Everything else in the app is built from this list.
       </PageHeader>
-      {data?.public_portfolios && <VisitorNotice />}
+      {data && onDevice && <VisitorNotice lots={data.holdings} />}
 
       {error && (
         <Card role="alert" className="mb-4 border-error">
@@ -170,7 +172,7 @@ export default function Holdings() {
                 }
               >
                 Add a stock by picking its company name, or import a list copied from your broker statement. Just looking? The sample
-                portfolio uses real companies and prices. {data.public_portfolios ? 'You can add up to 100 lots.' : 'Everything is saved only on your own computer.'}
+                portfolio uses real companies and prices.
               </EmptyState>
             </Card>
           </StaggerItem>

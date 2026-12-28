@@ -1,19 +1,22 @@
-﻿# Public PSX Briefing without accounts
+# Device-first PSX Briefing
 
-Public mode is opt-in. **Do not expose local mode.** The default local mode uses one shared portfolio. On the server set PUBLIC_PORTFOLIOS=true and FRONTEND_ORIGIN to the full HTTPS site origin without a trailing slash. Use the same origin for both frontend and API.
+## Storage and access
 
-## Visitor experience
+The browser stores the current lots in IndexedDB, scoped to this browser profile and site address. No account, login or portfolio cookie is needed. A different browser, port or hostname starts empty. Anyone using the same profile can see the holdings. Use Holdings > Export CSV before changing devices or clearing site storage. The export excludes sample lots. Import adds rows, so avoid importing the same file twice. Delete my portfolio clears this browser's lots and visit history.
 
-On first entry the server sets a random, opaque browser cookie. The database stores its digest. A visitor can add holdings without registering. Returning with the same browser profile and site cookie restores access until expiry. Other devices and browser profiles start separately. Anyone using that same profile can see the portfolio.
+For personalized requests the browser sends the lots in a JSON body to FastAPI. The server validates them, uses in-memory SQLite temporary tables on a request-specific connection, calculates the response and closes that connection. The market database, price history and scheduled refresh remain shared. Disable request body logging and keep API responses out of caches. The browser needs a connection to calculate results. A backup of the server database cannot recover browser holdings.
 
-Access expires 90 days from the first entry. Startup and hourly cleanup remove expired rows. Holdings offers permanent deletion from the live database. Clearing cookies loses access without erasing the server copy. Set a separate backup retention policy and exclude private backups from any public directory.
+Set PUBLIC_PORTFOLIOS=true for hosting. This forces request-only holdings even for clients that omit their lots. The legacy local API can still read its existing database when the flag is false. Never publish the local database or expose the legacy service. Deploy both halves together.
 
-## Release prerequisites
+## Private preview
 
-- Follow [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html). The app issues a Secure, HttpOnly, SameSite=Strict host-only cookie with server-side expiry. Use HTTPS. Protect state-changing requests against CSRF. Never put session secrets in URLs or logs.
-- Resolve ownership from the session on the server. Scope every holdings query, edit, import, sample operation, summary, Ask response and briefing to the current portfolio. Visitor briefings bypass the local date-only cache. Keep public quotes shared. Prevent shared caching of private responses.
-- The single worker limits writes to 60 per IP per minute and each portfolio to 100 active lots. The scheduler coalesces one-off symbol requests for ten minutes. Also rate-limit public reads at the hosting provider and verify proxy IP forwarding. Review PSX redistribution permissions. Update About and privacy text before publishing.
-- On a private staging host use two independent browser profiles. Add different holdings, refresh, compare overview, charts, Ask and briefing. Import and clear in one profile and verify the other is unchanged. Test denied cross-portfolio access in backend tests, including edits and deletes by ID. Test expiry and deletion. Never use a personal database for staging.
+Install backend requirements and run npm ci in frontend. From backend run `python stage.py --build` and visit http://localhost:8098/welcome. On a fresh staging database add `--seed-market` once to copy market tables from the local database. No holdings are copied. The scheduler is off unless you use `--live`. Keep one scheduler active. A remote preview requires an exact HTTPS `--origin` and STAGING_PASSWORD in backend/.env. Port 8098 stays on loopback behind a reverse proxy. Use the username demo and a unique random staging password at least 24 characters long. The staging password protects the whole preview and is unrelated to portfolio storage.
+
+## Release checks
+
+- Set FRONTEND_ORIGIN to the exact HTTPS origin and run one worker. Enforce the proxy body limit and rate limits. Confirm PSX publication permissions before public release.
+- In frontend run `npm run e2e -- --config playwright.public.config.ts`. With the local preview running, run `npm run e2e -- --config public-tests/stage.config.ts`.
+- Check import, reload, export, delete, sample mode, and separation in two browser profiles. Verify the site opens Home directly on return. Keep private backups off the web root.
 
 ## Hosting example for an Ubuntu VPS
 
@@ -92,7 +95,7 @@ sudo systemctl reload caddy
 curl -fsS https://example.com/health
 ```
 
-8. Repeat the two-browser checks using test data, check the certificate and scheduler logs, and test restoring an encrypted database backup. Verify Settings offers installation on supported browsers. An installed web app may have separate cookie storage. Offline mode opens the app shell only.
+8. Repeat the two-browser checks using test data, check the certificate and scheduler logs, and test restoring an encrypted database backup. Verify Settings offers installation on supported browsers. An installed web app may have separate browser storage. Offline mode opens the app shell only.
 
 
 ## Verify the exact deployment

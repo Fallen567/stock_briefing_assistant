@@ -290,3 +290,14 @@ html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-chi
     animation: backdrop-drift 24s ease-in-out infinite alternate;
   }
 }
+
+/* Keep the central reading area clear even when the folds rise on scroll. */
+.signal-hero { background: linear-gradient(180deg,var(--surface) 40%,color-mix(in srgb,var(--accent) 7%,var(--surface))); }
+.signal-veil { mask-image: radial-gradient(ellipse 49% 82% at 50% 7%, transparent 81%, black 99%); }
+.signal-heading { font-size: clamp(2.7rem,7.1vw,6.7rem); font-weight: 600; line-height: 1.02; letter-spacing: -.061em; }
+.signal-heading span:last-child,.signal-serif { font-family: Georgia,'Times New Roman',serif; font-weight: 400; font-style: italic; letter-spacing: -.041em; }
+.signal-heading span:last-child { font-size: .94em; line-height: 1.08; }
+@media(max-width: 700px){
+  .signal-veil { mask-image: linear-gradient(transparent 78%,black 89%); }
+  .signal-heading {font-size:clamp(2rem,10vw,4rem)}
+}

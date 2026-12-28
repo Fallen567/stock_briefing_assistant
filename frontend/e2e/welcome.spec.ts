@@ -15,13 +15,14 @@ async function presetSettings(page: Page, s: Record<string, unknown>) {
 
 test.describe('new tab', () => {
 test.use({ introSeen: false })
-test('fresh launch after setup and persistent art switch', async ({ page }) => {
+test('returning users go straight to the dashboard and can pause art from About', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('intro.done', '1'))
   await page.goto('/')
-  await expect(page).toHaveURL(/\/welcome$/)
-  await page.getByRole('button', { name: 'Background art on' }).click()
+  await expect(page.getByTestId('greeting')).toBeVisible()
+  await page.goto('/welcome')
+  await page.getByTestId('welcome-art-pause').click()
   await page.reload()
-  await expect(page.getByTestId('welcome-art')).toHaveCount(0)
+  await expect(page.getByTestId('welcome-art-pause')).toContainText('Play')
   await page.getByTestId('welcome-enter').click()
   await expect(page.getByTestId('greeting')).toBeVisible()
 })
@@ -37,26 +38,14 @@ test.describe('first visit', () => {
     await request.delete(`${API}/api/sample-portfolio`)
   })
 
-  test('lands on the front door, sets up with a name, and is greeted on Home; the same tab goes straight in', async ({ page }) => {
+  test('a first visit opens the importer directly without setup', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/welcome$/)
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('explained in a minute')
-    await expect(page.getByTestId('welcome-live')).toContainText('KSE-100') // real saved numbers, not marketing figures
+    await expect(page.getByTestId('welcome-live')).toContainText('KSE-100')
     await page.getByTestId('welcome-enter').click()
-    const dialog = page.getByRole('dialog', { name: 'Welcome to PSX Briefing' })
-    await expect(dialog).toBeVisible()
-    await dialog.getByLabel(/What should we call you/).fill('Aimen')
-    await dialog.getByRole('button', { name: 'Next' }).click()
-    await dialog.getByRole('button', { name: 'Next' }).click()
-    await dialog.getByTestId('bg-dusk').click()
-    await dialog.getByRole('button', { name: 'Done' }).click()
-    await expect(dialog).toBeHidden()
-    await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening), Aimen\.$/)
-    await expect(page.getByTestId('backdrop')).toHaveAttribute('data-background', 'dusk')
-
+    await expect(page.getByRole('dialog', {name:'Import from CSV'})).toBeVisible()
     await page.goto('/')
-    await expect(page).toHaveURL(/\/$/) // set up once: no detour through the landing page again
-    await expect(page.getByTestId('greeting')).toContainText('Aimen')
+    await expect(page.getByTestId('greeting')).toBeVisible()
   })
 
   test('a deep link on a first visit comes back to that page after opening the portfolio', async ({ page }) => {
@@ -83,7 +72,7 @@ test.describe('returning visitor', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/welcome')
     await page.getByRole('heading', { name: 'Three steps' }).scrollIntoViewIfNeeded()
-    const opacity = await page.getByRole('heading', { name: 'Three steps' }).evaluate((el) => getComputedStyle(el.closest('div')!).opacity)
+    const opacity = await page.getByRole('heading', { name: 'Three steps' }).evaluate((el) => getComputedStyle(el.closest('section')!).opacity)
     expect(opacity).toBe('1')
     await expect(page.getByTestId('welcome-art-pause')).toHaveCount(0)
   })
@@ -143,7 +132,7 @@ for (const v of VARIANTS) {
       await expect(page.getByTestId('welcome-live')).toContainText('KSE-100')
       await shot(page, 'landing-top', v.id)
       // scroll through once so every section has revealed, then take the whole page
-      for (const name of ['Six ways it helps', 'Three steps']) await page.getByRole('heading', { name }).scrollIntoViewIfNeeded()
+      for (const name of ['One brief. Six ways in.', 'Three steps']) await page.getByRole('heading', { name }).scrollIntoViewIfNeeded()
       await page.getByTestId('welcome-enter-bottom').scrollIntoViewIfNeeded()
       await shot(page, 'landing-full', v.id, true)
       expectClean(await audit(page, 'landing'))

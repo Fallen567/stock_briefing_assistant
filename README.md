@@ -6,7 +6,11 @@ A calm daily briefing for a Pakistan Stock Exchange portfolio. Information only,
 
 Home ranks daily changes in rupees by stock or sector. Switch between Beginner, Standard and Advanced in the impact panel. Expand a stock row to inspect its recent closing prices, the number of rising days and how often its moves were unusual. The level of detail depends on your selected mode and available history. Try Wind trails or Tidal flow in Settings > Appearance > Background, or choose Plain. Explore market in 3D opens the interactive WebGL terrain.
 
-See [implementation notes and release checklist](docs/product-review.md). Local mode has one portfolio. Never expose it to the public internet.
+See [implementation notes and release checklist](docs/product-review.md). The app saves holdings in this browser. The server checks entries and calculates results in memory. Export CSV from Holdings to back up your data. Never expose the legacy local API to the public internet.
+
+## Quick start for a portfolio
+
+Open /welcome and choose Import portfolio CSV or Enter manually. The template uses symbol,shares,buy_price,buy_date with dates in YYYY-MM-DD. Only confirmed rows are saved. Reopen About this app to see the landing page again. A new port or domain starts a separate browser portfolio. Existing server portfolios are not migrated automatically.
 
 ## Distribution
 

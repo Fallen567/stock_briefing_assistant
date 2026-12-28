@@ -25,6 +25,7 @@ from .data.psx_portal import PsxPortalClient
 from .data.psxdata_provider import PsxdataProvider
 from .db import connect, init_db
 from .deps import get_db
+from .device import lots_adapter
 from .health import build_health
 from .visitors import RefreshQueue, WriteLimit, purge_expired
 from .jobs import Jobs
@@ -102,7 +103,19 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def privacy(request: Request, call_next):
-        if get_settings().public_portfolios:
+        device = request.headers.get("x-portfolio-method")
+        if device and request.method == "POST":
+            if device not in {"GET", "POST", "PUT", "DELETE"}:
+                return JSONResponse(status_code=400, content={"detail": "Invalid method."})
+            try:
+                payload = await request.json()
+                if not isinstance(payload, dict) or len(payload["deviceLots"]) > 510:
+                    raise ValueError()
+                request.state.device_lots = lots_adapter.validate_python(payload["deviceLots"])
+            except (TypeError, ValueError, KeyError):
+                return JSONResponse(status_code=422, content={"detail": "Invalid browser portfolio."})
+            request.scope["method"] = device
+        if get_settings().public_portfolios or hasattr(request.state, "device_lots"):
             if request.method not in {"GET", "HEAD", "OPTIONS"}:
                 origins = {o.strip() for o in get_settings().frontend_origin.split(",")}
                 if request.headers.get("origin") not in origins:

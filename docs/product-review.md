@@ -32,7 +32,7 @@ Follow-up analysis. Add sector divergence, a dated digest of notices since the l
 
 ## Before public hosting
 
-The current service uses a shared SQLite portfolio. Keep this version local. A public multi-user release needs authenticated account isolation for holdings, imports, briefings and stored data, or an explicitly read-only demo that cannot modify personal records. Verify persistence, backup and recovery, a single scheduled fetch process, HTTPS, production origins, privacy controls, data publication permissions and smoke tests from a clean checkout. Include pre-existing untracked source files required by the build. Never publish local databases, model caches or secrets.
+The device-first build uses IndexedDB and request-only portfolio calculations. Keep the legacy server storage mode private. See [hosting](hosting.md). Verify persistence, backup and recovery, a single scheduled fetch process, HTTPS, production origins, privacy controls, data publication permissions and smoke tests from a clean checkout. Include pre-existing untracked source files required by the build. Never publish local databases, model caches or secrets.
 
 
 ### Phase 13 verification record

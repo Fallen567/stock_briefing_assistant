@@ -9,7 +9,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..visitors import COOKIE
+from ..device import changed
 from ..settings import get_settings
 from ..deps import get_db, request_sync, session_dates, today_pkt
 from ..services import portfolio as svc
@@ -54,7 +54,7 @@ def list_holdings(request: Request, conn=Depends(get_db)):
 def add_holding(lot: LotIn, request: Request, conn=Depends(get_db), today: date = Depends(today_pkt)):
     symbol = _check(conn, lot, today)
     lot_id = svc.add_lot(conn, symbol, lot.shares, lot.buy_price, lot.buy_date)
-    return {"id": lot_id, "sync_requested": request_sync(request, [symbol])}
+    return changed(conn, {"id": lot_id, "sync_requested": request_sync(request, [symbol])})
 
 
 @router.put("/holdings/{lot_id}")
@@ -62,21 +62,21 @@ def edit_holding(lot_id: int, lot: LotIn, request: Request, conn=Depends(get_db)
     symbol = _check(conn, lot, today)
     if not svc.update_lot(conn, lot_id, symbol, lot.shares, lot.buy_price, lot.buy_date):
         raise HTTPException(404, detail="That holding no longer exists. Refresh the page.")
-    return {"id": lot_id, "sync_requested": request_sync(request, [symbol])}
+    return changed(conn, {"id": lot_id, "sync_requested": request_sync(request, [symbol])})
 
 
 @router.delete("/holdings/{lot_id}")
 def remove_holding(lot_id: int, conn=Depends(get_db)):
     if not svc.delete_lot(conn, lot_id):
         raise HTTPException(404, detail="That holding no longer exists. Refresh the page.")
-    return {"id": lot_id, "deleted": True}
+    return changed(conn, {"id": lot_id, "deleted": True})
 
 
 @router.post("/holdings/{lot_id}/restore")
 def undo_remove(lot_id: int, conn=Depends(get_db)):
     if not svc.restore_lot(conn, lot_id):
         raise HTTPException(404, detail="Nothing to restore: that holding wasn't deleted.")
-    return {"id": lot_id, "restored": True}
+    return changed(conn, {"id": lot_id, "restored": True})
 
 
 @router.get("/holdings/template.csv")
@@ -104,13 +104,13 @@ def import_csv(body: CsvImport, request: Request, conn=Depends(get_db), today: d
         conn.commit()
         imported = len(good)
         synced = request_sync(request, [r.symbol for r in good])
-    return {
+    return changed(conn, {
         "rows": [asdict(r) for r in rows],
         "valid": len(good),
         "invalid": len(rows) - len(good),
         "imported": imported,
         "sync_requested": synced,
-    }
+    })
 
 
 @router.post("/sample-portfolio", status_code=201)
@@ -123,20 +123,9 @@ def create_sample(request: Request, conn=Depends(get_db), today: date = Depends(
     except svc.SampleUnavailable as exc:
         raise HTTPException(409, detail=str(exc)) from exc
     symbols_added = [x["symbol"] for x in svc.portfolio_view(conn)["holdings"]]
-    return {"ids": ids, "sync_requested": request_sync(request, symbols_added)}
+    return changed(conn, {"ids": ids, "sync_requested": request_sync(request, symbols_added)})
 
 
 @router.delete("/sample-portfolio")
 def delete_sample(conn=Depends(get_db)):
-    return {"removed": svc.remove_sample(conn)}
-
-
-@router.delete("/visitor-portfolio")
-def erase_visitor(response: Response, conn=Depends(get_db)):
-    if not get_settings().public_portfolios:
-        raise HTTPException(404)
-    with conn:
-        conn.execute("DELETE FROM holdings WHERE owner=portfolio_owner()")
-        conn.execute("DELETE FROM visitors WHERE owner=portfolio_owner()")
-    response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="strict")
-    return {"deleted": True}
+    return changed(conn, {"removed": svc.remove_sample(conn)})

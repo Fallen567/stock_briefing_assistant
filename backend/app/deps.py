@@ -6,7 +6,7 @@ from datetime import date
 
 import sqlite3
 from fastapi import HTTPException, Request, Response
-from .visitors import bind_visitor
+from .device import prepare
 
 from functools import lru_cache
 
@@ -18,8 +18,8 @@ def get_db(request: Request, response: Response):
     """One short-lived connection per request (SQLite connections aren't shared across threads)."""
     conn = connect(get_settings().resolved_db_path())
     try:
-        if get_settings().public_portfolios:
-            bind_visitor(conn, request, response)
+        if get_settings().public_portfolios or hasattr(request.state, "device_lots"):
+            prepare(conn, getattr(request.state, "device_lots", []), today_pkt(request))
         yield conn
     except sqlite3.IntegrityError as exc:
         if str(exc) == "visitor_limit":

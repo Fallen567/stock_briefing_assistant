@@ -2,7 +2,7 @@ import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
 import { useToast } from '@/components/Toast'
 import { Button } from '@/components/ui/button'
-import { errorMessage, removeSample, restoreLot, type Lot } from '@/lib/api'
+import { errorMessage, removeSample, restoreSample, type Lot } from '@/lib/api'
 
 /** Says plainly that these holdings are a sample, and how the buy prices were obtained. */
 export function SampleBanner({ lots }: { lots: Lot[] }) {
@@ -22,7 +22,7 @@ export function SampleBanner({ lots }: { lots: Lot[] }) {
           action: {
             label: 'Undo',
             onClick: () => {
-              Promise.all(ids.map(restoreLot)).catch((err: unknown) => notify(errorMessage(err)))
+              restoreSample(ids).catch((err: unknown) => notify(errorMessage(err)))
             },
           },
           focusAction: true,

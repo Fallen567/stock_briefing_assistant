@@ -1,3 +1,4 @@
+import { onDevice, readPortfolio, storePortfolio } from './devicePortfolio'
 import { getAppSettings } from '@/lib/appSettings'
 
 /** Thin client for the backend. The UI only ever talks to our own service; the backend's scheduler does the fetching. */
@@ -512,9 +513,16 @@ async function request<T>(
   init: { method?: string; body?: unknown; signal?: AbortSignal; changesHoldings?: boolean } = {},
 ): Promise<T> {
   const { method = 'GET', body, signal, changesHoldings = method !== 'GET' } = init
+  const personal = onDevice && !/^\/api\/(market|symbols|history\?)/.test(path)
+  const snapshot = personal ? await readPortfolio() : null
   let res: Response
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    res = await fetch(`${API_URL}${path}`, snapshot ? {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', 'X-Portfolio-Method': method },
+      body: JSON.stringify({ ...Object(body), deviceLots: snapshot.rows }),
+    } : {
       method,
       credentials: 'include',
       signal,
@@ -539,6 +547,11 @@ async function request<T>(
     throw new ApiError(`The data service answered with an error (HTTP ${res.status}).`)
   }
   const data = (await res.json()) as T
+  if (changesHoldings && snapshot) {
+    const rows = (data as {deviceLots?: Parameters<typeof storePortfolio>[1]}).deviceLots
+    if (!Array.isArray(rows)) throw new ApiError('Update the data service before saving your portfolio.')
+    await storePortfolio(snapshot.version, rows)
+  }
   if (changesHoldings) window.dispatchEvent(new Event(HOLDINGS_CHANGED))
   return data
 }
@@ -555,7 +568,9 @@ export const getHistory = (symbols: string[], days = 30, signal?: AbortSignal) =
   request<{ days: number; series: Record<string, SeriesPoint[]> }>(
     `/api/history?symbols=${encodeURIComponent(symbols.join(','))}&days=${days}`, { signal })
 export const getSince = (previousValue: number, previousCost: number, signal?: AbortSignal) =>
-  request<Since>(`/api/overview/since?previous_value=${previousValue}&previous_cost=${previousCost}`, { signal })
+  request<Since>('/api/overview/since', {
+    method: 'POST', body: { previous_value: previousValue, previous_cost: previousCost }, changesHoldings: false, signal,
+  })
 export const getBriefing = (length: Briefing['length'], signal?: AbortSignal) =>
   request<Briefing>(`/api/briefing/today?length=${length}&sensitivity=${sens()}`, { signal })
 export const askQuestion = (input: AskInput, signal?: AbortSignal) =>
@@ -571,11 +586,23 @@ export const searchSymbols = (q: string, signal?: AbortSignal) =>
   request<{ results: SymbolResult[] }>(`/api/symbols?q=${encodeURIComponent(q)}&limit=8`, { signal }).then((r) => r.results)
 export const addLot = (lot: LotInput) => request<{ id: number }>('/api/holdings', { method: 'POST', body: lot })
 export const updateLot = (id: number, lot: LotInput) => request<{ id: number }>(`/api/holdings/${id}`, { method: 'PUT', body: lot })
-export const erasePortfolio = () => request<unknown>('/api/visitor-portfolio', { method: 'DELETE', changesHoldings: false })
+export const erasePortfolio = () => readPortfolio().then(s => storePortfolio(s.version, []))
 export const deleteLot = (id: number) => request<unknown>(`/api/holdings/${id}`, { method: 'DELETE' })
 export const restoreLot = (id: number) => request<unknown>(`/api/holdings/${id}/restore`, { method: 'POST' })
+export async function restoreSample(ids: number[]) {
+  if (!onDevice) return Promise.all(ids.map(restoreLot))
+  // Restore the entire batch in one transaction. Parallel single-row saves can overwrite one another.
+  const snapshot = await readPortfolio()
+  const selected = new Set(ids)
+  const rows = snapshot.rows.filter(row => row.is_sample && row.deleted && selected.has(row.id))
+  if (rows.length !== selected.size) throw new ApiError('These sample entries are no longer available.')
+  for (const row of rows) row.deleted = false
+  if (snapshot.rows.filter(row => !row.deleted).length > 500) throw new ApiError('This portfolio already has too many entries to restore the sample.')
+  await storePortfolio(snapshot.version, snapshot.rows)
+  window.dispatchEvent(new Event(HOLDINGS_CHANGED))
+}
 export const importCsv = (csv: string, dryRun: boolean) =>
-  request<ImportResult>('/api/holdings/import', { method: 'POST', body: { csv, dry_run: dryRun } })
+  request<ImportResult>('/api/holdings/import', { method: 'POST', body: { csv, dry_run: dryRun }, changesHoldings: !dryRun })
 export const createSample = () => request<{ ids: number[] }>('/api/sample-portfolio', { method: 'POST' })
 export const removeSample = () => request<{ removed: number }>('/api/sample-portfolio', { method: 'DELETE' })
 export const TEMPLATE_URL = `${API_URL}/api/holdings/template.csv`

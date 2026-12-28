@@ -6,7 +6,7 @@ import hashlib
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
 from .. import storage
 from ..services import analytics
@@ -129,6 +129,13 @@ def portfolio_history(request: Request, days: int = Query(30, ge=1, le=hist.MAX_
     """What today's holdings were worth at each saved close (only days where every held stock has one)."""
     today, _ = session_dates(request)
     return {"days": days, **hist.portfolio_history(conn, days, today)}
+
+
+@router.post("/overview/since")
+def compare_visit(previous_value: float = Body(..., ge=0, allow_inf_nan=False),
+                  previous_cost: float = Body(..., ge=0, allow_inf_nan=False), conn=Depends(get_db)):
+    """Keep the earlier portfolio totals out of web server URL logs."""
+    return since(previous_value, previous_cost, conn)
 
 
 @router.get("/overview/since")

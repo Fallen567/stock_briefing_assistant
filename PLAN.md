@@ -407,6 +407,8 @@ PLAN.md  CLAUDE.md  README.md
 20. **Desktop distribution.** Package a Windows launch experience with the local backend.
 21. **Mobile distribution.** Prepare an Android client for the hosted site. The production hostname is supplied by the student.
 
+22. **Device-first upload and visual refresh.** Browser storage owns the portfolio. Python uses request-only temporary lots with shared market data. Allow CSV backup, import, manual entry and sample exploration without setup. Keep the landing hierarchy and use a decorative motion study with a reduced-motion alternative on Welcome and Portfolio.
+
 ## 9. Open questions for the student
 - **History source: decided 2026-12-05.** `HISTORY_SOURCE=psx_file` (default): PSX's public daily market summary download, `https://dps.psx.com.pk/download/mkt_summary/YYYY-MM-DD.Z` (a ZIP with one `closing11.lis` text file: `day|symbol|sector|name|open|high|low|close|volume|previous close` for every share that traded). A plain GET with the app's honest User-Agent, no token, no spoofing; checked 2026-12-05 for 4 Dec 2026 and 4 Dec 2025. Job `fill_history` (every 30 min and at startup) reads missing trading days newest first, up to 120 per run, 2 s apart, and remembers holidays (no file) so they are not asked again. psxdata stays opt-in (`HISTORY_SOURCE=psxdata`) and is not used.
 - The file has **no KSE-100 level**. The index keeps the levels the app saves itself (derived/estimated after each close, see `storage.save_daily_closes`); days the app was off have no index point. Optional later: an EODHD free key for the index only.
