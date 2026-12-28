@@ -1,3 +1,4 @@
+import { FrequentStocks } from './FrequentStocks'
 import { Impact } from './Impact'
 import { Plus, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -196,6 +197,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
       </div>
 
       {!k.missing_quotes && <SinceLastVisit key={overview.position_key} overview={overview} />}
+      <FrequentStocks />
       {overview.impact && <Impact data={overview.impact} advanced={overview.advanced} />}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

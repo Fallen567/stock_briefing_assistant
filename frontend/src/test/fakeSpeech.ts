@@ -110,3 +110,24 @@ export function makeBriefing(overrides: Partial<Briefing> = {}): Briefing {
     ...overrides,
   }
 }
+
+/** The same briefing as the backend writes it in Urdu (lang=ur): same numbers, kept left-to-right in isolates. */
+export function makeUrduBriefing(overrides: Partial<Briefing> = {}): Briefing {
+  const sentences: Briefing['sentences'] = [
+    { id: 'm1', section: 'market', key: 'a', text: 'کے ایس ای-100 آج بڑھا، ⁦0.35%⁩ اضافہ (⁦+120.5⁩ پوائنٹس)۔', speech: 'کے ایس ای 100 آج بڑھا، 0.35 فیصد اضافہ، پلس 120.5 پوائنٹس۔' },
+    { id: 'p2', section: 'portfolio', key: 'c', text: 'آپ کا پورٹ فولیو آج ⁦3,200⁩ روپے (⁦−0.40%⁩) گرا ہے۔', speech: 'آپ کا پورٹ فولیو آج 3,200 روپے، مائنس 0.40 فیصد گرا ہے۔' },
+    { id: 'p3', section: 'portfolio', key: 'd', text: 'OGDC آپ کے پورٹ فولیو کا ⁦26%⁩ ہے۔', speech: 'OGDC آپ کے پورٹ فولیو کا 26 فیصد ہے۔' },
+    { id: 'a4', section: 'attention', key: 'e', text: 'BAFL اپنی روزانہ کی بالائی قیمت کی حد تک پہنچ گیا۔', speech: 'BAFL اپنی روزانہ کی بالائی قیمت کی حد تک پہنچ گیا۔' },
+    { id: 'a5', section: 'attention', key: 'f', text: 'صرف معلومات، سرمایہ کاری کا مشورہ نہیں۔', speech: 'صرف معلومات، سرمایہ کاری کا مشورہ نہیں۔' },
+  ]
+  return makeBriefing({
+    lang: 'ur',
+    sections: [
+      { id: 'market', title: 'مارکیٹ', first: 0, count: 1 },
+      { id: 'portfolio', title: 'آپ کا پورٹ فولیو', first: 1, count: 2 },
+      { id: 'attention', title: 'توجہ طلب', first: 3, count: 2 },
+    ],
+    sentences,
+    ...overrides,
+  })
+}

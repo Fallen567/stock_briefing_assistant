@@ -7,6 +7,7 @@ import { AskSheet } from '@/components/ask/AskSheet'
 import { BriefingProvider, useBriefing } from '@/components/briefing/BriefingProvider'
 import { ToastProvider } from '@/components/Toast'
 import { ApiError, askQuestion, type AskReply } from '@/lib/api'
+import { setLearning } from '@/lib/learning'
 import { FakeEngine, makeBriefing, voice } from './fakeSpeech'
 import { FakeMic, makeVoiceDeps } from './fakeVoice'
 
@@ -444,5 +445,32 @@ describe('Ask sheet: the microphone', () => {
     expect(ctx.closed).toBe(true)
     delete (window as unknown as { AudioContext?: unknown }).AudioContext
     sound.stop()
+  })
+})
+
+describe('Ask sheet: personalized suggestions', () => {
+  const firstChip = (d: HTMLElement) => within(within(d).getByRole('list')).getAllByRole('button')[0]
+
+  it('moves a question asked three times to the top, and a reset restores the default order', async () => {
+    ask.mockResolvedValue(reply({ intent: 'unusual', symbol: null, link: null }))
+    setLearning(true)
+    mount()
+    const { user, dialog } = await openSheet()
+    for (let i = 0; i < 3; i++) {
+      const d = await dialog()
+      expect(within(d).getByText('Try asking')).toBeVisible() // not learned yet
+      await user.click(within(d).getByRole('button', { name: 'Anything unusual today?' }))
+      await screen.findByRole('region', { name: 'Answer' })
+      await user.keyboard('{Escape}')
+    }
+    let d = await dialog()
+    expect(within(d).getByText('Frequently asked first')).toBeVisible()
+    expect(firstChip(d)).toHaveTextContent('Anything unusual today?')
+    await user.keyboard('{Escape}')
+
+    act(() => void setLearning(true)) // Settings → Reset learned preferences
+    d = await dialog()
+    expect(within(d).getByText('Try asking')).toBeVisible()
+    expect(firstChip(d)).toHaveTextContent('How is my portfolio doing?')
   })
 })

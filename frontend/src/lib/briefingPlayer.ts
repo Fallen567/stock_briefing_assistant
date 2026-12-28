@@ -12,15 +12,18 @@
  * - Pause is sentence-level (cancel, then speak that sentence again on resume). It is the only approach that
  *   works the same in Chrome, Edge and Android, where native pause/resume is unreliable.
  * - Never autoplays: speech only begins from a user's action (start, play, seek, test).
+ * - LANGUAGE FOLLOWS THE VOICE: an Urdu voice (ur-PK) gets the Urdu briefing, any other voice the English one.
+ *   The transcript and the voice always use the same sentences. If the Urdu wording cannot be had, we say so
+ *   and stay silent: an Urdu voice is never made to read English text.
  */
 import { learn, period } from './learning'
-import type { Briefing } from '@/lib/api'
+import type { Briefing, BriefingLang } from '@/lib/api'
 import { errorMessage } from '@/lib/api'
 import { DEFAULT_SETTINGS, type BriefingSettings } from '@/lib/briefingSettings'
-import { chooseVoice, type SpeakHandlers, type SpeechEngine, type VoiceInfo } from '@/lib/speech'
+import { briefingLanguage, chooseVoice, type SpeakHandlers, type SpeechEngine, type VoiceInfo } from '@/lib/speech'
 
 export type PlayerStatus = 'idle' | 'loading' | 'starting' | 'playing' | 'paused' | 'ended' | 'error'
-export type PlayerErrorKind = 'load' | 'no-voices' | 'blocked' | 'speech' | 'no-sound' | 'unsupported'
+export type PlayerErrorKind = 'load' | 'no-voices' | 'blocked' | 'speech' | 'no-sound' | 'unsupported' | 'translation'
 
 export interface PlayerError {
   kind: PlayerErrorKind
@@ -47,7 +50,7 @@ export interface PlayerState {
 
 export interface PlayerDeps {
   engine: SpeechEngine
-  fetchBriefing: (length: BriefingSettings['length']) => Promise<Briefing>
+  fetchBriefing: (length: BriefingSettings['length'], lang: BriefingLang) => Promise<Briefing>
   settings?: BriefingSettings
   saveSettings?: (s: BriefingSettings) => void
   /** How long to wait for the first `start` event before reporting "no sound". */
@@ -56,7 +59,34 @@ export interface PlayerDeps {
   voiceWaitMs?: number
 }
 
-const TEST_SENTENCE = 'This is how the briefing will sound. Information only, not investment advice.'
+const TEST_SENTENCE: Record<BriefingLang, string> = {
+  en: 'This is how the briefing will sound. Information only, not investment advice.',
+  ur: 'بریفنگ اس آواز میں ایسے سنائی دے گی۔ صرف معلومات، سرمایہ کاری کا مشورہ نہیں۔',
+}
+
+/** Letters of the Arabic script, which Urdu is written in. */
+const URDU_SCRIPT = /[\u0600-\u06FF]/
+
+const langOf = (b: Briefing): BriefingLang => b.lang ?? 'en'
+
+const TRANSLATION_MISSING =
+  'The Urdu version of today’s briefing is not available right now, so it was not read out in English with the Urdu voice. ' +
+  'Press play to try again, or choose an English voice in Settings to hear it in English.'
+
+/** Did the server really send the language we asked for? An Urdu request must come back in Urdu script. */
+function languageProblem(brief: Briefing, lang: BriefingLang): string | null {
+  if (langOf(brief) !== lang) return lang === 'ur' ? TRANSLATION_MISSING : 'The briefing came back in the wrong language. Press play to try again.'
+  if (lang === 'ur' && brief.sentences.length > 0 && !brief.sentences.some((s) => URDU_SCRIPT.test(s.text))) return TRANSLATION_MISSING
+  return null
+}
+
+interface StartOptions {
+  /** Begin at the start of this section (used when switching language: sentence numbers differ between languages). */
+  section?: BriefingSection['id']
+  /** Load the briefing but do not speak: wait in this state (switching language while paused or finished). */
+  hold?: 'paused' | 'idle'
+}
+type BriefingSection = Briefing['sections'][number]
 
 export class BriefingPlayer {
   private awaitingStart = false
@@ -112,6 +142,7 @@ export class BriefingPlayer {
     const voice = chooseVoice(voices, this.state.settings.voiceURI)
     const same = voices.length === this.state.voices.length && voice?.voiceURI === this.state.voice?.voiceURI
     if (same) return
+    const langBefore = this.wantedLang()
     const patch: Partial<PlayerState> = { voices, voice }
     if (voices.length > 0 && this.state.error?.kind === 'no-voices') {
       patch.error = null
@@ -120,6 +151,8 @@ export class BriefingPlayer {
     }
     this.set(patch)
     if (voices.length > 0) this.voiceWaiters.splice(0).forEach((resolve) => resolve())
+    // The voice in use changed language (for example the saved Urdu voice was removed): fetch the matching text.
+    if (this.wantedLang() !== langBefore) this.relanguage()
   }
 
   // ------------------------------------------------------------------ public actions
@@ -134,20 +167,33 @@ export class BriefingPlayer {
     void this.start()
   }
 
-  /** Fetch a fresh briefing and begin speaking it from sentence `from`. */
-  async start(from = 0) {
+  /** Fetch a fresh briefing, in the language of the chosen voice, and begin speaking it from sentence `from`. */
+  async start(from = 0, opts: StartOptions = {}) {
     const token = this.newSession()
+    const lang = this.wantedLang()
     this.set({ open: true, status: 'loading', error: null, note: null, speaking: false, charIndex: null, testing: false })
     let brief: Briefing
     try {
-      brief = await this.deps.fetchBriefing(this.state.settings.length)
+      brief = await this.deps.fetchBriefing(this.state.settings.length, lang)
     } catch (err) {
       if (token !== this.token) return
       this.set({ status: 'error', error: { kind: 'load', message: `The briefing could not be loaded. ${errorMessage(err)}` } })
       return
     }
     if (token !== this.token) return
-    this.set({ brief, index: Math.min(Math.max(from, 0), Math.max(brief.sentences.length - 1, 0)) })
+    const problem = languageProblem(brief, lang)
+    if (problem) {
+      // Never show or speak the wrong language: drop it and explain.
+      this.set({ status: 'error', brief: null, index: 0, error: { kind: lang === 'ur' ? 'translation' : 'load', message: problem } })
+      return
+    }
+    const sectionFirst = opts.section ? brief.sections.find((s) => s.id === opts.section)?.first : undefined
+    const at = sectionFirst ?? from
+    this.set({ brief, index: Math.min(Math.max(at, 0), Math.max(brief.sentences.length - 1, 0)) })
+    if (opts.hold) {
+      this.set({ status: opts.hold })
+      return
+    }
     this.awaitingStart = true
     await this.speakFrom(token)
   }
@@ -198,9 +244,16 @@ export class BriefingPlayer {
   }
 
   setVoice(voiceURI: string | null) {
+    const langBefore = this.wantedLang()
     this.updateSettings({ voiceURI })
     this.set({ voice: chooseVoice(this.state.voices, voiceURI) })
+    if (this.wantedLang() !== langBefore) return this.relanguage()
     if (this.isSounding()) void this.beginAt(this.state.index)
+  }
+
+  /** The language the briefing must be in for the voice now chosen. */
+  wantedLang(): BriefingLang {
+    return briefingLanguage(this.state.voice)
   }
 
   setLength(length: BriefingSettings['length']) {
@@ -219,7 +272,7 @@ export class BriefingPlayer {
     }
     this.set({ testing: true, note: null })
     let started = false
-    this.speakUtterance(TEST_SENTENCE, token, {
+    this.speakUtterance(TEST_SENTENCE[this.wantedLang()], token, {
       onStart: () => {
         started = true
         window.clearTimeout(this.watchdog)
@@ -260,6 +313,30 @@ export class BriefingPlayer {
     return at > 0 ? brief.sections[at - 1].first : brief.sections[at].first
   }
 
+  /** The id of the section that holds sentence `index` of the loaded briefing. */
+  private sectionIdAt(index: number): BriefingSection['id'] | undefined {
+    return this.state.brief?.sections.find((s) => index >= s.first && index < s.first + s.count)?.id
+  }
+
+  /**
+   * The voice changed language (English <-> Urdu). The loaded sentences are in the old language, so fetch them
+   * again in the new one and carry on from the same SECTION (the two languages can have different sentence
+   * counts). Playing keeps playing, paused stays paused, finished waits for Play.
+   */
+  private relanguage() {
+    const { brief, index, status } = this.state
+    if (status === 'loading') return void this.start()
+    if (!brief) {
+      // A failed Urdu attempt is not worth showing once the user picked an English voice.
+      if (this.state.error?.kind === 'translation') this.set({ status: 'idle', error: null })
+      return
+    }
+    const section = this.sectionIdAt(index)
+    if (this.isSounding()) return void this.start(0, { section })
+    if (status === 'paused') return void this.start(0, { section, hold: 'paused' })
+    void this.start(0, { hold: 'idle' }) // idle, ended or error: show the new language, play from the top
+  }
+
   /** Move while playing (speak there), while paused (stay paused, just move), otherwise start there. */
   private jump(index: number) {
     if (this.state.status === 'paused') this.set({ index, charIndex: null })
@@ -289,6 +366,10 @@ export class BriefingPlayer {
       return
     }
     if (token !== this.token) return
+    // The voice that will speak may only be known now (voices load late). If the sentences are in the other
+    // language, fetch the right ones first: an Urdu voice never reads English text, and the reverse.
+    const { brief, index } = this.state
+    if (brief && langOf(brief) !== this.wantedLang()) return void this.start(0, { section: this.sectionIdAt(index) })
     this.speakCurrent(token)
   }
 

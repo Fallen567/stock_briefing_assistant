@@ -30,7 +30,7 @@ export function BriefingSettingsCard() {
         <p className="mt-2 text-xs text-muted" role="status">
           {state.voices.length === 0
             ? 'No voices were found in this browser. The briefing can still be read as text. Chrome and Edge usually have natural English voices.'
-            : (state.note ?? 'Voices from Pakistan, India and the UK are listed first.')}
+            : (state.note ?? 'Voices from Pakistan, India and the UK are listed first. An Urdu voice (ur-PK) reads the briefing in Urdu.')}
         </p>
       </div>
 

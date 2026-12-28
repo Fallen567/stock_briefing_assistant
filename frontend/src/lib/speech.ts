@@ -109,6 +109,16 @@ export function sortVoices(voices: VoiceInfo[]): VoiceInfo[] {
   return [...voices].sort((a, b) => voiceScore(a) - voiceScore(b) || a.name.localeCompare(b.name))
 }
 
+/** Is this an Urdu voice (for example "Microsoft Asad - Urdu (Pakistan)", lang "ur-PK")? */
+export function isUrduVoice(v: Pick<VoiceInfo, 'lang'> | null | undefined): boolean {
+  return !!v && /^ur([-_]|$)/i.test(v.lang)
+}
+
+/** The briefing language that goes with a voice: an Urdu voice reads the Urdu briefing, every other voice English. */
+export function briefingLanguage(v: Pick<VoiceInfo, 'lang'> | null | undefined): 'en' | 'ur' {
+  return isUrduVoice(v) ? 'ur' : 'en'
+}
+
 /** The user's saved voice if it still exists, else the best English one, else nothing (browser default). */
 export function chooseVoice(voices: VoiceInfo[], savedURI: string | null): VoiceInfo | null {
   if (savedURI) {
