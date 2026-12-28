@@ -90,6 +90,25 @@ def test_device_sample(visitors):
     assert not symbols(a)
 
 
+def test_repository_sample_portfolios(visitors):
+    client, other, _ = visitors
+    directory = Path(__file__).resolve().parents[2] / "sample-portfolios"
+    files = sorted(directory.glob("*.csv"))
+    assert len(files) == 4
+    for path, count, companies in zip(files, (3, 4, 8, 6), (3, 4, 8, 3), strict=True):
+        csv_text = path.read_text(encoding="utf-8")
+        for preview in (True, False):
+            reply = send(client, "POST", "/api/holdings/import", [], csv=csv_text, dry_run=preview)
+            assert reply.is_success, (path.name, reply.text)
+            result = reply.json()
+            assert result["invalid"] == 0 and result["valid"] == count, path.name
+            assert result["imported"] == (0 if preview else count)
+        lots = result["deviceLots"]
+        assert len(lots) == count and len({lot["symbol"] for lot in lots}) == companies
+        assert send(client, "GET", "/api/overview", lots).json()["has_holdings"]
+        assert not symbols(other)
+
+
 def test_refresh_queue_and_rate_limit():
     from app.visitors import RefreshQueue, WriteLimit
     calls = []
