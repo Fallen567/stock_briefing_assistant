@@ -2,7 +2,7 @@ import { lazy, Suspense, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useInView, useScroll, useTransform } from 'motion/react'
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
-import { useAppSettings } from '@/hooks/useAppSettings'
+import { useAmbientArt } from '@/hooks/useAppSettings'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { Button } from './ui/button'
 
@@ -12,7 +12,7 @@ const ObjectView=lazy(()=>import('./FolioObject'))
 // Load Three only near the viewport and never run a continuous animation loop.
 export function FolioBridge({holdings=false,paused=false}: {holdings?:boolean;paused?:boolean}) {
   const target=useRef<HTMLElement>(null)
-  const art=useAppSettings().settings.art !== 'off'
+  const art=useAmbientArt()
   const still=useReducedMotion() || paused || !art
   const near=useInView(target,{margin:'300px',once:true})
   const {scrollYProgress}=useScroll({target,offset:['start end','end 75%']})

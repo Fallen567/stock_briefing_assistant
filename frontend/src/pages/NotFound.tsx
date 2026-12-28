@@ -8,7 +8,8 @@ import { LETTERING } from '@/lib/ascii/lettering'
 import { SCENES } from '@/lib/ascii/scenes'
 
 export default function NotFound() {
-  const style = useAppSettings().settings.art
+  const { settings } = useAppSettings()
+  const style = settings.accents && settings.ambient && settings.motion !== 'off' ? settings.art : 'off'
   return (
     <>
       {/* A lighter moment for a dead end (PLAN phase 12): the big 404 and a chart line that wandered off. Decoration only. */}
@@ -23,7 +24,7 @@ export default function NotFound() {
         </div>
       )}
       <PageHeader title="Page not found">That address doesn&rsquo;t exist in this app. Nothing is wrong with your data.</PageHeader>
-      <Button asChild variant="secondary" size="lg">
+      <Button asChild variant="primary" size="lg">
         <Link to="/">Back to Today</Link>
       </Button>
     </>

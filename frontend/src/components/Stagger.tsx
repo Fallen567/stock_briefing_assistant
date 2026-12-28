@@ -12,7 +12,7 @@ const item: Variants = {
 
 /** Cards arrive one after another (40 ms apart). With reduced motion they are simply there. */
 export function Stagger({ children, className }: { children: ReactNode; className?: string }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('transitions')
   return (
     <motion.div className={className} variants={list} initial={reduced ? false : 'hidden'} animate="shown">
       {children}

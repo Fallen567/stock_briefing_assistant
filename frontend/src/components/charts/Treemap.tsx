@@ -32,7 +32,7 @@ function Legend({ mode }: { mode: 'light' | 'dark' }) {
 function Chart({ items }: { items: TreeInput[] }) {
   const { ref, width } = useWidth<HTMLDivElement>()
   const mode = useMode()
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const navigate = useNavigate()
   const tipId = useId()
   const nodes = useRef(new Map<string, SVGGElement>())

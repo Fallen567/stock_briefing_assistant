@@ -49,7 +49,8 @@ function Control({ icon: Icon, label, onClick, disabled, shown }: { icon: Lucide
 export function BriefingPanel() {
   const { player, state } = useBriefing()
   const { status, brief, index, error, note, speaking, charIndex, settings } = state
-  const artStyle = useAppSettings().settings.art
+  const {settings: comfort} = useAppSettings()
+  const artStyle = comfort.accents && comfort.ambient && comfort.motion !== 'off' ? comfort.art : 'off'
   const [pick, setPick] = useState<boolean | null>(null) // null = automatic: open when sound is impossible
 
   // When sound is impossible the text is the briefing, so show it without being asked.
@@ -91,10 +92,11 @@ export function BriefingPanel() {
             {/* An Urdu section title is isolated (bdi) so it reads right-to-left without moving the header's layout. */}
             {section ? <bdi lang={brief?.lang === 'ur' ? 'ur' : undefined}>{section.title}</bdi> : 'Daily briefing'}
           </p>
-          <p role="status" className="truncate text-xs text-muted">
+          <p role="status" className="text-xs text-muted">
             {STATUS_TEXT[status]}
             {hasBrief && status !== 'error' ? ` · sentence ${index + 1} of ${brief.sentences.length}` : ''}
           </p>
+          {hasBrief && comfort.briefingExtras && <p className="text-xs text-muted">About {brief.estimated_seconds} s at normal speed</p>}
         </div>
         {hasBrief && (
           <Button
@@ -110,6 +112,12 @@ export function BriefingPanel() {
         )}
       </div>
 
+      {hasBrief && !error && <>
+        <progress className="brief-progress" aria-label="Briefing progress in sentences" value={status === 'ended' ? brief.sentences.length : index + 1} max={brief.sentences.length}/>
+        {comfort.briefingExtras && <div className="chapters" aria-label="Briefing sections" role="group">
+          {brief.sections.filter(s => s.count > 0).map(s => <button key={s.id} aria-current={s === section ? 'step' : undefined} onClick={() => player.seek(s.first)}><bdi>{s.title}</bdi></button>)}
+        </div>}
+      </>}
       {error && (
         <div role="alert" className="mx-1 mt-2 flex gap-2 rounded-xl border border-error bg-surface-muted p-3 text-sm">
           <CircleAlert aria-hidden="true" size={20} className="mt-0.5 shrink-0 text-error" />

@@ -18,7 +18,7 @@ interface Props {
  */
 export function AttributionBar({ parts, className }: Props) {
   const mode = useMode()
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const { segments, zeroX, sectorMissing } = attributionSegments(parts, 100)
   const colour = (sign: string) => (sign === 'down' ? PALETTE[mode].loss : sign === 'up' ? PALETTE[mode].gain : PALETTE[mode].neutral)
 

@@ -142,7 +142,7 @@ export function PortfolioCard({ overview, market, trend, error, refreshing, retr
           <InfoPopover>{marketLine.how_we_know}</InfoPopover>
         </p>
       )}
-      <dl className="mt-3 grid gap-4 lg:grid-cols-3">
+      <dl className="summary-ledger mt-3 grid gap-4 lg:grid-cols-3">
         <Tile
           label="Portfolio value"
           value={k.value == null ? DASH : <AnimatedNumber value={k.value} format={money} />}

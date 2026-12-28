@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 const ICONS: Record<string, LucideIcon> = {
   gestures: Camera,
   about: Info,
-  home: House, portfolio: ChartPie, relations: Grid3x3, calendar: CalendarDays, holdings: Wallet, settings: Settings, play: Play, ask: MessageCircle, keys: Keyboard, add: Plus, stock: LineChart,
+  home: House, market: LineChart, portfolio: ChartPie, relations: Grid3x3, calendar: CalendarDays, holdings: Wallet, settings: Settings, play: Play, ask: MessageCircle, keys: Keyboard, add: Plus, stock: LineChart,
 }
 
 interface Props {
@@ -76,6 +76,7 @@ function PaletteBody({ onOpenChange, onPlay, onShowShortcuts }: Omit<Props, 'ope
     () => [
       { id: 'home', group: 'Pages', label: 'Go to Home', keywords: 'today overview', keys: 'G H', run: go('/') },
       { id: 'portfolio', group: 'Pages', label: 'Go to Portfolio', keywords: 'treemap sectors stocks', keys: 'G P', run: go('/portfolio') },
+      { id: 'market', group: 'Pages', label: 'Go to Market', keywords: 'breadth movers KSE terrain', run: go('/market') },
       { id: 'relations', group: 'Pages', label: 'Go to Relationships', keywords: 'correlation heatmap risk return scatter volatility move together', run: go('/portfolio?view=relationships') },
       { id: 'calendar', group: 'Pages', label: 'Go to Notices calendar', keywords: 'earnings board meeting dividend results announcements', run: go('/portfolio?view=notices') },
       { id: 'holdings', group: 'Pages', label: 'Go to Holdings', keywords: 'add shares lots import', keys: 'G O', run: go('/holdings') },

@@ -10,6 +10,7 @@ export interface Stop {
   left: number
   w: number
   h: number
+  card?: { top: number; left: number; right: number }
   inMain: boolean
   /** A visible focus indicator: an outline, a box shadow, or a ring drawn inside the element (chart tiles). */
   indicator: boolean
@@ -25,6 +26,7 @@ export function describeFocus(page: Page): Promise<Stop | null> {
     const el = document.activeElement as HTMLElement | null
     if (!el || el === document.body || el === document.documentElement) return null
     const r = el.getBoundingClientRect()
+    const card = el.closest('.workspace-card')?.getBoundingClientRect()
     const cs = getComputedStyle(el)
     const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0
     const shadow = cs.boxShadow !== 'none'
@@ -49,6 +51,7 @@ export function describeFocus(page: Page): Promise<Stop | null> {
       left: r.left,
       w: r.width,
       h: r.height,
+      card: card && { top: card.top + window.scrollY, left: card.left, right: card.right },
       inMain: !!el.closest('main'),
       indicator: outline || shadow || ring,
       unobscured: r.width === 0 || r.height === 0 ? false : unobscured,

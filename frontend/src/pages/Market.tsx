@@ -13,6 +13,7 @@ import { errorMessage, getMarketBreadth, getMarketMovers, getMarketSectors, getM
 // three.js (about 150 KB gzipped) loads only when this card is shown.
 const MarketTerrain = lazy(() => import('@/components/terrain/MarketTerrain').then((m) => ({ default: m.MarketTerrain })))
 
+const MoveComparison = lazy(() => import('@/components/market/MoveComparison'))
 const loadBreadth = () => getMarketBreadth(365)
 
 function Failed({ error, retry }: { error: unknown; retry: () => void }) {
@@ -38,7 +39,10 @@ export default function Market() {
   const terrain = useResource(getMarketTerrain)
   return (
     <>
-      <PageHeader title="Market">The whole exchange today: which sectors moved, which KSE-100 stocks moved most, and how widely.</PageHeader>
+      <PageHeader title="Market">Explore the whole exchange, then compare the largest moves in the KSE-100.</PageHeader>
+      <nav className="jump-links" aria-label="Market sections">
+        <a href="#mk-sectors">Sectors</a><a href="#mk-terrain">3D terrain</a><a href="#mk-movers">Movers</a><a href="#mk-breadth">Breadth</a>
+      </nav>
       <Stagger className="grid gap-4">
         <StaggerItem>
           <Card aria-labelledby="mk-sectors">
@@ -85,7 +89,10 @@ export default function Market() {
               little can count for more). A big move today says nothing about tomorrow.
             </p>
             <div className="mt-4">
-              {movers.error ? <Failed error={movers.error} retry={movers.retry} /> : movers.data ? <Movers movers={movers.data} /> : <Skeleton className="h-64 rounded-xl" />}
+              {movers.error ? <Failed error={movers.error} retry={movers.retry} /> : movers.data ? <>
+                <Suspense fallback={<Skeleton className="h-48"/>}><MoveComparison data={movers.data}/></Suspense>
+                <Movers movers={movers.data} />
+              </> : <Skeleton className="h-64 rounded-xl" />}
             </div>
           </Card>
         </StaggerItem>

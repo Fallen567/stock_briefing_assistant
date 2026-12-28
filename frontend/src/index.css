@@ -144,9 +144,9 @@ html[data-contrast="more"] :focus-visible { outline-width: 3px; }
 
 /* Gilbert's "give control": honour the OS reduced-motion setting. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion="full"]) *,
+  html:not([data-motion="full"]) *::before,
+  html:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

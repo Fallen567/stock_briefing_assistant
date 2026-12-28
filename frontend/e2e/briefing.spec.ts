@@ -42,7 +42,7 @@ test.describe('audio briefing', () => {
     await page.keyboard.press('Shift+Tab') // back to "Previous section"
     await tabTo(page, 'Next section')
     await page.keyboard.press('Enter')
-    await expect(panel(page).getByText('Your portfolio', { exact: true })).toBeVisible()
+    await expect(panel(page).locator('p').getByText('Your portfolio', { exact: true })).toBeVisible()
     await expect(panel(page).getByRole('status')).toContainText('Paused') // skipping while paused stays quiet
 
     await page.keyboard.press('Shift+Tab') // "Resume"

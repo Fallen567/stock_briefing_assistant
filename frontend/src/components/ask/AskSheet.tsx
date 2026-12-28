@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { askQuestion, errorMessage, type AskReply } from '@/lib/api'
+import { useAppSettings } from '@/hooks/useAppSettings'
+import { Switch } from '@/components/ui/switch'
 import { getAppSettings, voiceFirst } from '@/lib/appSettings'
 import { MAX_QUESTION, SUGGESTED_QUESTIONS } from '@/lib/askSettings'
 import { formatDay } from '@/lib/format'
@@ -156,6 +158,8 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
   const navigate = useNavigate()
   const notify = useToast()
   const [view, setView] = useState<View>({ kind: 'idle' })
+  const {settings: preferences, set: setPreferences} = useAppSettings()
+  const dictated = useRef(false)
   const [text, setText] = useState(initialQuestion ?? '')
   const request = useRef(0)
   const controller = useRef<AbortController | null>(null)
@@ -170,6 +174,7 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
     (raw: string, source: Source, symbol?: string) => {
       const q = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_QUESTION)
       if (!q) return
+      dictated.current = false
       // Study mode (only while a session runs): that a question was asked and how. Never its text.
       if (source !== 'chip') logStudyEvent('ask_submit', source === 'voice' ? 'ask-voice' : 'ask-typed', source === 'voice' ? 'voice' : 'keyboard')
       speaker.stop()
@@ -226,9 +231,12 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
   useEffect(() => {
     voice.setOnFinal((heard) => {
       setText(heard.slice(0, MAX_QUESTION))
-      ask(heard, 'voice')
+      if (preferences.reviewVoice) {
+        dictated.current = true
+        input.current?.focus()
+      } else ask(heard, 'voice')
     })
-  }, [voice, ask])
+  }, [voice, ask, preferences.reviewVoice, input])
 
   // Leaving (the sheet closes or the page goes): in-flight answers become stale, the microphone is released
   // and the voice stops.
@@ -274,7 +282,7 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     voice.cancel()
-    ask(text, 'typed')
+    ask(text, dictated.current ? 'voice' : 'typed')
   }
 
   const speakingIndex = speakerState.status === 'speaking' ? speakerState.index : null
@@ -286,6 +294,7 @@ function AskBody({ inputRef: input, voiceDeps }: { inputRef: RefObject<HTMLInput
 
   return (
       <div className="flex flex-col gap-5">
+        {voiceState.supported && <Switch className="w-full" checked={preferences.reviewVoice} onChange={reviewVoice => setPreferences({reviewVoice})}>Review speech before sending</Switch>}
         <MicButton voice={voice} onStart={startMic} onStop={() => voice.stop()} />
         {listenFirst && voiceState.supported && (
           <p className="text-center text-xs text-muted" data-testid="voice-first-note">

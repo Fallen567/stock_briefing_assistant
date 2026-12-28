@@ -59,6 +59,8 @@ export default defineConfig({
             { name: 'gsap', test: /node_modules[/\\]gsap[/\\]/ },
             { name: 'three-core', test: /node_modules[/\\]three[/\\]build[/\\]three\.core\.js/ },
             { name: 'three', test: /node_modules[/\\]three[/\\]/ },
+            { name: 'echarts', test: /node_modules[/\\]echarts[/\\]/ },
+            { name: 'zrender', test: /node_modules[/\\]zrender[/\\]/ },
             { name: 'vendor', test: /node_modules/ },
           ],
         },

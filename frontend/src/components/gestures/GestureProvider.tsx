@@ -29,12 +29,12 @@ import { readStored, writeStored } from '@/lib/briefingSettings'
  * Every action gives feedback three ways: the hold ring fills, a short tone plays, and a message says what happened.
  */
 
-const PAGES = ['/', '/portfolio', '/holdings', '/settings']
+const PAGES = ['/', '/portfolio', '/market', '/holdings', '/settings']
 /** Pointing at nothing: a longer rest than on a control, so pausing the finger doesn't open Ask by accident. */
 const ASK_HOLD_MS = 1300
 /** Remembers "don't show the rules each time". */
 const RULES_KEY = 'gestures.rules'
-const PAGE_NAMES: Record<string, string> = { '/': 'Home', '/portfolio': 'Portfolio', '/holdings': 'Holdings', '/settings': 'Settings' }
+const PAGE_NAMES: Record<string, string> = { '/': 'Home', '/portfolio': 'Portfolio', '/market': 'Market', '/holdings': 'Holdings', '/settings': 'Settings' }
 
 /** A page's own use of a sideways swipe (the 3D market turns); returns the message to show. */
 type SwipeHandler = (direction: 'next' | 'previous') => string
@@ -93,7 +93,8 @@ function scrollPage(dialog: HTMLElement | null, down: boolean): boolean {
   if (!box) return false
   const room = down ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop
   if (room < 2) return false
-  const still = document.documentElement.dataset.motion === 'reduced' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const mode = getAppSettings().motion
+  const still = mode === 'off' || mode === 'reduced' || (mode === 'device' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   box.scrollBy({ top: (down ? 0.7 : -0.7) * box.clientHeight, behavior: still ? 'auto' : 'smooth' })
   return true
 }

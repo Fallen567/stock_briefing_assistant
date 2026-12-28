@@ -12,7 +12,7 @@ import { readStored, writeStored } from '@/lib/briefingSettings'
 
 export const TEXT_SIZES = [100, 115, 130] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
-export type MotionPref = 'device' | 'reduced'
+export type MotionPref = 'device' | 'full' | 'reduced' | 'off'
 export type Sensitivity = 'low' | 'normal' | 'high'
 export type ChartStyle = 'line' | 'candles'
 /** How much decoration: none, the quiet ASCII touches, or animated ASCII scenes (ascii-magic-art). Never in data views. */
@@ -36,6 +36,16 @@ export interface AppSettings {
   textSize: TextSize
   contrast: boolean
   motion: MotionPref
+  chrome: 'rich' | 'compact'
+  pixels: boolean
+  choreography: boolean
+  ambient: boolean
+  tickers: boolean
+  transitions: boolean
+  accents: boolean
+  briefingExtras: boolean
+  showBackground: boolean
+  reviewVoice: boolean
   sensitivity: Sensitivity
   chartStyle: ChartStyle
   sonify: boolean
@@ -52,6 +62,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   textSize: 100,
   contrast: false,
   motion: 'device',
+  chrome: 'rich',
+  pixels: true, choreography: true, ambient: true, tickers: true, transitions: true,
+  accents: true, briefingExtras: true, showBackground: true, reviewVoice: false,
   sensitivity: 'normal',
   chartStyle: 'line',
   sonify: true,
@@ -88,7 +101,12 @@ export function parseSettings(raw: string | null): AppSettings {
     return {
       textSize: TEXT_SIZES.includes(o.textSize as TextSize) ? (o.textSize as TextSize) : d.textSize,
       contrast: typeof o.contrast === 'boolean' ? o.contrast : d.contrast,
-      motion: o.motion === 'reduced' || o.motion === 'device' ? o.motion : d.motion,
+      chrome: o.chrome === 'compact' ? 'compact' : 'rich',
+      pixels: o.pixels !== false, choreography: o.choreography !== false,
+      ambient: o.ambient !== false, tickers: o.tickers !== false, transitions: o.transitions !== false,
+      accents: o.accents !== false, briefingExtras: o.briefingExtras !== false,
+      showBackground: o.showBackground !== false, reviewVoice: o.reviewVoice === true,
+      motion: o.motion === 'full' || o.motion === 'off' || o.motion === 'reduced' || o.motion === 'device' ? o.motion : d.motion,
       sensitivity: o.sensitivity === 'low' || o.sensitivity === 'normal' || o.sensitivity === 'high' ? o.sensitivity : d.sensitivity,
       chartStyle: o.chartStyle === 'candles' || o.chartStyle === 'line' ? o.chartStyle : d.chartStyle,
       sonify: typeof o.sonify === 'boolean' ? o.sonify : d.sonify,
@@ -109,6 +127,9 @@ export function applyToDocument(s: AppSettings, root: HTMLElement = document.doc
   root.dataset.text = String(s.textSize)
   root.dataset.contrast = s.contrast ? 'more' : 'normal'
   root.dataset.motion = s.motion
+  root.dataset.chrome = s.chrome
+  root.dataset.pixels = String(s.pixels && s.accents)
+  root.dataset.transitions = String(s.transitions)
 }
 
 let current: AppSettings = parseSettings(readStored(SETTINGS_KEY))

@@ -25,7 +25,10 @@
           var d = document.documentElement.dataset;
           if (s.textSize === 115 || s.textSize === 130) d.text = String(s.textSize);
           if (s.contrast === true) d.contrast = 'more';
-          if (s.motion === 'reduced') d.motion = 'reduced';
+          if (['reduced','off','full'].includes(s.motion)) d.motion = s.motion;
+          if (s.chrome === 'compact') d.chrome = 'compact';
+          if (s.transitions === false) d.transitions = 'false';
+          if (s.pixels === false || s.accents === false) d.pixels = 'false';
         } catch (e) {}
       })();
     </script>

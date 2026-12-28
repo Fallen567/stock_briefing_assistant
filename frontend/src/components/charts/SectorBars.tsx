@@ -19,7 +19,7 @@ export interface SectorWeight {
  * (never only a colour change).
  */
 export function SectorBars({ sectors, notes }: { sectors: SectorWeight[]; notes: Record<string, Insight> }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const max = Math.max(...sectors.map((s) => s.weight_pct), 1)
   const chart = (
     <ul aria-label="Share of your portfolio by sector" className="grid gap-4">

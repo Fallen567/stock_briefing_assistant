@@ -61,7 +61,7 @@ function Table({ symbol, points }: { symbol: string; points: ChartPoint[] }) {
 }
 
 function Plot({ symbol, chart }: { symbol: string; chart: ChartData }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const { ref, width } = useWidth<HTMLDivElement>()
   const points = chart.points
   const n = points.length

@@ -25,7 +25,8 @@ export default function Home() {
   const overview = useResource(getOverview)
   const market = useResource(getMarket)
   const trend = useResource(loadTrend)
-  const art = useAppSettings().settings.art
+  const { settings } = useAppSettings()
+  const art = settings.accents && settings.ambient && settings.motion !== 'off' ? settings.art : 'off'
   const [hero] = useState(() => heroForTime(new Date()))
   const name = useProfileName()
   const usual = preference(useLearning()?.time)
@@ -36,7 +37,7 @@ export default function Home() {
         {greeting()}
         {name ? `, ${name}` : ''}.
       </p>
-      <PageHeader title="Today">{usual === period() ? `You often listen in the ${usual}. Choose Play briefing to hear today?s update.` : 'How your money did, why, and whether anything needs your attention.'}</PageHeader>
+      <PageHeader title="Today">{usual === period() ? `You often listen in the ${usual}. Choose Play briefing to hear the daily update.` : 'Your holdings, the KSE-100 and the events worth a closer look.'}</PageHeader>
       {art === 'expressive' && <MagicArt piece={hero} maxHeight={168} maxFontPx={20} keepRows={HERO_CROP[hero]?.keepRows} align={HERO_CROP[hero]?.align} className="mb-4 w-full" testId="magic-hero" />}
       {/* Bento layout on wide screens: the portfolio across the top, attention and notices side by side below. */}
       <Stagger className="grid gap-4 lg:grid-cols-2">

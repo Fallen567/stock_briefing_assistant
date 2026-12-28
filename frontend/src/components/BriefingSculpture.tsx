@@ -19,6 +19,10 @@ export function BriefingSculpture({ frozen }: {frozen: boolean}) {
     if (!el || fallback) return
     const context = el.getContext('webgl2', {alpha:true, antialias:true, preserveDrawingBuffer:true})
     if (!context) { setFallback(true); return }
+    // A previous mount may have left 2D texture flags on this canvas.
+    // Three creates 3D placeholder textures during renderer initialization.
+    context.pixelStorei(context.UNPACK_FLIP_Y_WEBGL, false)
+    context.pixelStorei(context.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     const renderer = new WebGLRenderer({canvas:el,context,alpha:true,antialias:true})
     const scene = new Scene()
     const camera = new PerspectiveCamera(33, 1, .1, 60)

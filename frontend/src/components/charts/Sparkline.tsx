@@ -31,7 +31,7 @@ interface Props {
  * the numbers are never only in the picture.
  */
 export function Sparkline({ points, label, format, height = 56, width, compact = false, minPoints = MIN_TREND_POINTS }: Props) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const { ref, width: measuredWidth } = useWidth<HTMLDivElement>()
   const [table, setTable] = useState(false)
   const w = width ?? measuredWidth

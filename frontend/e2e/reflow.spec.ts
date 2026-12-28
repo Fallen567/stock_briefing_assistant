@@ -10,7 +10,7 @@ import { settle } from './a11y.ts'
 const PAGES = ['/', '/portfolio', '/portfolio?view=relationships', '/portfolio?view=notices', '/holdings', '/settings', '/stock/OGDC', '/study']
 
 test.beforeEach(async ({ request, allowConsole }) => {
-  allowConsole.push(/Failed to load resource/)
+  allowConsole.push(/Failed to load resource/, /GL Driver Message.*GPU stall due to ReadPixels/)
   await request.post(`${API}/api/sample-portfolio`)
 })
 

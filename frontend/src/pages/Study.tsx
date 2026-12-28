@@ -140,7 +140,8 @@ function SessionView({ session }: { session: Session }) {
           Read the task, press Start, then use the app as you normally would. Press &ldquo;I&rsquo;m done&rdquo; or &ldquo;Give up&rdquo; in the bar at the top when you finish.
           Task 4 changes holdings, so use the sample portfolio and practice values.
         </p>
-        <ol className="mt-4 grid gap-3">
+        <p className="mt-4 text-sm font-semibold">{tasks.filter(t => results.some(r => r.task === t.id)).length} of {tasks.length} tasks recorded</p>
+        <ol className="study-steps mt-4 grid gap-3">
           {tasks.map((t, i) => {
             const r = results.find((x) => x.task === t.id)
             const isRunning = running === t.id

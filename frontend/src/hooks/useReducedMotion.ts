@@ -5,10 +5,10 @@ const QUERY = '(prefers-reduced-motion: reduce)'
 const deviceWantsLess = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(QUERY).matches
 
 /**
- * True when animation should be off: the device asks for reduced motion OR the user chose "Reduce motion" in
- * Settings. (motion/react's own hook only knows about the device, so the app uses this one everywhere.)
+ * Follow the OS in device mode. Explicit settings and individual switches also
+ * control animations outside Motion, including SVG, canvas and ECharts.
  */
-export function useReducedMotion(): boolean {
+export function useReducedMotion(group?: 'tickers' | 'transitions'): boolean {
   const { settings } = useAppSettings()
   const [device, setDevice] = useState(deviceWantsLess)
   useEffect(() => {
@@ -18,5 +18,5 @@ export function useReducedMotion(): boolean {
     mq.addEventListener?.('change', onChange)
     return () => mq.removeEventListener?.('change', onChange)
   }, [])
-  return device || settings.motion === 'reduced'
+  return (settings.motion === 'device' && device) || settings.motion === 'reduced' || settings.motion === 'off' || !!(group && !settings[group])
 }

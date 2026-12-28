@@ -1,3 +1,4 @@
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useEffect, useRef } from 'react'
 import type { Briefing } from '@/lib/api'
 import { karaokeRange } from '@/lib/karaoke'
@@ -22,6 +23,7 @@ interface Props {
  * in Unicode isolates), so "+1.80%" never flips.
  */
 export function Transcript({ brief, index, charIndex, playing, onSeek }: Props) {
+  const reduced = useReducedMotion()
   const urdu = brief.lang === 'ur'
   const box = useRef<HTMLDivElement>(null)
   const active = useRef<HTMLButtonElement>(null)
@@ -32,10 +34,10 @@ export function Transcript({ brief, index, charIndex, playing, onSeek }: Props) 
     const container = box.current
     if (!el || !container) return
     const top = el.offsetTop - container.offsetTop - container.clientHeight / 3
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const smooth = !reduced
     if (typeof container.scrollTo === 'function') container.scrollTo({ top: Math.max(top, 0), behavior: smooth ? 'smooth' : 'auto' })
     else container.scrollTop = Math.max(top, 0)
-  }, [index])
+  }, [index, reduced])
 
   return (
     <div

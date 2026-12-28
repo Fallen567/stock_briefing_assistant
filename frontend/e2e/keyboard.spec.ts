@@ -47,6 +47,7 @@ test.describe('with the sample portfolio', () => {
   for (const r of ROUTES) {
     test(`tab order on ${r.path}: every stop has a name and a visible, unobscured focus indicator, and there is no trap`, async ({ page, allowConsole }) => {
       allowConsole.push(/Failed to load resource/)
+      allowConsole.push(/GL Driver Message.*GPU stall due to ReadPixels/)
       await page.goto(r.path)
       await ready(page)
       // Come to rest at the very top, as a keyboard user starting a fresh page would.
@@ -69,6 +70,9 @@ test.describe('with the sample portfolio', () => {
       const inMain = stops.filter((s) => s.inMain)
       inMain.forEach((s, i) => {
         if (i === 0) return
+        // A new column starts at the top of its card, to the right of its sibling.
+        const previous = inMain[i - 1].card
+        if (previous && s.card && s.card.left >= previous.right && Math.abs(previous.top - s.card.top) < 2) return
         expect(s.top, `"${s.name}" comes after "${inMain[i - 1].name}" in the tab order but sits higher on the page`).toBeGreaterThanOrEqual(inMain[i - 1].top - 60)
       })
       // The skip link is first.
@@ -260,13 +264,18 @@ test.describe('charts and grids are keyboard operable', () => {
     await expect(grid).toBeVisible()
     const stop = grid.locator('[tabindex="0"]').first()
     await stop.focus()
-    const d0 = await page.evaluate(() => document.activeElement?.getAttribute('data-date') ?? document.activeElement?.getAttribute('aria-label'))
-    await page.keyboard.press('ArrowRight')
-    const d1 = await page.evaluate(() => document.activeElement?.getAttribute('data-date') ?? document.activeElement?.getAttribute('aria-label'))
-    expect(d1).not.toBe(d0)
-    await page.keyboard.press('ArrowDown')
-    const d2 = await page.evaluate(() => document.activeElement?.getAttribute('data-date') ?? document.activeElement?.getAttribute('aria-label'))
-    expect(d2).not.toBe(d1)
+    // The first notice may be in the last week. Move within the displayed month.
+    const days = grid.getByTestId('day-cell')
+    const count = await days.count()
+    const start = await days.evaluateAll(nodes => nodes.indexOf(document.activeElement as HTMLElement))
+    expect(start).toBeGreaterThanOrEqual(0)
+    const next = start + 1 < count ? start + 1 : start - 1
+    await page.keyboard.press(next > start ? 'ArrowRight' : 'ArrowLeft')
+    await expect(days.nth(next)).toBeFocused()
+    const week = next + 7 < count ? next + 7 : next - 7
+    await page.keyboard.press(week > next ? 'ArrowDown' : 'ArrowUp')
+    await expect(days.nth(week)).toBeFocused()
+    await expect(grid.locator('[tabindex="0"]')).toHaveCount(1)
   })
 })
 

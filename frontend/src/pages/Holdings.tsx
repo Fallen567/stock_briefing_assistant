@@ -142,7 +142,7 @@ export default function Holdings() {
           )
         }
       >
-        Add shares, update your entries or import a broker statement.
+        Enter share counts, dates and purchase prices or import a broker statement. Market values use saved PSX quotes.
       </PageHeader>
       {data && onDevice && <VisitorNotice lots={data.holdings} />}
 

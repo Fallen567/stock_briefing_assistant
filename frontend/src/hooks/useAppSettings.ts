@@ -7,3 +7,8 @@ export function useAppSettings() {
   const set = useCallback((patch: Partial<AppSettings>) => updateAppSettings(patch), [])
   return { settings, set, reset: resetAppSettings }
 }
+
+export function useAmbientArt() {
+  const { settings: s } = useAppSettings()
+  return s.art !== 'off' && s.ambient && s.accents && s.motion !== 'off'
+}

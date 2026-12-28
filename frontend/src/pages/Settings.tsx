@@ -9,6 +9,7 @@ import { BriefingSettingsCard } from '@/components/briefing/BriefingSettingsCard
 import { GestureSettingsCard } from '@/components/gestures/GestureSettingsCard'
 import { BackgroundPicker } from '@/components/BackgroundPicker'
 import { useGestures } from '@/components/gestures/GestureProvider'
+import { ComfortControls } from '@/components/Comfort'
 import { PageHeader } from '@/components/PageHeader'
 import { Stagger, StaggerItem } from '@/components/Stagger'
 import { Button } from '@/components/ui/button'
@@ -290,7 +291,14 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings">You are in control of how the app looks, sounds and how much it tells you.</PageHeader>
+      <nav className="jump-links" aria-label="Settings sections">
+        <a href="#comfort-title">Comfort</a><a href="#theme-title">Appearance</a><a href="#learning-title">Personalization</a>
+        <a href="#input-title">Input</a><a href="#ask-title">Ask</a><a href="#charts-title">Charts</a><a href="#study-title">Study</a>
+      </nav>
       <Stagger className="grid gap-4">
+        <StaggerItem>
+          <ComfortControls />
+        </StaggerItem>
         <StaggerItem>
           <Card aria-labelledby="theme-title">
             <CardTitle id="theme-title">Appearance</CardTitle>
@@ -329,18 +337,7 @@ export default function Settings() {
                 </span>
               </Switch>
             </div>
-            <Choice
-              id="motion-label"
-              label="Motion"
-              hint="Animations are short and never loop (the Expressive art's scenes are the one exception, and each can be paused). Choose reduced to remove them completely."
-              value={app.motion}
-              onChange={(v) => setApp({ motion: v })}
-              columns="sm:grid-cols-2"
-              options={[
-                { value: 'device', label: 'Match my device', hint: 'Follows the system setting' },
-                { value: 'reduced', label: 'Reduce motion', hint: 'No animation at all' },
-              ]}
-            />
+
             <Choice
               id="art-label"
               label="Art"

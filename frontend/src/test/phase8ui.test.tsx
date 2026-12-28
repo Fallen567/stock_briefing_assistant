@@ -15,7 +15,7 @@ import { ToastProvider } from '@/components/Toast'
 import Settings from '@/pages/Settings'
 import { getCalendar } from '@/lib/api'
 import type { NoticeCalendar as Cal, RelationCell, Relations } from '@/lib/api'
-import { reloadAppSettings, resetAppSettings, updateAppSettings, SETTINGS_KEY } from '@/lib/appSettings'
+import { DEFAULT_APP_SETTINGS, reloadAppSettings, resetAppSettings, updateAppSettings, SETTINGS_KEY } from '@/lib/appSettings'
 import { Sonifier, sonifier, type AudioContextLike } from '@/lib/sonify'
 import { FakeEngine, makeBriefing } from './fakeSpeech'
 import { bannedIn } from './banned'
@@ -475,7 +475,7 @@ describe('settings page', () => {
     await user.click(screen.getByTestId('sonify-switch'))
     const html = document.documentElement
     expect(html.dataset).toMatchObject({ text: '130', contrast: 'more', motion: 'reduced' })
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ depth: 'Standard', textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard', background: 'none', backgroundMotion: true })
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ ...DEFAULT_APP_SETTINGS, depth: 'Standard', textSize: 130, contrast: true, motion: 'reduced', sensitivity: 'high', chartStyle: 'candles', sonify: false, art: 'calm', artLook: 'original', inputMode: 'standard', background: 'none', backgroundMotion: true })
     expect(screen.getByRole('button', { name: /130%/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('contrast-switch')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByTestId('sens-note')).toHaveTextContent('60 earlier trading days')

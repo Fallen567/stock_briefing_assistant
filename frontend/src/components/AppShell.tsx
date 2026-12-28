@@ -1,4 +1,5 @@
-import { ChartPie, House, Info, Keyboard, Pause, Play, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
+import { ComfortButton } from './Comfort'
+import { ChartNoAxesCombined, ChartPie, House, Info, Keyboard, Pause, Play, Search, Settings, Wallet, type LucideIcon } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -36,6 +37,7 @@ import { cn } from '@/lib/utils'
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'Home', icon: House },
   { to: '/portfolio', label: 'Portfolio', icon: ChartPie },
+  { to: '/market', label: 'Market', icon: ChartNoAxesCombined },
   { to: '/holdings', label: 'Holdings', icon: Wallet },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
@@ -51,15 +53,15 @@ export interface AppContext {
 export const useAppContext = () => useOutletContext<AppContext>()
 
 function SideNav({ showHelp }: { showHelp: () => void }) {
-  const artStyle = useAppSettings().settings.art
+  const { settings } = useAppSettings()
+  const expressive = settings.art === 'expressive' && settings.accents && settings.motion !== 'off'
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-border bg-surface p-4 md:flex">
-      {/* The brand as ASCII lettering (figlet, PLAN phase 12); screen readers hear "PSX Briefing". */}
-      <div className="mb-6 px-3 pt-2">
-        {artStyle === 'off' ? (
-          <span className="text-lg font-bold tracking-tight">PSX Briefing</span>
-        ) : (
+      <div className="workspace-brand mb-6 px-3 pt-2">
+        {expressive ? (
           <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} testId="ascii-wordmark" />
+        ) : (
+          <div className="brand-line"><span aria-hidden="true" className="signal-logo"><i/><i/><i/><i/><i/></span>PSX Briefing</div>
         )}
       </div>
       {NAV.map(({ to, label, icon: Icon }) => (
@@ -117,7 +119,7 @@ function BackgroundPause() {
 /* Jakob's law: phones get the bottom tab bar every banking/finance app uses. */
 function TabBar() {
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-4 border-t border-border bg-surface md:hidden">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-border bg-surface md:hidden">
       {NAV.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -232,7 +234,7 @@ export function AppShell() {
   const context: AppContext = { health: state, theme, shortcuts: { enabled, set, showHelp: () => setHelpOpen(true) }, openSearch: () => setPaletteOpen(true) }
 
   return (
-    <MotionConfig reducedMotion={settings.motion === 'reduced' ? 'always' : 'user'}>
+    <MotionConfig transition={settings.motion === 'off' || !settings.transitions ? { duration: 0 } : undefined} reducedMotion={reduced ? 'always' : 'never'}>
       <div className="min-h-dvh md:pl-60">
         <a
           href="#main"
@@ -240,15 +242,16 @@ export function AppShell() {
         >
           Skip to main content
         </a>
-        <Backdrop />
+        {settings.showBackground && settings.motion !== 'off' && settings.ambient && <Backdrop />}
         <SideNav showHelp={() => setHelpOpen(true)} />
         <header ref={header} className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
           <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 md:justify-end md:px-8">
-          <span className="text-base font-bold tracking-tight md:hidden">PSX Briefing</span>
+          <span className={cn("text-base font-bold tracking-tight md:hidden",cameraOn && "sr-only")}>PSX Briefing</span>
           {/* On a phone the status drops to its own line, so Search sits beside the title instead of under it. */}
           <div className="order-last w-full md:order-none md:w-auto">
             <StatusBar state={state} />
           </div>
+          <ComfortButton />
           <GestureIndicator />
           <Button size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
             <Search aria-hidden="true" size={18} />
@@ -269,9 +272,9 @@ export function AppShell() {
           {/* min-h-dvh: the page area is always at least one screen tall, so the disclaimer below it starts off screen. When a lazy page or
               its data arrives and the content grows, nothing visible gets pushed (no layout shift), and short pages still end at the fold. */}
           <motion.div
-            className="min-h-dvh"
+            className="min-h-dvh workspace-page" data-page={pathname.split('/')[1] || 'home'}
             key={pathname}
-            initial={reduced ? false : { opacity: 0, y: 8 }}
+            initial={reduced || !settings.transitions ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: DURATION.base, ease: EASE }}
           >

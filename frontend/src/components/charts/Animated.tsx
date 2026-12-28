@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 /** A number that counts up from zero the first time it appears (600 ms), then simply shows its value. */
 export function AnimatedNumber({ value, format, className }: { value: number; format: (n: number) => string; className?: string }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const [shown, setShown] = useState(reduced ? value : 0)
   const mounted = useRef(false)
 
@@ -33,7 +33,7 @@ export function AnimatedNumber({ value, format, className }: { value: number; fo
  * the meaning alone. Off with reduced motion.
  */
 export function FlashOnChange({ value, children }: { value: number | null; children: ReactNode }) {
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion('tickers')
   const previous = useRef(value)
   const [tint, setTint] = useState<'up' | 'down' | null>(null)
 

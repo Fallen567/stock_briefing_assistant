@@ -67,12 +67,12 @@ export function GestureIndicator() {
             </svg>
           </div>
           {/* On a phone only the ring shows; the words stay available to screen readers. */}
-          <span className="sr-only min-w-0 text-sm leading-tight sm:not-sr-only">
+          <span className="min-w-0 text-xs leading-tight sm:text-sm">
             <span className="flex items-center gap-1 font-semibold">
               <Camera aria-hidden="true" size={14} /> Camera on
             </span>
             <span className="block max-w-56 truncate text-xs text-muted" data-testid="gesture-pose">
-              {pointed ? `Pointing at ${pointed}` : pose ? `${pose}: hold still` : hold.hand ? 'Hand seen' : 'Show your hand'}
+              {pointed ? `Pointing at ${pointed}` : pose ? `${pose}: hold still` : hold.coolingDown ? 'Cooling down' : hold.hand ? 'Hand seen' : 'Show your hand'}
             </span>
             {selected && (
               <span className="block max-w-56 truncate text-xs font-semibold" role="status" data-testid="gesture-selected">

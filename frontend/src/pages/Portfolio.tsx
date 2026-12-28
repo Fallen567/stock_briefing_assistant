@@ -22,7 +22,7 @@ import { NoticeCalendar } from '@/components/portfolio/NoticeCalendar'
 import { Relationships } from '@/components/portfolio/Relationships'
 import { StockTable } from '@/components/portfolio/StockTable'
 import { SignalField } from '@/components/SignalField'
-import { useAppSettings } from '@/hooks/useAppSettings'
+import { useAmbientArt } from '@/hooks/useAppSettings'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { Delta } from '@/components/Delta'
 import { formatRs } from '@/lib/format'
@@ -99,10 +99,10 @@ function YearView() {
 }
 
 export default function Portfolio() {
-  useEffect(() => { document.title = 'Portfolio | PSX Briefing' }, [])
+  useEffect(() => { document.title = 'Portfolio · PSX Briefing' }, [])
   const [paused, setPaused] = useState(false)
   const reduced = useReducedMotion()
-  const art = useAppSettings().settings.art !== 'off'
+  const art = useAmbientArt()
   const { data: overview } = useResource(getOverview)
   const totals = overview?.kpis
   const [params] = useSearchParams()

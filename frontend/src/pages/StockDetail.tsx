@@ -208,6 +208,10 @@ export default function StockDetail() {
       <Stagger className="grid gap-4">
         <StaggerItem>
           <Header stock={s} />
+          <nav className="jump-links" aria-label="Company sections">
+            <a href="#chart-title">Price history</a><a href="#num-title">Key numbers</a>
+            <a href="#notice-title">Announcements</a><a href="#news-title">News</a>
+          </nav>
         </StaggerItem>
 
         <StaggerItem>

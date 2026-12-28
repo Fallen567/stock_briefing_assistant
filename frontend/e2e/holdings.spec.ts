@@ -1,5 +1,8 @@
 import { expect, test } from './helpers.ts'
 
+// Playwright's capture of the decorative WebGL canvas can trigger a driver readback warning.
+test.beforeEach(({ allowConsole }) => { allowConsole.push(/GL Driver Message.*GPU stall due to ReadPixels/) })
+
 test('add a holding, delete it, then undo', async ({ page }) => {
   await page.goto('/holdings')
   await page.getByRole('button', { name: 'Add holding' }).click()

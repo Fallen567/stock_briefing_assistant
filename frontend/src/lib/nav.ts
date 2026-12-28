@@ -11,6 +11,7 @@ export interface NavTarget {
 
 const PAGES: Record<string, NavTarget> = {
   home: { to: '/', label: 'Home' },
+  market: { to: '/market', label: 'Market' },
   portfolio: { to: '/portfolio', label: 'Portfolio' },
   holdings: { to: '/holdings', label: 'Holdings' },
   settings: { to: '/settings', label: 'Settings' },
@@ -19,6 +20,7 @@ const ALIASES: Record<string, string> = {
   home: 'home',
   today: 'home',
   start: 'home',
+  market: 'market',
   portfolio: 'portfolio',
   holdings: 'holdings',
   holding: 'holdings',
