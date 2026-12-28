@@ -108,3 +108,8 @@ main:has(.folio) + [role=region] .dock-actions button:hover svg {scale:1.08}
  .bridge-copy {padding:1rem 1.4rem 2rem}
  .bridge-copy h2 {max-width:14ch; margin-inline:auto}
 }
+
+/* Preserve the blue/orange direction cues and high-contrast overrides. */
+html[data-contrast=normal] .folio:has(.folio-cover) {--accent:#154a75;--accent-foreground:white}
+html.dark[data-contrast=normal] .folio:has(.folio-cover) {--accent:#ffb368;--accent-foreground:#060b16}
+.folio :is(table,.num) {font-variant-numeric:tabular-nums}

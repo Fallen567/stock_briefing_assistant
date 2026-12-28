@@ -63,7 +63,7 @@ header.sticky button {border-radius:10px}
 #gesture-rules {box-shadow:0 10px 40px #10132828}
 .study-steps {border-left:2px solid var(--border);padding-left:.8rem}
 .study-steps li {background:var(--surface-muted);border:0}
-.compare {padding-block:1rem;border-block:1px solid var(--border);margin-bottom:1.5rem}
+.compare {font-variant-numeric:tabular-nums;padding-block:1rem;border-block:1px solid var(--border);margin-bottom:1.5rem}
 .comparison-bars {position:relative;margin-block:.75rem}
 .comparison-plot {position:absolute;inset:0 7.4rem 0 6rem;pointer-events:none}
 .comparison-bars a {display:flex;justify-content:space-between;align-items:center;height:48px;font-size:.875rem;border-bottom:1px solid var(--border)}

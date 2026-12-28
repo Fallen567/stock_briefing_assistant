@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ComfortButton } from '@/components/Comfort'
-import { Check, FileSpreadsheet } from 'lucide-react'
+import '@fontsource/instrument-serif/400.css'
+import '@fontsource/instrument-serif/400-italic.css'
+import { DotField } from '@/components/DotField'
+import { Check } from 'lucide-react'
 import { ArrowDownIcon as ArrowDown } from '@phosphor-icons/react/dist/ssr/ArrowDown'
 import { ArrowRightIcon as ArrowRight } from '@phosphor-icons/react/dist/ssr/ArrowRight'
 import { ArrowUpRightIcon as ArrowUpRight } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
@@ -20,7 +23,7 @@ import { SunIcon as Sun } from '@phosphor-icons/react/dist/ssr/Sun'
 import { UploadSimpleIcon as Upload } from '@phosphor-icons/react/dist/ssr/UploadSimple'
 import { SplitText } from 'gsap/SplitText'
 import { TourPrint } from '@/components/TourPrint'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion } from 'motion/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { BriefingSculpture } from '@/components/BriefingSculpture'
@@ -44,21 +47,11 @@ const loadTrack = async () => (await getHistory(['KSE100'],120)).series.KSE100?.
 function LiveStrip() {
   const market = useResource(getMarket)
   const st = market.data?.state
-  if (market.error || (market.data && !st?.available)) {
-    return <p className="text-sm text-muted" data-testid="welcome-live">Today&rsquo;s market figures appear here once the app&rsquo;s data service has saved them.</p>
-  }
-  if (!st || st.change_pct == null) return <p className="h-6 text-sm text-muted" data-testid="welcome-live" aria-busy="true" />
-  return (
-    <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm" data-testid="welcome-live">
-      <span className="font-semibold">KSE-100{market.data?.session_date ? `, ${formatDay(market.data.session_date)}` : ''}</span>
-      <Delta value={st.change_pct} />
-      {st.advancers != null && st.decliners != null && (
-        <span className="text-muted">
-          {st.advancers} of {st.count} stocks rose, {st.decliners} fell
-        </span>
-      )}
-    </p>
-  )
+  return <div className="telemetry" data-testid="welcome-live">
+    <div>KSE-100 <strong>{st?.available && st.change_pct != null ? <Delta value={st.change_pct}/> : 'Unavailable'}</strong>
+      {market.data?.session_date ? formatDay(market.data.session_date) : 'No saved session'}</div>
+    <div>Market breadth<strong>{st?.available && st.advancers != null && st.decliners != null ? <>{st.advancers} up / {st.decliners} down</> : 'Unavailable'}</strong>Advances / declines</div>
+  </div>
 }
 
 gsap.registerPlugin(ScrollTrigger, SplitText)
@@ -79,23 +72,16 @@ const steps = [
 
 function SetupPreview({frozen}: {frozen:boolean}) {
   const [step,setStep] = useState(0)
-  return <div className="setup-grid">
-    <div>
-      <p className="edition">Getting started</p>
-      <h2>Three <em>steps</em></h2>
-      <ol>{steps.map(([title,text],i) =>
-        <li key={title}>
-          <button aria-expanded={step===i} aria-controls={`step-${i}`} onClick={() => setStep(i)}>
-            <span className="edition" aria-hidden>0{i+1}</span>{title}
-            <ArrowRight aria-hidden size={21}/>
-          </button>
-          <div id={`step-${i}`} hidden={step!==i}><p>{text}</p></div>
-        </li>)}</ol>
-    </div>
-    <div className="proof" aria-hidden>
-      <div className="proof-back" />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={step} className="proof-paper" initial={frozen ? false : {opacity:0,rotate:7,y:28}} animate={{opacity:1,rotate:-4,y:0}} exit={{opacity:0,x:frozen ? 0 : -24}} transition={{duration:frozen ? 0 : .24}}>
+  return <div className="workflow">
+    <h2>How it <em>works</em></h2>
+    <ol>{steps.map(([title,text],i) =>
+      <li key={title}>
+        <button aria-expanded={step===i} aria-controls={`step-${i}`} onClick={() => setStep(step===i?-1:i)}>
+          <span className="edition" aria-hidden>0{i+1}</span>{title}<ArrowRight aria-hidden size={21}/>
+        </button>
+        <p>{text}</p>
+        <div id={`step-${i}`} hidden={step!==i}>
+        {step===i && <motion.div className="example" initial={frozen?false:{opacity:0}} animate={{opacity:1}}>
           <div className="proof-heading"><AudioLines/>PSX Briefing<span>0{step+1} / 03</span></div>
           {step===2 ? <>
             <p className="proof-title">Daily briefing</p>
@@ -104,11 +90,11 @@ function SetupPreview({frozen}: {frozen:boolean}) {
           </> : <>
             <p className="proof-title">{step===0 ? 'Holdings.csv' : 'Review entries'}</p>
             {['Company','Shares','Price per share','Purchase date'].map(label=><div key={label} className="proof-row">{label}{step===1 ? <Check size={18}/> : <span/>}</div>)}
-            <span className="proof-stamp">{step===0 ? <FileSpreadsheet/> : <Check/>}</span>
+
           </>}
-        </motion.div>
-      </AnimatePresence>
-    </div>
+        </motion.div>}
+        </div>
+      </li>)}</ol>
   </div>
 }
 
@@ -144,14 +130,14 @@ export default function Welcome() {
     const context = gsap.context(() => {
       const lines = SplitText.create('.cover-word', {type:'words',aria:'none'})
       gsap.from(lines.words, {yPercent:110, rotate:4, opacity:0, stagger:.085, duration:.62, ease:'power4.out'})
-      gsap.utils.toArray<HTMLElement>('.setup-grid h2,.last-call h2').forEach(el => {
+      gsap.utils.toArray<HTMLElement>('.workflow h2,.last-call h2').forEach(el => {
         const split = SplitText.create(el,{type:'words',aria:'none'})
         gsap.from(split.words,{yPercent:65,opacity:0,stagger:.08,duration:.4,ease:'power3.out',
           scrollTrigger:{trigger:el,start:'top 94%',once:true}})
       })
       gsap.from('.cover-intro,.cover-actions', {y:14,opacity:0,duration:.4,delay:.2,stagger:.06})
-      if (canvas) gsap.to('.cover-object', {scale:1.28,yPercent:14,ease:'none',scrollTrigger:{
-        trigger:'.cover',start:'top top',end:'bottom top',scrub:.4,
+      if (canvas && settings.sculpture) gsap.to('.cover-object', {scale:1.04,yPercent:0,ease:'none',scrollTrigger:{
+        trigger:'.night',start:'top top',end:'bottom top',scrub:.4,
       }})
       gsap.fromTo('.type-reel', {xPercent:-3}, {xPercent:-36,ease:'none',
         scrollTrigger:{trigger:'.reel-window',start:'top bottom',end:'bottom top',scrub:.55}})
@@ -171,30 +157,28 @@ export default function Welcome() {
           if (self.isActive) setChapter(index)
         }})
       })
-      gsap.fromTo('.proof', {rotate:8,scale:.8,yPercent:5},{rotate:-3,scale:1.05,yPercent:-3,ease:'none',
-        scrollTrigger:{trigger:'.proof',start:'top bottom',end:'bottom 30%',scrub:.5}})
     },root)
     return () => context.revert()
-  },[frozen,small,flight,canvas])
+  },[frozen,small,flight,canvas,settings.sculpture])
 
   function enter(action: 'add' | 'upload' | 'open') {
     intro.close()
     markWelcomePassed()
     void navigate(action === 'open' ? destination : '/holdings', {state:{[action]:true}})
   }
-  const primary = (bottom=false) => <motion.button whileTap={frozen || !settings.transitions ? undefined : {scale:.96}} className="go-brief" onClick={() => enter(returning ? 'open':'upload')}
+  const primary = (bottom=false) => <motion.button whileTap={frozen || !settings.transitions ? undefined : {scale:.96}} className="orb" onClick={() => enter(returning ? 'open':'upload')}
     data-testid={bottom ? 'welcome-enter-bottom':'welcome-enter'}>
     <span>{returning ? 'Open my portfolio' : 'Import portfolio CSV'}</span>
-    <span className="go-icon" aria-hidden>{returning ? <ArrowUpRight/> : <Upload/>}</span>
+    <span className="orb-core" aria-hidden>{returning ? <ArrowUpRight/> : <Upload/>}</span>
   </motion.button>
 
-  return <div className="front" data-still={frozen} ref={root}>
+  return <div className="front" data-day={!dark} data-still={frozen} ref={root}>
     <a href="#welcome-main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-4">Skip to main content</a>
     <header className="front-nav">
       <div className="front-width">
-        <span className="mast"><AudioLines weight="bold" aria-hidden/>PSX Briefing</span>
+        <span className="mast"><Layers weight="bold" aria-hidden/>PSX Briefing</span>
         <nav className="front-sections" aria-label="On this page">
-          <a href="#features">Features</a><a href="#start">How it works</a>
+          <a href="#features">Features</a><a href="#start">How it works</a><a href="#briefing">Briefing</a>
         </nav>
         <div className="front-tools"><ComfortButton/>
           {art && settings.choreography && !reduced && <button data-testid="welcome-art-pause" aria-label={paused?'Play art':'Pause art'} onClick={()=>{
@@ -207,30 +191,24 @@ export default function Welcome() {
       </div>
     </header>
     <main id="welcome-main" tabIndex={-1} className="outline-none">
-      <section className="cover" aria-labelledby="welcome-title">
-        <div className="front-width cover-layout" data-art={art}>
-          <div className="cover-copy">
-            <p className="edition"><span className="radio-mark" aria-hidden/>Pakistan Stock Exchange</p>
-            <h1 id="welcome-title">
-              <span><span className="cover-word">Your portfolio,</span></span>{' '}
-              <span><em className="cover-word">out loud.</em></span>
-            </h1>
+      <section className="night" aria-labelledby="welcome-title">
+        {canvas && settings.field && !reduced && <DotField paused={frozen}/>}
+        <div className="stage front-width">
+          <p className="edition">Pakistan Stock Exchange</p>
+          <h1 id="welcome-title" className="cover-word">Your portfolio, <em>out</em> loud.</h1>
+          <div className="exhibit">
+            {canvas && settings.sculpture && <div className="cover-object" aria-hidden><BriefingSculpture frozen={frozen}/></div>}
+            <LiveStrip/>
+          </div>
             <p className="cover-intro">See how your shares moved against the KSE-100. Read the highlights or listen to your daily briefing.</p>
             <div className="cover-actions">
               {primary()}
               <button className="side-action" onClick={()=>enter(returning?'upload':'add')}>{returning?<Upload size={17} aria-hidden/>:<Plus weight="duotone" size={21} aria-hidden/>}{returning?'Import CSV':'Enter manually'}</button>
             </div>
             <p className="cover-note">Information only, not investment advice.</p>
-          </div>
-          {art && <div className="cover-plate" aria-hidden>
-            <div className="plate-grid"/>{canvas ? <div className="cover-object"><BriefingSculpture frozen={frozen}/></div> : <div className="still-wave">{Array.from({length:33},(_,i)=><i key={i} style={{height:(20+65*Math.sin(i*.28)**2)+'%'}}/>)}</div>}
-            <div className="plate-caption">PSX / AUDIO BRIEFING</div>
-          </div>}
         </div>
+        <a href="#features" className="explore edition">Explore <ArrowDown size={16} aria-hidden/></a>
       </section>
-      <div className="market-line"><div className="front-width"><LiveStrip/>
-        <a href="#features" className="edition">Explore <ArrowDown size={16} aria-hidden/></a>
-      </div></div>
       <section id="features" className="tour">
         <div className="reel-window" aria-hidden>
           <div className="type-reel">{[0,1,2].map(i=><span key={i}>Listen. <em>Explore.</em> Understand. <AudioLines/></span>)}</div>
@@ -245,7 +223,7 @@ export default function Welcome() {
             {!frozen && <div className="tour-indicator edition" aria-hidden>0{chapter+1} &nbsp;/&nbsp; 06 <span/>{chapters[chapter].name}</div>}
           </div>
           <div>{chapters.map(({icon:Icon,title,text},i)=>
-            <article key={title} className="chapter" data-active={!frozen && chapter===i}>
+            <article id={i===0?'briefing':undefined} key={title} className="chapter" data-active={!frozen && chapter===i}>
               <div className="chapter-copy">
               <div className="chapter-flag"><Icon weight="duotone" aria-hidden/><span className="edition">0{i+1} / {chapters[i].name}</span></div>
               {small && canvas && !flight && <TourPrint index={i} still={frozen}/>}

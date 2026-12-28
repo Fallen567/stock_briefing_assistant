@@ -9,7 +9,8 @@ import { Dialog } from './ui/dialog'
 import { Switch } from './ui/switch'
 
 const effects = [
-  ['pixels', 'Pixel reveals'], ['choreography', 'Scroll choreography'],
+  ['field', '3D dot field'], ['sculpture', 'Rotating sculpture'],
+  ['pixels', 'Pixel reveals'], ['choreography', 'Glass and scroll motion'],
   ['ambient', 'Ambient canvases'], ['tickers', 'Chart and number motion'],
   ['transitions', 'Component transitions'], ['accents', 'Hero and accent artwork'],
   ['briefingExtras', 'Briefing chapter guide'], ['showBackground', 'Page backgrounds'],

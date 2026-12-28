@@ -16,28 +16,28 @@ function Ridge({heights}: {heights:number[]}) {
   return <>
     <defs>
       <linearGradient id="ridge-face" x2="0" y2="1">
-        <stop stopColor="#9773ff" stopOpacity=".85"/>
-        <stop offset=".62" stopColor="#482bac" stopOpacity=".36"/>
-        <stop offset="1" stopColor="#29195c" stopOpacity="0"/>
+        <stop stopColor="#f59e0b" stopOpacity=".85"/>
+        <stop offset=".62" stopColor="#a65619" stopOpacity=".36"/>
+        <stop offset="1" stopColor="#152538" stopOpacity="0"/>
       </linearGradient>
       <linearGradient id="ridge-ink">
-        <stop stopColor="#8760ff"/><stop offset=".46" stopColor="#f6efff"/><stop offset="1" stopColor="#ae98ff"/>
+        <stop stopColor="#f59e0b"/><stop offset=".46" stopColor="#fff5d5"/><stop offset="1" stopColor="#ffa252"/>
       </linearGradient>
       <pattern id="ridge-hatch" width="3" height="5" patternUnits="userSpaceOnUse">
-        <path d="M0 0V5" stroke="#eadfff" opacity=".17" strokeWidth=".45"/>
+        <path d="M0 0V5" stroke="#ffd995" opacity=".17" strokeWidth=".45"/>
       </pattern>
     </defs>
     <g className="ridge-depth">
       {Array.from({length:23},(_,n)=>{
         const depth = (23-n)/23
         return <polyline key={n} points={line} transform={`translate(${depth*27} ${-depth*68}) scale(${1-depth*.055} ${1-depth*.16})`}
-          fill="none" stroke="#a88bff" strokeOpacity={.14+(1-depth)*.51} strokeWidth="1.2" vectorEffect="non-scaling-stroke"/>
+          fill="none" stroke="#ffaf48" strokeOpacity={.14+(1-depth)*.51} strokeWidth="1.2" vectorEffect="non-scaling-stroke"/>
       })}
     </g>
     <polygon points={`0,670 ${line} 1000,670`} fill="url(#ridge-face)"/>
     <polygon points={`0,670 ${line} 1000,670`} fill="url(#ridge-hatch)" opacity=".6"/>
     <polyline fill="none" points={line} stroke="url(#ridge-ink)" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
-    {heights.map((y,i)=><path key={i} d={`M${1000*i/(heights.length-1)} ${y}V600`} stroke="#e3dbff" strokeOpacity=".22" strokeWidth=".8" vectorEffect="non-scaling-stroke"/>)}
+    {heights.map((y,i)=><path key={i} d={`M${1000*i/(heights.length-1)} ${y}V600`} stroke="#ffeebb" strokeOpacity=".22" strokeWidth=".8" vectorEffect="non-scaling-stroke"/>)}
   </>
 }
 

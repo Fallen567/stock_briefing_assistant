@@ -16,19 +16,19 @@ function Illustration({index}: {index:number}) {
     case 1:
       return <>
         <g transform="rotate(-8 150 120)">
-          <path fill="#2a2548" d="M60 41h172a24 24 0 0 1 24 24v66a24 24 0 0 1-24 24H105l-44 34v-34a24 24 0 0 1-24-24V65a24 24 0 0 1 23-24Z"/>
+          <path fill="#163654" d="M60 41h172a24 24 0 0 1 24 24v66a24 24 0 0 1-24 24H105l-44 34v-34a24 24 0 0 1-24-24V65a24 24 0 0 1 23-24Z"/>
           <text x="72" y="131" fill="currentColor" stroke="none" fontSize="96" fontWeight="700">?</text>
           <path d="M144 87h78m-78 21h53" strokeWidth="7"/>
         </g>
         <g transform="rotate(7 266 182)">
           <path fill="currentColor" d="M161 132h174a24 24 0 0 1 24 24v56a24 24 0 0 1-24 24v31l-42-31H161a24 24 0 0 1-24-24v-56a24 24 0 0 1 24-24Z"/>
-          {[0,1,2].map(i=><circle key={i} className="print-dot" cx={208+i*40} cy="184" r="10" fill="#111119" style={{animationDelay:i*.2+'s'}}/>)}
+          {[0,1,2].map(i=><circle key={i} className="print-dot" cx={208+i*40} cy="184" r="10" fill="#060b16" style={{animationDelay:i*.2+'s'}}/>)}
         </g>
       </>
     case 2:
       return <>{[0,1,2,3].map(i=><g key={i} className="print-sheet" style={{animationDelay:-.3*i+'s'}}>
         <g transform={`translate(0 ${i*-40})`}>
-          <path d="M32 204 200 138l168 66-168 66Z" fill="#201c36"/>
+          <path d="M32 204 200 138l168 66-168 66Z" fill="#0c263e"/>
           <path d="M32 204 200 270l168-66" strokeWidth="6"/>
           {i===3 && <path d="M94 180l166 67m-114-88 166 67M110 234l166-66M177 208l49 19" strokeWidth="4"/>}
         </g>
@@ -43,11 +43,11 @@ function Illustration({index}: {index:number}) {
     case 4:
       return <g transform="rotate(-9 200 144)">
         {['\u2190','\u2191','\u2192'].map((key,i)=><g key={key} transform={`translate(${32+i*116} ${i===1?50:130})`}>
-          <rect y="12" width="102" height="96" rx="18" fill="#504479"/>
-          <rect width="102" height="96" rx="18" fill="#211d37"/>
+          <rect y="12" width="102" height="96" rx="18" fill="#356889"/>
+          <rect width="102" height="96" rx="18" fill="#112b42"/>
           <text x="51" y="63" textAnchor="middle" fill="currentColor" stroke="none" fontSize="46" fontWeight="650">{key}</text>
         </g>)}
-        <path className="print-cursor" fill="currentColor" stroke="#111119" strokeWidth="5" d="m227 117 13 107 26-28 27 43 20-14-27-42 36-9Z"/>
+        <path className="print-cursor" fill="currentColor" stroke="#060b16" strokeWidth="5" d="m227 117 13 107 26-28 27 43 20-14-27-42 36-9Z"/>
       </g>
     default:
       return <>
@@ -56,7 +56,7 @@ function Illustration({index}: {index:number}) {
         {[78,94,110].map(x=><circle key={x} cx={x} cy="58" r="3" fill="currentColor"/>)}
         <path d="M165 165v-24a35 35 0 0 1 70 0v24" strokeWidth="12"/>
         <rect x="137" y="151" width="126" height="75" rx="14" fill="currentColor"/>
-        <path d="m177 188 15 14 31-31" stroke="#111119" strokeWidth="8" strokeLinecap="round"/>
+        <path d="m177 188 15 14 31-31" stroke="#060b16" strokeWidth="8" strokeLinecap="round"/>
       </>
   }
 }

@@ -30,10 +30,10 @@ export function BriefingSculpture({ frozen }: {frozen: boolean}) {
     scene.add(group)
     const geometry = new RoundedBoxGeometry(.135, 2.4, 1.85, 5, .066)
     const fins = Array.from({length: 21},(_,index) => {
-      const violet = index % 7 === 2 || index % 7 === 3
-      const tint = violet ? new Color().setRGB(.54,.32,1.) : new Color().setRGB(.45,.47,.77)
+      const copper = index % 7 === 2 || index % 7 === 3
+      const tint = copper ? new Color().setRGB(.97,.39,.09) : new Color().setRGB(.08,.36,.66)
       const fin = new Mesh(geometry, new ShaderMaterial({
-        vertexShader,fragmentShader,uniforms:{tint:{value:tint},phase:{value:0}},
+        vertexShader,fragmentShader,defines:{MIDNIGHT:1},uniforms:{tint:{value:tint},phase:{value:0}},
       }))
       group.add(fin)
       return fin
@@ -61,7 +61,7 @@ export function BriefingSculpture({ frozen }: {frozen: boolean}) {
         fin.scale.z = .28+.76*envelope
         fin.material.uniforms.phase.value = v*2.5+t*.5
       })
-      const distance = 9.4 - 4.9*p*p
+      const distance = 8.3 - 3.8*p*p
       camera.position.z = distance / Math.min(1,camera.aspect)
       renderer.render(scene,camera)
     }
@@ -75,7 +75,7 @@ export function BriefingSculpture({ frozen }: {frozen: boolean}) {
       render()
     }
     const loop = (now:number) => {
-      if (now-last >= 32) {
+      if (now-last >= 1000/30) {
         c.elapsed += Math.min(now-last,50)
         c.x += (aim.x-c.x)*.08
         c.y += (aim.y-c.y)*.08

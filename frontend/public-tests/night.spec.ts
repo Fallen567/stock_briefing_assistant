@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test'
+
+for(const width of [1440,390]) for(const colorScheme of ['light','dark'] as const) {
+  test('Midnight landing '+width+' '+colorScheme,async({page})=>{
+    await page.setViewportSize({width,height:width===390?844:900})
+    await page.emulateMedia({colorScheme,reducedMotion:'no-preference'})
+    await page.goto('/welcome')
+    await expect(page.locator('.dots')).toBeVisible()
+    await expect(page.getByTestId('welcome-art')).toBeVisible()
+    await expect(page.locator('h1')).toHaveCSS('font-family', /Instrument Serif/)
+    await page.waitForTimeout(1600)
+    await page.screenshot({path:`e2e/screenshots/device/night-${width}-${colorScheme}.png`})
+    await expect(page.getByTestId('welcome-live')).toContainText('KSE-100')
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0)
+    await page.getByTestId('welcome-art-pause').click()
+    await expect(page.locator('.front')).toHaveAttribute('data-still','true')
+    await page.getByRole('button',{name:'Comfort and customization'}).click()
+    await page.getByText('Individual effects and panels').click()
+    await page.screenshot({path:`e2e/screenshots/device/controls-${width}-${colorScheme}.png`})
+    await page.getByRole('switch',{name:'Rotating sculpture'}).click()
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await expect(page.locator('.dots')).toBeVisible()
+    await expect(page.getByTestId('welcome-art')).toHaveCount(0)
+    await page.getByTestId('welcome-enter-top').click()
+    await page.getByRole('navigation',{name:'Main',exact:true}).getByRole('link',{name:'Settings'}).click()
+    await page.getByText('Individual effects and panels').click()
+    await page.getByRole('switch',{name:'Rotating sculpture'}).scrollIntoViewIfNeeded()
+    await page.screenshot({path:`e2e/screenshots/device/preferences-${width}-${colorScheme}.png`})
+  })
+}

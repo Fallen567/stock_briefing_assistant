@@ -37,6 +37,8 @@ export interface AppSettings {
   contrast: boolean
   motion: MotionPref
   chrome: 'rich' | 'compact'
+  field: boolean
+  sculpture: boolean
   pixels: boolean
   choreography: boolean
   ambient: boolean
@@ -63,7 +65,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   contrast: false,
   motion: 'device',
   chrome: 'rich',
-  pixels: true, choreography: true, ambient: true, tickers: true, transitions: true,
+  field: true, sculpture: true, pixels: true, choreography: true, ambient: true, tickers: true, transitions: true,
   accents: true, briefingExtras: true, showBackground: true, reviewVoice: false,
   sensitivity: 'normal',
   chartStyle: 'line',
@@ -102,6 +104,7 @@ export function parseSettings(raw: string | null): AppSettings {
       textSize: TEXT_SIZES.includes(o.textSize as TextSize) ? (o.textSize as TextSize) : d.textSize,
       contrast: typeof o.contrast === 'boolean' ? o.contrast : d.contrast,
       chrome: o.chrome === 'compact' ? 'compact' : 'rich',
+      field: o.field !== false, sculpture: o.sculpture !== false,
       pixels: o.pixels !== false, choreography: o.choreography !== false,
       ambient: o.ambient !== false, tickers: o.tickers !== false, transitions: o.transitions !== false,
       accents: o.accents !== false, briefingExtras: o.briefingExtras !== false,
