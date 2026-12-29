@@ -95,7 +95,7 @@ const spoken = (pct: number | null) =>
 /**
  * The 3D market terrain (PLAN phase 10, proposal §9): every listed company with a known market value is a block;
  * sectors form neighbourhoods (laid out like the treemap); block height = market value, colour = today's move on the
- * same blue/orange scale as every other chart. Mouse: drag to orbit, wheel to zoom, click a block to select it.
+ * same green/red scale as every other chart. Mouse: drag to orbit, wheel to zoom, click a block to select it.
  * Keyboard: arrows move the selection, Shift+arrows turn the view, + and − zoom, Enter opens the company.
  * Camera gestures: a swipe turns the view while this page is open. With reduced motion there is no fly-in.
  * The largest companies are in the table; where WebGL is missing, a note points to the flat heatmap above.

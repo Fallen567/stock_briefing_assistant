@@ -15,7 +15,7 @@ import { DURATION, EASE } from '@/lib/motion'
 const spokenDay = (pct: number | null) =>
   pct == null ? 'no price change available' : `${pct > 0.005 ? 'up' : pct < -0.005 ? 'down' : 'unchanged'} ${Math.abs(pct).toFixed(2)} percent today`
 
-/** The colour key: the same colours the tiles use, from −3% (orange) through grey to +3% (blue). */
+/** The colour key: the same colours the tiles use, from −3% (red) through grey to +3% (green). */
 function Legend({ mode }: { mode: 'light' | 'dark' }) {
   const stops = [-3, -2, -1, 0, 1, 2, 3].map((v) => tileFill(v, mode)).join(', ')
   return (

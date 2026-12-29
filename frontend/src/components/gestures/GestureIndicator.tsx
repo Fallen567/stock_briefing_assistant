@@ -29,9 +29,9 @@ export function GestureIndicator() {
   // Off: one click turns gestures on from any page (visibility of system status, and no hunting through Settings).
   if (status === 'off' || status === 'denied' || status === 'unavailable' || status === 'error') {
     return (
-      <Button size="md" variant="ghost" onClick={start} data-testid="gesture-header-start">
+      <Button size="md" variant="ghost" onClick={start} title="Gestures" data-testid="gesture-header-start">
         <Camera aria-hidden="true" size={18} />
-        <span className="sr-only sm:not-sr-only">Gestures</span>
+        <span className="sr-only">Gestures</span>
         <span className="sr-only">: turn the camera on</span>
       </Button>
     )
@@ -82,7 +82,7 @@ export function GestureIndicator() {
           </span>
         </>
       )}
-      <Button size="md" variant="ghost" onClick={() => setRulesOpen(!rulesOpen)} aria-expanded={rulesOpen} aria-controls="gesture-rules" data-testid="gesture-rules-toggle">
+      <Button size="md" variant="ghost" onClick={() => setRulesOpen(!rulesOpen)} aria-expanded={rulesOpen} aria-controls="gesture-rules" aria-label="Gesture rules" title="Gesture rules" data-testid="gesture-rules-toggle">
         <CircleHelp aria-hidden="true" size={18} />
         <span className="sr-only lg:not-sr-only">Rules</span>
       </Button>

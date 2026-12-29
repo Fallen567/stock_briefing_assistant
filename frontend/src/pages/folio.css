@@ -56,9 +56,10 @@
   .folio-cover .folio-manage {font-size:.85rem; padding:0 .72rem; gap:.35rem}
   .folio-cover .folio-manage svg:last-child {display:none}
   .balance[data-art=true] .balance-copy {width:100%}
-  .balance-art {height:5.5rem; width:35%}
+  .balance-art {height:3.5rem; width:35%}
+  .balance[data-art=true] .balance-copy .folio-label {max-width:65%; min-height:2.25rem}
   .balance .art-switch {right:.45rem; bottom:.45rem}
-  .balance[data-art=true] .balance-value {max-width:76%; font-size:clamp(1.85rem,9cqw,3.2rem)}
+  .balance[data-art=true] .balance-value {font-size:clamp(1.65rem,9cqw,3.2rem)}
   .balance-date {padding-right:2.5rem}
   .balance-empty {width:68%}
 }
@@ -74,7 +75,7 @@ main:has(.folio) + [role=region] .dock-actions button {
 }
 main:has(.folio) + [role=region] .dock-actions button:first-child svg {
   flex-shrink:0; width:2rem; height:2rem; padding:.51rem; border-radius:50%;
-  background:var(--accent-foreground); color:var(--accent);
+  background:var(--midnight); color:var(--bone);
 }
 main:has(.folio) + [role=region] .dock-actions button:hover svg {scale:1.08}
 .folio .balance-copy {position:relative}
@@ -88,28 +89,28 @@ main:has(.folio) + [role=region] .dock-actions button:hover svg {scale:1.08}
 
 .folio-bridge {
   position:relative; isolation:isolate; display:flex; align-items:center; justify-content:space-between;
-  margin-top:1.5rem; overflow:hidden; border-radius:1.4rem; background:#11101d; color:#faf9ff;
-  background-image:radial-gradient(ellipse at 78% 50%,#4b3990,transparent 47%);
+  margin-top:1.5rem; overflow:hidden; border-radius:1.4rem; background:#060b16; color:#eae6dc;
+  background-image:radial-gradient(ellipse at 78% 50%,#234668,transparent 47%);
 }
 .folio-bridge:before {
   content:''; position:absolute; inset:0; z-index:-1; opacity:.26; mask-image:linear-gradient(90deg,transparent 25%,black);
-  background:radial-gradient(#cbc8ff 1px,transparent 1px) 0 0 / 17px 17px;
+  background:radial-gradient(#acbfd6 1px,transparent 1px) 0 0 / 17px 17px;
 }
 .bridge-copy {padding:clamp(1.5rem,5cqw,3.25rem); flex:1}
-.bridge-copy .folio-label {color:#cdc3ff}
+.bridge-copy .folio-label {color:#ffca92}
 .bridge-copy h2 {font:590 clamp(2.25rem,5.6cqw,3.9rem)/1 var(--display); max-width:11ch; margin:.8rem 0 1.6rem; letter-spacing:-.033em; text-wrap:balance}
-.bridge-copy a {border:none; background:#ded6ff; color:#1d1532; font:640 1rem var(--display); border-radius:.95rem}
+.bridge-copy a {border:none; background:#eae6dc; color:#060b16; font:640 1rem var(--display); border-radius:.95rem}
 .bridge-copy a:hover {background:white}
 .bridge-art {display:grid; place-items:center; width:46%; height:clamp(15rem,35cqw,23rem); margin-right:2%}
 .bridge-art canvas {display:block; min-width:0; min-height:0}
 @container (width < 38rem) {
- .folio-bridge {flex-direction:column-reverse; text-align:center; background-image:radial-gradient(ellipse at 50% 28%,#4b3990,transparent 51%)}
+ .folio-bridge {flex-direction:column-reverse; text-align:center; background-image:radial-gradient(ellipse at 50% 28%,#234668,transparent 51%)}
  .bridge-art {width:92%; height:14rem; margin:1rem 0 0}
  .bridge-copy {padding:1rem 1.4rem 2rem}
  .bridge-copy h2 {max-width:14ch; margin-inline:auto}
 }
 
-/* Preserve the blue/orange direction cues and high-contrast overrides. */
+/* Preserve the signed direction cues and high-contrast overrides. */
 html[data-contrast=normal] .folio:has(.folio-cover) {--accent:#154a75;--accent-foreground:white}
 html.dark[data-contrast=normal] .folio:has(.folio-cover) {--accent:#ffb368;--accent-foreground:#060b16}
 .folio :is(table,.num) {font-variant-numeric:tabular-nums}

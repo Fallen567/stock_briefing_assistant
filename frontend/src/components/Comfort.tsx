@@ -40,7 +40,7 @@ export function ComfortControls({ quick = false }: { quick?: boolean }) {
       </div>
     </fieldset>
     <div className="choice-strip mt-3" role="group" aria-label="Card density">
-      {(['rich','compact'] as const).map(value => <Button key={value} aria-pressed={s.chrome === value} onClick={() => set({chrome:value})}>{value === 'rich' ? 'Rich' : 'Compact'}</Button>)}
+      {(['rich','compact'] as const).map(value => <Button key={value} aria-pressed={s.chrome === value} onClick={() => set({chrome:value})}>{value === 'rich' ? 'Rich' : 'Grounded / Flat'}</Button>)}
     </div>
     <details className="mt-3">
       <summary className="cursor-pointer py-3 text-sm font-semibold">Individual effects and panels</summary>
@@ -62,7 +62,7 @@ export function ComfortControls({ quick = false }: { quick?: boolean }) {
 export function ComfortButton() {
   const [open, setOpen] = useState(false)
   return <>
-    <Button size="icon" className="comfort-trigger xl:px-3" aria-label="Comfort and customization" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <Button size="icon" className="comfort-trigger xl:px-3" title="Comfort and customization" aria-label="Comfort and customization" aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <SlidersHorizontal size={18} aria-hidden/><span className="hidden xl:inline">Comfort</span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen} title="Customization & comfort" description="Adjust this view without leaving your place.">

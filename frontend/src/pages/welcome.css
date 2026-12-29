@@ -1,6 +1,6 @@
 /* One editorial grid from the masthead to the final invitation. */
 .front {
-  --paper:#060b16; --ink:#fffaf0;
+  --paper:var(--midnight); --ink:#fffaf0;
   --rule: color-mix(in srgb,var(--ink) 16%,transparent);
   --brand: #ffb368;
   background:var(--paper);
@@ -18,7 +18,7 @@
 .front-nav>div,.last-call,.chapter-flag,.proof-row { justify-content:space-between }
 .front-nav>div { min-height:5rem; gap:1rem; flex-wrap:wrap }
 .mast { gap:.6rem; font-weight:680; font-size:1.35rem; letter-spacing:-.021em }
-.mast svg { color:var(--brand); width:1.75rem; height:1.75rem; stroke-width:2.8 }
+.front .mast svg { color:var(--brand); width:1.75rem; height:1.75rem; stroke-width:2.8 }
 .front-sections { gap:2rem }
 .front-tools { gap:.5rem }
 .front-tools button { min-width:44px }
@@ -189,7 +189,7 @@
 
 /* Midnight edition */
 .front,.dark .front {
-  --foreground:#fffaf0; --paper:#060b16; --ink:#fffaf0; --brand:#ffb368; --muted:#bdcada;
+  --foreground:#fffaf0; --paper:var(--midnight); --ink:#fffaf0; --brand:var(--amber); --muted:#bdcada;
   --gain:#22c55e; --loss:#ef4444; --reference:#f59e0b;
   --accent:var(--brand); --accent-foreground:#060b16; font-variant-numeric:tabular-nums;
 }
@@ -212,7 +212,7 @@
 .dots {position:absolute;inset:0;width:100%;height:100%;opacity:.32;z-index:-2;mask-image:linear-gradient(90deg,black,transparent 39% 61%,black)}
 .stage {text-align:center}
 .stage .edition {justify-content:center;color:var(--brand);letter-spacing:.22em}
-.stage h1,.workflow h2,.last-call h2 {font:400 clamp(3rem,9.6vw,10rem)/1.08 'Instrument Serif',serif;letter-spacing:-.035em;margin:.12em auto}
+.stage h1,.workflow h2,.last-call h2 {font:400 clamp(3rem,9.6vw,10rem)/1.08 var(--editorial);letter-spacing:-.035em;margin:.12em auto}
 .stage h1 em,.workflow em,.last-call em {font:inherit;font-style:italic;color:var(--brand)}
 .exhibit:not(:has(.cover-object)) {margin-block:2rem}
 .exhibit {display:grid;position:relative;align-items:center;margin:.25rem auto}

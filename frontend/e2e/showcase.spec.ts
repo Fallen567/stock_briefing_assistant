@@ -19,7 +19,29 @@ for (const width of [1440,390]) for (const colorScheme of ['light','dark'] as co
       await page.goto(route==='home'?'/':'/'+route)
       await page.locator('h1').first().waitFor()
       await shot(route.split('/')[0])
+      if(route==='portfolio' && width===390){
+        const art=page.locator('.balance-art')
+        if(await art.count()){
+          const bottom=await art.evaluate(el=>el.getBoundingClientRect().bottom)
+          expect(await page.locator('.balance-value').evaluate(el=>el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(bottom)
+        }
+      }
       if(route==='home'){
+        await expect(page.locator('main h1')).toHaveCSS('font-family', /Instrument Serif/)
+        const row = page.locator('.market-tools')
+        expect(await row.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+        if(width===390){
+          await row.locator('.status-short').click()
+          await expect(page.getByRole('dialog',{name:'Market status'})).toContainText('PKT')
+          await page.keyboard.press('Escape')
+        } else {
+          await expect(row.locator('.status-wide')).toContainText('PKT')
+          await expect(page.locator('.workspace-brand .mast')).toHaveText('PSX Briefing')
+        }
+        const other = colorScheme==='dark' ? 'light' : 'dark'
+        await row.getByRole('button',{name:'Use '+other+' theme'}).click()
+        await row.getByRole('button',{name:'Use '+colorScheme+' theme'}).click()
+        await expect.poll(()=>page.locator('html').evaluate(el=>el.classList.contains('dark'))).toBe(colorScheme==='dark')
         await page.keyboard.press('b')
         await page.locator('#transcript-toggle').click()
         await shot('briefing')
@@ -32,6 +54,24 @@ for (const width of [1440,390]) for (const colorScheme of ['light','dark'] as co
       }
       if(route==='market'){
         const bars=page.locator('.comparison-bars a')
+        if(width===1440 && colorScheme==='dark'){
+          for(const [label,mode] of [['Reduce motion','reduced'],['Off (instant)','off'],['Full','full']] as const){
+            await page.getByRole('button',{name:'Comfort and customization'}).click()
+            const dialog=page.getByRole('dialog')
+            await dialog.getByRole('button',{name:label,exact:true}).click()
+            await expect(page.locator('html')).toHaveAttribute('data-motion',mode)
+            if(mode!=='full') await expect(dialog).toHaveCSS('animation-name','none')
+            await page.keyboard.press('Escape')
+            // Radix returns focus to the opener after the dialog unmounts.
+            await expect(dialog).toHaveCount(0)
+            await expect(page.getByRole('button',{name:'Comfort and customization'})).toBeFocused()
+            await expect(page.locator('.comparison-plot svg')).toBeVisible()
+            await bars.first().focus()
+            await expect(bars.first()).toBeFocused()
+            await page.keyboard.press('ArrowDown')
+            await expect(bars.nth(1)).toBeFocused()
+          }
+        }
         await bars.first().focus()
         await page.keyboard.press('ArrowDown')
         await expect(bars.nth(1)).toBeFocused()

@@ -8,8 +8,9 @@ import { Backdrop } from '@/components/Backdrop'
 import { useBackgroundMoving } from '@/hooks/useBackground'
 import { ActionDock } from '@/components/ActionDock'
 import { AskSheet } from '@/components/ask/AskSheet'
-import { AsciiArt } from '@/components/ascii/AsciiArt'
-import { LETTERING } from '@/lib/ascii/lettering'
+import { Brand } from './Brand'
+import * as Popover from '@radix-ui/react-popover'
+import { Sun, Moon } from 'lucide-react'
 import { GestureIndicator } from '@/components/gestures/GestureIndicator'
 import { useGesturesOptional } from '@/components/gestures/GestureProvider'
 import { GestureRules } from '@/components/gestures/GestureRules'
@@ -53,16 +54,10 @@ export interface AppContext {
 export const useAppContext = () => useOutletContext<AppContext>()
 
 function SideNav({ showHelp }: { showHelp: () => void }) {
-  const { settings } = useAppSettings()
-  const expressive = settings.art === 'expressive' && settings.accents && settings.motion !== 'off'
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-border bg-surface p-4 md:flex">
       <div className="workspace-brand mb-6 px-3 pt-2">
-        {expressive ? (
-          <AsciiArt lines={LETTERING.wordmark.lines} label="PSX Briefing" tone="foreground" maxFontPx={10} testId="ascii-wordmark" />
-        ) : (
-          <div className="brand-line"><span aria-hidden="true" className="signal-logo"><i/><i/><i/><i/><i/></span>PSX Briefing</div>
-        )}
+        <Brand/>
       </div>
       {NAV.map(({ to, label, icon: Icon }) => (
         <NavLink
@@ -160,8 +155,8 @@ function ConnectionNotice({ state, retry }: { state: HealthState; retry: () => v
   if (state.phase === 'ready' && state.health.status === 'empty') {
     return (
       <Card role="status" className="mb-6">
-        <h2 className="font-semibold">Loading market data for the first time</h2>
-        <p className="mt-1 text-sm text-muted">This takes about a minute. The page will fill in by itself.</p>
+        <h2 className="font-semibold">Market data unavailable</h2>
+        <p className="mt-1 text-sm text-muted">No quotes have been saved yet. Prices and comparisons will appear when market data is available.</p>
       </Card>
     )
   }
@@ -180,6 +175,7 @@ export function AppShell() {
   const reduced = useReducedMotion()
   const { settings } = useAppSettings()
   const online = useOnline()
+  const dark = theme.dark
   const camera = useGesturesOptional()?.status
   const cameraOn = camera === 'on' || camera === 'starting'
   const header = useRef<HTMLElement>(null)
@@ -245,20 +241,28 @@ export function AppShell() {
         {settings.showBackground && settings.motion !== 'off' && settings.ambient && <Backdrop />}
         <SideNav showHelp={() => setHelpOpen(true)} />
         <header ref={header} className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
-          <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 md:justify-end md:px-8">
-          <span className={cn("text-base font-bold tracking-tight md:hidden",cameraOn && "sr-only")}>PSX Briefing</span>
-          {/* On a phone the status drops to its own line, so Search sits beside the title instead of under it. */}
-          <div className="order-last w-full md:order-none md:w-auto">
-            <StatusBar state={state} />
-          </div>
-          <ComfortButton />
-          <GestureIndicator />
-          <Button size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
-            <Search aria-hidden="true" size={18} />
-            {/* On a phone the camera controls need the room, so Search shrinks to its icon while the camera is on. */}
-            <span className={cn(cameraOn && 'sr-only sm:not-sr-only')}>Search</span>
-            {enabled && <kbd aria-hidden="true" className="hidden rounded-md border border-border px-1.5 text-xs text-muted sm:inline">Ctrl K</kbd>}
-          </Button>
+          <div className="market-tools" data-camera={cameraOn}>
+            <div className="status-wide"><StatusBar state={state}/></div>
+            <Popover.Root>
+              <Popover.Trigger className="status-short" title="Show data timestamp">
+                {state.phase === 'ready' ? state.health.status === 'stale' ? 'Delayed' : state.health.market_open ? 'Market open' : 'Market closed' : state.phase === 'error' ? 'Offline' : 'Loading'}
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content aria-label="Market status" align="start" sideOffset={8} collisionPadding={12} className="z-50 max-w-[90vw] rounded-xl border border-border bg-surface p-4 shadow-card">
+                  <StatusBar state={state}/>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+            <ComfortButton />
+            <GestureIndicator />
+            <Button size="icon" variant="ghost" aria-label={dark ? 'Use light theme' : 'Use dark theme'} onClick={()=>theme.set(dark ? 'light' : 'dark')}>
+              {dark ? <Sun size={18} aria-hidden/> : <Moon size={18} aria-hidden/>}
+            </Button>
+            <Button className="search-trigger" aria-label="Search" aria-keyshortcuts={enabled ? "Control+k Meta+k" : undefined} size="md" onClick={() => setPaletteOpen(true)} aria-haspopup="dialog">
+              <Search aria-hidden="true" size={18} />
+              <span aria-hidden="true">Search</span>
+              {enabled && <kbd aria-hidden="true" className="hidden rounded-md border border-border px-1.5 text-xs text-muted sm:inline"></kbd>}
+            </Button>
           </div>
           <StudyBar />
         </header>

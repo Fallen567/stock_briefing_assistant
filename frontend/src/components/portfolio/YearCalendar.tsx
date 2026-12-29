@@ -16,8 +16,8 @@ const describe = (c: CalendarCell) =>
     : `${formatDay(c.date)}: ${c.change_pct > 0.005 ? '▲ up' : c.change_pct < -0.005 ? '▼ down' : 'unchanged'} ${Math.abs(c.change_pct).toFixed(2)}%, ${formatRs(c.change ?? 0, { signed: true, compact: false })}.`
 
 /**
- * The portfolio's year as a calendar (like a GitHub contribution graph): one square per trading day, blue for a rise
- * and orange for a fall, deeper for bigger moves, with ▲/▼ in the readout and the table. As on screen, Left/Right move a
+ * The portfolio's year as a calendar (like a GitHub contribution graph): one square per trading day, green for a rise
+ * and red for a fall, deeper for bigger moves, with ▲/▼ in the readout and the table. As on screen, Left/Right move a
  * week and Up/Down move a trading day; the selected day is read out.
  */
 export function YearCalendar({ data, today }: { data: PortfolioCalendar; today: string }) {

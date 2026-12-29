@@ -1,25 +1,22 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource/instrument-serif/400.css";
 
 :root {
+  --midnight:#060b16;
+  --bone:#eae6dc;
+  --amber:#ffb368;
+  --editorial:"Instrument Serif", Georgia, serif;
   --display: "Bricolage Grotesque Variable", "Inter Variable", sans-serif;
-  --folio-mono: "IBM Plex Mono", monospace;
+  --folio-mono: "JetBrains Mono Variable", monospace;
 }
 
 /* Dark mode is a class on <html> (set by useTheme + the inline script in index.html). */
 @custom-variant dark (&:is(.dark *));
 
-/*
-  Design tokens (PLAN.md section 5b).
-  - ONE accent colour (violet), used only for primary actions and focus (Von Restorff: the main
-    button is the only filled one). It is deliberately NOT blue/orange, so "action" never reads as
-    "gain" or "loss".
-  - Gain/loss use the Okabe-Ito colour-blind-safe pair (blue / orange). Colour is NEVER the only
-    signal: every figure also carries a +/- sign and an up/down arrow.
-  - Contrast (WCAG AA >= 4.5:1 for text) was checked for each text colour on its surface.
-*/
+/* Price direction also uses arrows and explicit signs. */
 :root {
   --background: #f5f6f8;
   --surface: #ffffff;
@@ -27,10 +24,10 @@
   --foreground: #0f172a;
   --muted: #566074;
   --border: #dde2ea;
-  --accent: #6d28d9;
+  --accent: #824007;
   --accent-foreground: #ffffff;
-  --gain: #0072b2;
-  --loss: #b34700;
+  --gain: #08734d;
+  --loss: #b52638;
   --error: #b42318;
   --warning-bg: #fff4e0;
   --chart-bar: #5b6b86; /* the one neutral colour for bars and trend lines */
@@ -38,16 +35,16 @@
 }
 
 .dark {
-  --background: #0b1220;
-  --surface: #111a2c;
-  --surface-muted: #18223a;
-  --foreground: #e6ebf4;
-  --muted: #9aa8bd;
-  --border: #243049;
-  --accent: #a78bfa;
-  --accent-foreground: #1e1b4b;
-  --gain: #56b4e9;
-  --loss: #f0a050;
+  --background: #060b16;
+  --surface: #0c1424;
+  --surface-muted: #152338;
+  --foreground: #eae6dc;
+  --muted: #acbacd;
+  --border: #25364d;
+  --accent: #ffb368;
+  --accent-foreground: #060b16;
+  --gain: #22c55e;
+  --loss: #ff7378;
   --error: #ff9d94;
   --warning-bg: #3a2a10;
   --chart-bar: #8a9bb8;
@@ -70,9 +67,9 @@ html[data-contrast="more"] {
   --surface-muted: #e9ecf1;
   --muted: #2b3445;
   --border: #4b5568;
-  --accent: #4c1d95;
-  --gain: #005a8d;
-  --loss: #8f3a00;
+  --accent: #602800;
+  --gain: #005337;
+  --loss: #8e1024;
   --error: #8f1409;
   --chart-bar: #2b3445;
   --shadow: none;
@@ -84,16 +81,17 @@ html.dark[data-contrast="more"] {
   --surface-muted: #1b2333;
   --muted: #d4dbe8;
   --border: #aab5c9;
-  --accent: #c4b5fd;
+  --accent: #ffd59b;
   --accent-foreground: #000000;
-  --gain: #7cc8f5;
-  --loss: #ffb86b;
+  --gain: #81f5ad;
+  --loss: #ff9da3;
   --error: #ffb4ac;
   --chart-bar: #d4dbe8;
 }
 html[data-contrast="more"] :focus-visible { outline-width: 3px; }
 
 @theme inline {
+  --font-mono:var(--folio-mono);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-surface: var(--surface);
@@ -273,12 +271,12 @@ html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-chi
 }
 .backdrop-dawn {
   background-image: radial-gradient(40% 40% at 15% 15%, rgb(245 158 11 / 0.22), transparent 70%),
-    radial-gradient(35% 35% at 85% 25%, rgb(236 72 153 / 0.18), transparent 70%),
-    radial-gradient(50% 45% at 50% 95%, rgb(139 92 246 / 0.16), transparent 70%);
+    radial-gradient(35% 35% at 85% 25%, rgb(229 135 41 / 0.18), transparent 70%),
+    radial-gradient(50% 45% at 50% 95%, rgb(49 112 160 / 0.16), transparent 70%);
 }
 .backdrop-ocean {
   background-image: radial-gradient(40% 40% at 20% 20%, rgb(14 165 233 / 0.22), transparent 70%),
-    radial-gradient(35% 35% at 80% 30%, rgb(99 102 241 / 0.18), transparent 70%),
+    radial-gradient(35% 35% at 80% 30%, rgb(40 104 153 / 0.18), transparent 70%),
     radial-gradient(50% 45% at 50% 95%, rgb(20 184 166 / 0.16), transparent 70%);
 }
 .backdrop-forest {
@@ -287,7 +285,7 @@ html[data-motion="reduced"] .speak-bars[data-speaking="true"] .speak-bar:nth-chi
     radial-gradient(50% 45% at 50% 95%, rgb(13 148 136 / 0.16), transparent 70%);
 }
 .backdrop-dusk {
-  background-image: radial-gradient(40% 40% at 20% 15%, rgb(124 58 237 / 0.24), transparent 70%),
-    radial-gradient(35% 35% at 85% 30%, rgb(219 39 119 / 0.18), transparent 70%),
+  background-image: radial-gradient(40% 40% at 20% 15%, rgb(26 89 142 / 0.24), transparent 70%),
+    radial-gradient(35% 35% at 85% 30%, rgb(237 136 43 / 0.18), transparent 70%),
     radial-gradient(50% 45% at 45% 95%, rgb(30 58 138 / 0.2), transparent 70%);
 }

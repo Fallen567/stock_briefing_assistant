@@ -11,7 +11,7 @@ interface Props {
 const WORDS = { up: 'up', down: 'down', flat: 'unchanged' } as const
 
 /**
- * A gain/loss figure. Colour (blue/orange, colour-blind safe) is a bonus: the SIGN and the ARROW
+ * A gain/loss figure. Colour (green/red) is a bonus: the SIGN and the ARROW
  * carry the meaning, and a screen reader hears "up 1.80 percent" (Gilbert: comparable experience).
  */
 export function Delta({ value, kind = 'percent', className }: Props) {

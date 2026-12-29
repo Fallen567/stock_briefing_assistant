@@ -9,7 +9,7 @@ import { Coins, Orbit } from 'lucide-react'
 import { vertexShader, fragmentShader } from './metal'
 
 function metal(tint:number,phase:number) {
-  return new ShaderMaterial({vertexShader,fragmentShader, uniforms:{
+  return new ShaderMaterial({vertexShader,fragmentShader, defines:{MIDNIGHT:1}, uniforms:{
     tint:{value:new Color(tint)},phase:{value:phase},
   }})
 }
@@ -20,7 +20,7 @@ function engraving() {
   stamp.width=stamp.height=512
   const ink=stamp.getContext('2d')!
   ink.translate(256,256)
-  ink.fillStyle='#251849'
+  ink.fillStyle='#132338'
   ink.textAlign='center'
   ink.font='italic bold 218px Georgia, serif'
   ink.fillText('Rs',-6,62)
@@ -33,8 +33,8 @@ function engraving() {
 
 function sculpture(coins:boolean) {
   const group=new Group()
-  const silver=metal(0xbcbde0,.75)
-  const violet=metal(0x9164ff,2.8)
+  const silver=metal(0xacc9df,.75)
+  const copper=metal(0xf59e41,2.8)
   const parts:Mesh[]=[]
   const add=(parent:Group,shape:BufferGeometry,finish:Material)=>{
     const mesh=new Mesh(shape,finish)
@@ -51,23 +51,23 @@ function sculpture(coins:boolean) {
       const token=new Group()
       group.add(token)
       pieces.push(token)
-      const body=add(token,new CylinderGeometry(1,1,.18,96),i===1 ? violet : silver)
+      const body=add(token,new CylinderGeometry(1,1,.18,96),i===1 ? copper : silver)
       body.rotation.x=Math.PI/2
       for(const z of [-.082,.082]){
         const edge=add(token,new TorusGeometry(.97,.036,10,96),silver)
         edge.position.z=z
       }
-      const ring=add(token,new TorusGeometry(.85,.014,8,96),violet)
+      const ring=add(token,new TorusGeometry(.85,.014,8,96),copper)
       ring.position.z=.095
       add(token,new CircleGeometry(.94,96),print).position.z=.1
     }
   } else {
-    add(group,new IcosahedronGeometry(.72,0),violet)
+    add(group,new IcosahedronGeometry(.72,0),copper)
     for(let i=0;i<4;i++){
       const band=new Group()
       group.add(band)
       pieces.push(band)
-      add(band,new TorusGeometry(.91+i*.21,.064,16,110),i%2 ? silver : violet)
+      add(band,new TorusGeometry(.91+i*.21,.064,16,110),i%2 ? silver : copper)
     }
   }
   const pose=(p:number)=>{

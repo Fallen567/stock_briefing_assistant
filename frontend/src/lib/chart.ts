@@ -10,21 +10,16 @@ import { formatPercent } from '@/lib/format'
 
 export type Mode = 'light' | 'dark'
 
-/*
-  Gain/loss colours for CHART MARKS, checked with the dataviz validator against each card surface
-  (lightness band, chroma, colour-blind separation, contrast >= 3:1). The text colours in index.css are
-  tuned for reading and stay as they are. The neutral middle is a plain grey so a flat stock never looks
-  like a gain or a loss. Bars and trend lines use one neutral colour, `--chart-bar` in index.css.
-*/
+// Marks use a neutral midpoint. Readable ink is chosen separately for each fill.
 export const PALETTE: Record<Mode, { gain: string; loss: string; neutral: string }> = {
-  light: { gain: '#0072b2', loss: '#b34700', neutral: '#d6dbe5' },
-  dark: { gain: '#3a9ad9', loss: '#d9822b', neutral: '#33415f' },
+  light: { gain: '#08734d', loss: '#b52638', neutral: '#d6dbe5' },
+  dark: { gain: '#22c55e', loss: '#ef4444', neutral: '#33415f' },
 }
 
 /** A move of this many percent (either way) gets the full colour; bigger moves look the same. */
 export const COLOR_RANGE_PCT = 3
 
-/** Colour for a day move: blue above zero, orange below, grey at zero, equal steps on both sides. */
+/** Colour for a day move: green above zero, red below, grey at zero, equal steps on both sides. */
 export function tileFill(pct: number | null | undefined, mode: Mode): string {
   const p = PALETTE[mode]
   const v = pct == null || Number.isNaN(pct) ? 0 : Math.max(-COLOR_RANGE_PCT, Math.min(COLOR_RANGE_PCT, pct))
@@ -53,9 +48,9 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 export const INK_LIGHT = '#ffffff'
-export const INK_DARK = '#04080f'
+export const INK_DARK = '#000000'
 
-/** Text inside a colour fill is white or near-black, whichever reads better (same two in both modes). */
+/** Text inside a colour fill is white or black, whichever reads better (same two in both modes). */
 export function readableInk(fill: string): string {
   return contrastRatio(INK_LIGHT, fill) >= contrastRatio(INK_DARK, fill) ? INK_LIGHT : INK_DARK
 }
@@ -177,8 +172,8 @@ export interface Segment {
 const LABELS = { market: 'Market', sector: 'Sector', company: 'Company' } as const
 
 /**
- * A bar that starts at zero in the middle: parts that added to the move stack to the right (blue),
- * parts that took away stack to the left (orange). Widths are proportional to the part's size.
+ * A bar that starts at zero in the middle: parts that added to the move stack to the right (green),
+ * parts that took away stack to the left (red). Widths are proportional to the part's size.
  */
 export function attributionSegments(parts: Parts, width: number) {
   const entries = (['market', 'sector', 'company'] as const).flatMap((key) => {

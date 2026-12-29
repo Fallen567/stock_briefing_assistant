@@ -67,8 +67,8 @@ export default function Market() {
           <Card aria-labelledby="mk-terrain">
             <CardTitle id="mk-terrain">The market in 3D</CardTitle>
             <p className="mt-1 max-w-prose text-sm text-muted">
-              Every company is a block in its sector&rsquo;s neighbourhood: taller means a larger company, and the colour is today&rsquo;s move, blue up and
-              orange down.
+              Every company is a block in its sector&rsquo;s neighbourhood: taller means a larger company, and the colour is today&rsquo;s move, green up and
+              red down.
             </p>
             <div className="mt-4">
               {terrain.error ? <Failed error={terrain.error} retry={terrain.retry} /> : terrain.data ? (

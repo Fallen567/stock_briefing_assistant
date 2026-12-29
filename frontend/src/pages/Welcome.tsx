@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { Brand } from '@/components/Brand'
 import { ComfortButton } from '@/components/Comfort'
-import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
 import { DotField } from '@/components/DotField'
 import { Check } from 'lucide-react'
@@ -176,7 +176,7 @@ export default function Welcome() {
     <a href="#welcome-main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-4">Skip to main content</a>
     <header className="front-nav">
       <div className="front-width">
-        <span className="mast"><Layers weight="bold" aria-hidden/>PSX Briefing</span>
+        <Brand/>
         <nav className="front-sections" aria-label="On this page">
           <a href="#features">Features</a><a href="#start">How it works</a><a href="#briefing">Briefing</a>
         </nav>

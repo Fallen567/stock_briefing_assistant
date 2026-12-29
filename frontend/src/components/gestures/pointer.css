@@ -9,8 +9,8 @@
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid #fff;
-  background: #7c3aed;
-  box-shadow: 0 0 0 2px #4c1d95, 0 1px 5px #0008;
+  background: #c66a15;
+  box-shadow: 0 0 0 2px #542a09, 0 1px 5px #0008;
 }
 .gesture-pointer[data-target="true"] {
   width: 28px;
@@ -22,7 +22,7 @@
   position: absolute;
   inset: -12px;
   border-radius: 50%;
-  background: conic-gradient(#7c3aed calc(var(--progress) * 1turn), transparent 0);
+  background: conic-gradient(#c66a15 calc(var(--progress) * 1turn), transparent 0);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
 }

@@ -196,7 +196,7 @@ export function SectorHeatmap({ sectors }: { sectors: SectorToday[] }) {
           </div>
         )}
       </div>
-      <figcaption className="sr-only">Size shows market value. Colour shows today&rsquo;s move, blue up and orange down.</figcaption>
+      <figcaption className="sr-only">Size shows market value. Colour shows today&rsquo;s move, green up and red down.</figcaption>
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>

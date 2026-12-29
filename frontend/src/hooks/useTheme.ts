@@ -18,19 +18,24 @@ export function useTheme() {
     return v === 'light' || v === 'dark' ? v : 'system'
   })
 
+  const [deviceDark, setDeviceDark] = useState(prefersDark)
   useEffect(() => {
     apply(pref)
     if (pref !== 'system') return
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => apply('system')
+    const onChange = () => {
+      setDeviceDark(mq.matches)
+      apply('system')
+    }
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [pref])
 
   const set = useCallback((next: ThemePref) => {
     writeStored(KEY, next)
+    if (next === 'system') setDeviceDark(prefersDark())
     setPref(next)
   }, [])
 
-  return { pref, set }
+  return { pref, set, dark: pref === 'dark' || (pref === 'system' && deviceDark) }
 }

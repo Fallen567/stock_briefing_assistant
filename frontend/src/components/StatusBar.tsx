@@ -1,6 +1,6 @@
 import { AlertTriangle, Moon, Radio } from 'lucide-react'
 import type { HealthState } from '@/hooks/useHealth'
-import { dataStamp } from '@/lib/status'
+import { formatUtcAsPkt } from '@/lib/format'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -20,7 +20,7 @@ export function StatusBar({ state }: { state: HealthState }) {
     )
   }
   const { health } = state
-  const stamp = dataStamp(health)
+  const stamp = health.quotes.latest_fetched_at ? `Data as of ${formatUtcAsPkt(health.quotes.latest_fetched_at)}` : null
 
   return (
     <div className="flex flex-wrap items-center gap-2">

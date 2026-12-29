@@ -257,6 +257,8 @@ test.describe('camera gestures', () => {
       await page.goto('/')
       await page.getByTestId('gesture-header-start').click()
       await expect(page.getByTestId('gesture-rules')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Gesture rules', exact: true })).toHaveAttribute('aria-expanded', 'true')
+      expect(await page.locator('.market-tools').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
       await pointAt(page, page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Portfolio' }), 15)
       await settle(page)
       await page.screenshot({ path: `e2e/screenshots/gestures-rules-${scheme}-${width}.png` })

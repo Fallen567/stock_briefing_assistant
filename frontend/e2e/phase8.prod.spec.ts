@@ -29,7 +29,7 @@ test('the manifest is valid and its icons are real images', async ({ page, reque
     expect(res.status()).toBe(200)
     expect(res.headers()['content-type']).toContain('image/png')
   }
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#6d28d9')
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#060b16')
 })
 
 test('registers a service worker with a versioned shell cache that holds the app and never any API data', async ({ page, request }) => {

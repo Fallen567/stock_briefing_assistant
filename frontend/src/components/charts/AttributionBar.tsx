@@ -13,7 +13,7 @@ interface Props {
 
 /**
  * "Why did it move": the move split into the market's part, the sector's part and the company's own part.
- * A bar that starts at zero in the middle: blue to the right = added to the move, orange to the left = took
+ * A bar that starts at zero in the middle: green to the right = added to the move, red to the left = took
  * away. Colour is never the only signal: every part is listed underneath with its name and a +/- value.
  */
 export function AttributionBar({ parts, className }: Props) {

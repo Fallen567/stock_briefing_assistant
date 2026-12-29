@@ -11,7 +11,7 @@ const M = { top: 12, right: 12, bottom: 26, left: 40 }
 
 /**
  * Market breadth over time: on each saved trading day, the share of moving shares that rose. Above the middle line
- * more shares rose than fell; below it, more fell. Blue fill above, orange below, plus the ▲/▼ words in the readout.
+ * more shares rose than fell; below it, more fell. Green fill above, red below, plus the ▲/▼ words in the readout.
  * Keyboard: focus the chart, then Left/Right (Home/End) walk the days.
  */
 export function BreadthChart({ points }: { points: BreadthPoint[] }) {

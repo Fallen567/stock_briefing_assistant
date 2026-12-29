@@ -11,7 +11,7 @@ import { formatDay } from '@/lib/format'
 
 // ------------------------------------------------------------------ heatmap colour
 /*
-  Correlation is NOT a gain or a loss, so it must not reuse the blue/orange gain/loss pair ("same colour = same
+  Correlation is NOT a gain or a loss, so it must not reuse the green/red gain/loss pair ("same colour = same
   meaning", PLAN 5b). It gets its own diverging pair: teal for "moved together" (+), magenta for "moved opposite" (−),
   a neutral grey at 0. The value is also printed in every cell with its sign, so colour is never the only signal.
 */

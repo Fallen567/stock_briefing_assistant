@@ -52,15 +52,15 @@ describe('treemap layout', () => {
 })
 
 describe('colour scale', () => {
-  it('is blue for a rise, orange for a fall and grey for no move', () => {
-    expect(tileFill(3, 'light')).toBe('rgb(0, 114, 178)') // #0072b2
-    expect(tileFill(-3, 'light')).toBe('rgb(179, 71, 0)') // #b34700
+  it('is green for a rise, red for a fall and grey for no move', () => {
+    expect(tileFill(3, 'light')).toBe('rgb(8, 115, 77)') // #08734d
+    expect(tileFill(-3, 'light')).toBe('rgb(181, 38, 56)') // #b52638
     expect(tileFill(0, 'light')).toBe('rgb(214, 219, 229)') // neutral
-    expect(tileFill(-3, 'dark')).toBe('rgb(217, 130, 43)') // #d9822b
-    const [r, , b] = rgb(tileFill(1.5, 'light'))
-    expect(b).toBeGreaterThan(r) // a rise leans blue
+    expect(tileFill(-3, 'dark')).toBe('rgb(239, 68, 68)') // #ef4444
+    const [r, g] = rgb(tileFill(1.5, 'light'))
+    expect(g).toBeGreaterThan(r) // a rise leans green
     const [r2, , b2] = rgb(tileFill(-1.5, 'light'))
-    expect(r2).toBeGreaterThan(b2) // a fall leans orange
+    expect(r2).toBeGreaterThan(b2) // a fall leans red
   })
 
   it('stops at the ends of the range and treats missing as no move', () => {

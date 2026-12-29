@@ -131,6 +131,7 @@ export function applyToDocument(s: AppSettings, root: HTMLElement = document.doc
   root.dataset.contrast = s.contrast ? 'more' : 'normal'
   root.dataset.motion = s.motion
   root.dataset.chrome = s.chrome
+  root.dataset.wash = String(s.showBackground && s.ambient)
   root.dataset.pixels = String(s.pixels && s.accents)
   root.dataset.transitions = String(s.transitions)
 }
